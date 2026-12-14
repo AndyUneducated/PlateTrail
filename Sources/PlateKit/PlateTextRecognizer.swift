@@ -45,6 +45,10 @@ public struct PlateTextRecognizer: ContentRecognizer {
         // The plate number is the tallest line. State names and slogans are much smaller.
         guard let main = observations.max(by: { $0.boundingBox.height < $1.boundingBox.height }),
               Double(main.boundingBox.height) >= config.minimumTextHeightRatio,
+              Double(main.boundingBox.height) <= config.maximumTextHeightRatio,
+              Double(main.boundingBox.width) >= config.minimumTextWidthRatio,
+              Double(main.boundingBox.origin.x) <= config.maximumTextSideMargin,
+              Double(1 - main.boundingBox.origin.x - main.boundingBox.width) <= config.maximumTextSideMargin,
               let candidate = main.topCandidates(1).first,
               candidate.confidence >= config.minimumTextConfidence,
               let text = USPlateValidator.normalize(candidate.string, config: config)

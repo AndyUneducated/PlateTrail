@@ -6,6 +6,14 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     public var minimumRegionPixelArea: Double
     /// The main text line must be at least this fraction of the region's height.
     public var minimumTextHeightRatio: Double
+    /// The main text line may be at most this fraction of the region's height. Characters on a US plate are
+    /// about 42% of its height; text that fills its panel edge to edge is lettering on something else.
+    public var maximumTextHeightRatio: Double
+    /// The main text line must span at least this fraction of the region's width.
+    /// A plate number fills its plate; a stray word inside some larger panel does not.
+    public var minimumTextWidthRatio: Double
+    /// The main text line may sit at most this far (as a fraction of the width) from either side edge.
+    public var maximumTextSideMargin: Double
     /// Accepted number of characters after separators are removed.
     public var lengthRange: ClosedRange<Int>
     /// Height in pixels of the rectified crop handed to text recognition.
@@ -17,6 +25,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         aspectRatioRange: ClosedRange<Double>,
         minimumRegionPixelArea: Double,
         minimumTextHeightRatio: Double,
+        maximumTextHeightRatio: Double,
+        minimumTextWidthRatio: Double,
+        maximumTextSideMargin: Double,
         lengthRange: ClosedRange<Int>,
         cropHeight: Int,
         minimumTextConfidence: Float
@@ -24,6 +35,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         self.aspectRatioRange = aspectRatioRange
         self.minimumRegionPixelArea = minimumRegionPixelArea
         self.minimumTextHeightRatio = minimumTextHeightRatio
+        self.maximumTextHeightRatio = maximumTextHeightRatio
+        self.minimumTextWidthRatio = minimumTextWidthRatio
+        self.maximumTextSideMargin = maximumTextSideMargin
         self.lengthRange = lengthRange
         self.cropHeight = cropHeight
         self.minimumTextConfidence = minimumTextConfidence
@@ -33,7 +47,10 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         aspectRatioRange: 1.6...2.4,
         minimumRegionPixelArea: 1200,
         minimumTextHeightRatio: 0.30,
-        lengthRange: 2...8,
+        maximumTextHeightRatio: 0.72,
+        minimumTextWidthRatio: 0.45,
+        maximumTextSideMargin: 0.30,
+        lengthRange: 4...8,
         cropHeight: 160,
         minimumTextConfidence: 0.3
     )

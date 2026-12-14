@@ -70,3 +70,4 @@ func reads(in scene: SyntheticScene, config: PlateConfig = .initial) async throw
         #expect(Set(try await reads(in: scene).map(\.text)) == ["KLM4821"])
     }
 }
+
