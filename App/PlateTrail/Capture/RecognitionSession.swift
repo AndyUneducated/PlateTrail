@@ -1,0 +1,240 @@
+import AppCore
+import CoreGraphics
+import CoreImage
+import CoreML
+import Foundation
+import ImageIO
+import Observation
+import PlateKit
+import PlateStore
+import RecognitionPipeline
+import UIKit
+import UniformTypeIdentifiers
+
+/// One plate outline on screen.
+struct OverlayItem: Identifiable, Equatable {
+    enum Phase: Equatable {
+        /// Not settled yet; 0...1.
+        case locking(Double)
+        /// Already in the trip.
+        case recorded
+    }
+    let id: TrackID
+    var quad: Quad
+    var phase: Phase
+}
+
+/// A just-confirmed plate on its way from the picture to the list.
+struct Flight: Identifiable, Equatable {
+    let id = UUID()
+    let text: String
+    let quad: Quad
+}
+
+/// Runs recognition for one trip: feeds frames through the pipeline, records what is confirmed and publishes what to draw.
+@Observable
+final class RecognitionSession {
+    enum State: Equatable { case idle, starting, running, failed(String) }
+
+    private(set) var state: State = .idle
+    private(set) var overlays: [OverlayItem] = []
+    private(set) var flights: [Flight] = []
+    /// Newest first.
+    private(set) var recent: [String] = []
+    private(set) var plateCount = 0
+    private(set) var startedAt: Date?
+    private(set) var frameSize = CGSize(width: 16, height: 9)
+    /// Set only when frames come from a file; the camera has its own preview layer.
+    private(set) var previewImage: CGImage?
+    private(set) var cameraSession: AVCaptureSessionBox?
+    private(set) var thermalThrottled = false
+    private(set) var detectorName = ""
+
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var tripID: UUID?
+    @ObservationIgnored private var smoothers: [TrackID: QuadSmoother] = [:]
+    @ObservationIgnored private let store: PlateStore
+    @ObservationIgnored private let settings: AppSettings
+    @ObservationIgnored private let location: LocationProvider
+    @ObservationIgnored private let feedback: Feedback
+    @ObservationIgnored private var camera: CameraSource?
+    @ObservationIgnored private let imageContext = CIContext()
+
+    init(store: PlateStore, settings: AppSettings, location: LocationProvider, feedback: Feedback) {
+        self.store = store
+        self.settings = settings
+        self.location = location
+        self.feedback = feedback
+    }
+
+    var isActive: Bool { state == .starting || state == .running }
+
+    /// A movie to read instead of the camera: for the simulator, tests and demos.
+    static var debugVideoURL: URL? {
+        ProcessInfo.processInfo.environment["PLATETRAIL_VIDEO"].map { URL(fileURLWithPath: $0) }
+    }
+
+    func start() {
+        guard !isActive else { return }
+        state = .starting
+        overlays = []; flights = []; recent = []; plateCount = 0; smoothers = [:]
+        task = Task { await run() }
+    }
+
+    func stop() {
+        task?.cancel()
+        task = nil
+        camera?.stop()
+        camera = nil
+        cameraSession = nil
+        location.stop()
+        UIApplication.shared.isIdleTimerDisabled = false
+        let trip = tripID
+        tripID = nil
+        if state != .idle, case .failed = state {} else { state = .idle }
+        overlays = []
+        Task { if let trip { try? await store.endTrip(trip) } }
+    }
+
+    func dismissFailure() {
+        state = .idle
+    }
+
+    func removeFlight(_ id: UUID) {
+        flights.removeAll { $0.id == id }
+    }
+
+    private func run() async {
+        do {
+            let source: any FrameSource
+            let paced: Bool
+            if let url = Self.debugVideoURL {
+                source = VideoFileSource(url: url)
+                paced = true
+            } else {
+                guard CameraSource.isAvailable else { throw CameraSource.Failure.noCamera }
+                guard await CameraSource.requestAccess() else { throw CameraSource.Failure.notAuthorized }
+                let camera = CameraSource()
+                switch settings.lens {
+                case .wide: try camera.configure(telephoto: false, zoom: 1)
+                case .wide2x: try camera.configure(telephoto: false, zoom: 2)
+                case .telephoto: try camera.configure(telephoto: true, zoom: 1)
+                }
+                self.camera = camera
+                cameraSession = AVCaptureSessionBox(camera.session)
+                source = camera
+                paced = false
+            }
+
+            let (detector, name) = await Self.makeDetector()
+            detectorName = name
+            let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
+                detector: detector, recognizer: PlateTextRecognizer(config: Self.config), key: \.text)
+            let trip = try await store.startTrip(detector: name)
+            tripID = trip
+            startedAt = .now
+            location.start()
+            UIApplication.shared.isIdleTimerDisabled = true
+            state = .running
+
+            let began = ContinuousClock.now
+            for try await frame in source.frames() {
+                if Task.isCancelled { break }
+                if paced {
+                    // A file plays at its own speed, like the camera would.
+                    let due = began + .milliseconds(Int(frame.time * 1000))
+                    if due > .now { try await Task.sleep(until: due, clock: .continuous) }
+                    previewImage = imageContext.createCGImage(CIImage(cvPixelBuffer: frame.pixelBuffer), from: CGRect(origin: .zero, size: frame.size))
+                }
+                frameSize = frame.size
+                let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+                if hot != thermalThrottled {
+                    thermalThrottled = hot
+                    await pipeline.setMaximumReadsPerFrame(hot ? 1 : 4)
+                }
+                let events = try await pipeline.process(frame)
+                await apply(events, frame: frame, trip: trip)
+                // When hot, leave gaps between frames so the phone can cool.
+                if hot { try await Task.sleep(for: .milliseconds(120)) }
+            }
+            if !Task.isCancelled { stop() }
+        } catch is CancellationError {
+        } catch {
+            camera?.stop()
+            UIApplication.shared.isIdleTimerDisabled = false
+            if let trip = tripID { try? await store.endTrip(trip) }
+            tripID = nil
+            state = .failed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
+        }
+    }
+
+    private func apply(_ events: [PipelineEvent<ConfirmedPlate>], frame: Frame, trip: UUID) async {
+        var next: [OverlayItem] = []
+        for event in events {
+            switch event {
+            case let .locking(id, quad, progress):
+                next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .locking(progress)))
+            case let .recorded(id, quad, _):
+                next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .recorded))
+            case let .confirmed(id, quad, plate):
+                let shown = smooth(id, quad)
+                next.append(OverlayItem(id: id, quad: shown, phase: .recorded))
+                let image = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160).flatMap(Self.jpeg)
+                let outcome = try? await store.record(text: plate.text, confidence: plate.confidence, image: image,
+                                                      coordinate: location.coordinate, in: trip)
+                if outcome == .added {
+                    plateCount += 1
+                    recent.insert(plate.text, at: 0)
+                    if recent.count > 6 { recent.removeLast() }
+                    flights.append(Flight(text: plate.text, quad: shown))
+                    feedback.confirm(sound: settings.sound, haptics: settings.haptics)
+                }
+            case let .lost(id):
+                smoothers[id] = nil
+            }
+        }
+        overlays = next
+    }
+
+    private func smooth(_ id: TrackID, _ quad: Quad) -> Quad {
+        var smoother = smoothers[id] ?? QuadSmoother()
+        let value = smoother.update(toward: quad)
+        smoothers[id] = smoother
+        return value
+    }
+
+    private static func jpeg(_ image: CGImage) -> Data? {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
+        return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// Thresholds for the model-backed pipeline, calibrated on real plates in M0.
+    static let config: PlateConfig = {
+        var config = PlateConfig.initial
+        config.aspectRatioRange = 1.2...4.5
+        config.maximumTextHeightRatio = 1.01
+        return config
+    }()
+
+    /// The trained plate detector when the app has one, searching the lower two thirds of the picture where vehicles are.
+    private static func makeDetector() async -> (AnyRegionDetector, String) {
+        if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
+           let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
+            let tiled = TiledRegionDetector(base: model, tileSize: CGSize(width: 960, height: 960), overlap: 0.2,
+                                            regionOfInterest: CGRect(x: 0, y: 0.25, width: 1, height: 0.7))
+            return (AnyRegionDetector(tiled), ModelRegionDetector.identifier)
+        }
+        return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier)
+    }
+}
+
+/// Lets the capture session be held by observable state.
+struct AVCaptureSessionBox: Equatable {
+    let session: AVCaptureSession
+    init(_ session: AVCaptureSession) { self.session = session }
+    static func == (a: Self, b: Self) -> Bool { a.session === b.session }
+}
+
+import AVFoundation

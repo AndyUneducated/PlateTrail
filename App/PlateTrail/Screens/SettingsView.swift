@@ -1,0 +1,80 @@
+import AppCore
+import SwiftUI
+
+struct SettingsView: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(Feedback.self) private var feedback
+    @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section("Colours") {
+                ForEach(Palette.allCases) { palette in
+                    Button { settings.palette = palette } label: {
+                        HStack(spacing: 12) {
+                            Swatch(theme: palette.theme(dark: scheme == .dark))
+                            Text(palette.displayName).foregroundStyle(Color(theme.primaryText))
+                            Spacer()
+                            if settings.palette == palette { Image(systemName: "checkmark").foregroundStyle(Color(theme.accent)) }
+                        }
+                    }
+                    .accessibilityIdentifier("palette-\(palette.rawValue)")
+                    .accessibilityAddTraits(settings.palette == palette ? .isSelected : [])
+                }
+                Picker("Appearance", selection: $settings.appearance) {
+                    ForEach(AppearanceMode.allCases) { Text($0.displayName).tag($0) }
+                }
+            }
+            .listRowBackground(Color(theme.panel))
+
+            Section {
+                Picker("Sound", selection: $settings.sound) {
+                    ForEach(ConfirmationSound.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+                .onChange(of: settings.sound) { _, sound in feedback.play(sound) }
+                Toggle("Vibrate", isOn: $settings.haptics)
+            } header: { Text("When a plate is recorded") } footer: {
+                Text("The sound plays alongside music and follows the silent switch.")
+            }
+            .listRowBackground(Color(theme.panel))
+
+            Section {
+                Picker("Camera", selection: $settings.lens) {
+                    ForEach(Lens.allCases) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.inline).labelsHidden()
+            } header: { Text("Camera") } footer: {
+                Text("A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes.")
+            }
+            .listRowBackground(Color(theme.panel))
+
+            Section {
+                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
+                Text("Plates are read on this iPhone. Nothing is uploaded. Looking at a map asks Apple for map tiles of that area.")
+                    .font(.footnote).foregroundStyle(Color(theme.secondaryText))
+            } header: { Text("About") }
+            .listRowBackground(Color(theme.panel))
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(theme.background))
+        .navigationTitle("Settings")
+    }
+}
+
+private struct Swatch: View {
+    let theme: Theme
+    var body: some View {
+        HStack(spacing: 0) {
+            Color(theme.background)
+            Color(theme.panel)
+            Color(theme.accent)
+        }
+        .frame(width: 54, height: 26)
+        .clipShape(RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.gray.opacity(0.4), lineWidth: 0.5))
+        .accessibilityHidden(true)
+    }
+}

@@ -1,0 +1,204 @@
+import AppCore
+import RecognitionPipeline
+import SwiftUI
+
+/// The screen shown while driving: camera, plate outlines and a small status panel. Nothing here needs a touch except ending the trip.
+struct LiveView: View {
+    @Environment(RecognitionSession.self) private var session
+    @Environment(LocationProvider.self) private var location
+    @Environment(\.theme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let landscape = proxy.size.width > proxy.size.height
+            let mapping = AspectFillMapping(frameSize: session.frameSize, viewSize: proxy.size)
+            ZStack {
+                Color.black
+                picture
+                PlateOverlay(items: session.overlays, mapping: mapping, theme: theme)
+                ForEach(session.flights) { flight in
+                    FlightView(flight: flight, mapping: mapping,
+                               destination: landscape ? CGPoint(x: proxy.size.width - 90, y: 150) : CGPoint(x: 90, y: proxy.size.height - 110),
+                               theme: theme, reduceMotion: reduceMotion) { session.removeFlight(flight.id) }
+                }
+                hud(landscape: landscape)
+            }
+            .ignoresSafeArea()
+        }
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .alert("Recognition stopped", isPresented: .constant(failure != nil), presenting: failure) { _ in
+            Button("OK") { session.dismissFailure() }
+        } message: { Text($0) }
+    }
+
+    private var failure: String? {
+        if case let .failed(message) = session.state { return message }
+        return nil
+    }
+
+    @ViewBuilder private var picture: some View {
+        if let box = session.cameraSession {
+            CameraPreview(session: box.session)
+        } else if let image = session.previewImage {
+            Image(decorative: image, scale: 1).resizable().scaledToFill()
+        } else {
+            ProgressView().tint(.white)
+        }
+    }
+
+    private func hud(landscape: Bool) -> some View {
+        let panel = StatusPanel(landscape: landscape)
+        return Group {
+            if landscape {
+                HStack { Spacer(); panel.frame(width: 190).padding(.vertical, 14).padding(.trailing, 14) }
+            } else {
+                VStack { Spacer(); panel.padding(.horizontal, 14).padding(.bottom, 24) }
+            }
+        }
+    }
+}
+
+/// Timer, count, warnings, the latest plates and the one button.
+private struct StatusPanel: View {
+    let landscape: Bool
+    @Environment(RecognitionSession.self) private var session
+    @Environment(LocationProvider.self) private var location
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Circle().fill(.red).frame(width: 8, height: 8)
+                if let start = session.startedAt {
+                    Text(start, style: .timer).font(.system(.subheadline, design: .monospaced)).monospacedDigit()
+                }
+                Spacer()
+                Label(gpsText, systemImage: gpsIcon).labelStyle(.titleAndIcon).font(.caption)
+                    .foregroundStyle(Color(location.status == .good ? theme.secondaryText : theme.warning))
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text("\(session.plateCount)").font(.system(size: 40, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(Color(theme.accent)).contentTransition(.numericText()).accessibilityIdentifier("plateCount")
+                Text("plates").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+            }
+            if session.thermalThrottled {
+                Label("Phone is warm, reading slower", systemImage: "thermometer.high").font(.caption).foregroundStyle(Color(theme.warning))
+            }
+            let layout = landscape ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
+            layout {
+                ForEach(Array(session.recent.prefix(landscape ? 5 : 3).enumerated()), id: \.element) { index, text in
+                    PlateChip(text: text, emphasized: index == 0)
+                }
+            }
+            .animation(.snappy, value: session.recent)
+            if landscape { Spacer(minLength: 0) }
+            Button(role: .destructive) { session.stop() } label: {
+                Text("End trip").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
+            }
+            .buttonStyle(.bordered).tint(Color(theme.primaryText)).accessibilityIdentifier("endTrip")
+        }
+        .padding(14)
+        .background(Color(theme.panel).opacity(0.86), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .foregroundStyle(Color(theme.primaryText))
+    }
+
+    private var gpsText: LocalizedStringKey {
+        switch location.status {
+        case .good: "GPS"
+        case .weak: "Weak GPS"
+        case .searching, .unknown: "Finding GPS"
+        case .denied: "No location"
+        }
+    }
+
+    private var gpsIcon: String {
+        location.status == .denied ? "location.slash" : "location.fill"
+    }
+}
+
+/// A plate number set like a small plate.
+struct PlateChip: View {
+    let text: String
+    var emphasized = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Text(text)
+            .font(.system(.callout, design: .monospaced).weight(.semibold))
+            .padding(.horizontal, 9).padding(.vertical, 5)
+            .background(Color(theme.background).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(emphasized ? theme.accent : theme.secondaryText).opacity(emphasized ? 1 : 0.4), lineWidth: 1))
+            .foregroundStyle(Color(emphasized ? theme.primaryText : theme.secondaryText))
+    }
+}
+
+/// Outlines that hug each plate's four corners, so they tilt with the plate.
+private struct PlateOverlay: View {
+    let items: [OverlayItem]
+    let mapping: AspectFillMapping
+    let theme: Theme
+
+    var body: some View {
+        Canvas { context, _ in
+            for item in items {
+                let corners = mapping.corners(of: item.quad)
+                switch item.phase {
+                case .recorded:
+                    var path = Path()
+                    path.addLines(corners)
+                    path.closeSubpath()
+                    context.stroke(path, with: .color(Color(theme.outlineEdge).opacity(0.7)), lineWidth: 3)
+                    context.stroke(path, with: .color(Color(theme.outline).opacity(0.9)), lineWidth: 1.5)
+                case let .locking(progress):
+                    // Brackets at the corners that reach toward each other as the frames agree.
+                    let reach = 0.18 + 0.32 * progress
+                    var path = Path()
+                    for index in 0..<4 {
+                        let corner = corners[index], previous = corners[(index + 3) % 4], next = corners[(index + 1) % 4]
+                        path.move(to: CGPoint(x: corner.x + (previous.x - corner.x) * reach, y: corner.y + (previous.y - corner.y) * reach))
+                        path.addLine(to: corner)
+                        path.addLine(to: CGPoint(x: corner.x + (next.x - corner.x) * reach, y: corner.y + (next.y - corner.y) * reach))
+                    }
+                    context.stroke(path, with: .color(Color(theme.outlineEdge).opacity(0.7)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+                    context.stroke(path, with: .color(Color(theme.outline)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The moment of confirmation: the number lifts off the plate, glows, and flies into the list.
+private struct FlightView: View {
+    let flight: Flight
+    let mapping: AspectFillMapping
+    let destination: CGPoint
+    let theme: Theme
+    let reduceMotion: Bool
+    let finished: () -> Void
+    @State private var stage = 0
+
+    var body: some View {
+        let start = mapping.point(flight.quad.center)
+        Text(flight.text)
+            .font(.system(size: 26, weight: .bold, design: .monospaced))
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .background(Color(theme.accent), in: RoundedRectangle(cornerRadius: 8))
+            .foregroundStyle(Color(theme.onAccent))
+            .scaleEffect(stage == 0 ? 0.6 : stage == 1 ? 1.15 : 0.55)
+            .opacity(stage == 0 ? 0 : stage == 1 ? 1 : (reduceMotion ? 0 : 0.2))
+            .position(stage < 2 || reduceMotion ? CGPoint(x: start.x, y: start.y - (stage == 1 ? 26 : 0)) : destination)
+            .allowsHitTesting(false)
+            .accessibilityLabel(Text("Recorded \(flight.text)"))
+            .task {
+                withAnimation(.spring(duration: 0.22)) { stage = 1 }
+                try? await Task.sleep(for: .milliseconds(330))
+                withAnimation(.easeIn(duration: 0.38)) { stage = 2 }
+                try? await Task.sleep(for: .milliseconds(400))
+                finished()
+            }
+    }
+}
