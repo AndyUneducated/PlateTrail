@@ -1,0 +1,38 @@
+{
+ "sourceLanguage": "en",
+ "strings": {
+  "NSCameraUsageDescription": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail reads licence plates from the camera. Frames are analysed on this iPhone and never saved or sent anywhere."
+     }
+    },
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail 通过相机读取车牌。画面只在这台 iPhone 上分析，不会保存或发送到任何地方。"
+     }
+    }
+   }
+  },
+  "NSLocationWhenInUseUsageDescription": {
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail notes where you were when a plate was first seen, so you can find it on the map. Locations stay on this iPhone."
+     }
+    },
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail 会记下首次看到某块车牌时你所在的位置，方便你在地图上找到它。位置只保存在这台 iPhone 上。"
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
+}

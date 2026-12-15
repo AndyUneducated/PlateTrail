@@ -15,7 +15,7 @@ struct SettingsView: View {
                     Button { settings.palette = palette } label: {
                         HStack(spacing: 12) {
                             Swatch(theme: palette.theme(dark: scheme == .dark))
-                            Text(palette.displayName).foregroundStyle(Color(theme.primaryText))
+                            Text(LocalizedStringKey(palette.displayName)).foregroundStyle(Color(theme.primaryText))
                             Spacer()
                             if settings.palette == palette { Image(systemName: "checkmark").foregroundStyle(Color(theme.accent)) }
                         }
@@ -24,14 +24,14 @@ struct SettingsView: View {
                     .accessibilityAddTraits(settings.palette == palette ? .isSelected : [])
                 }
                 Picker("Appearance", selection: $settings.appearance) {
-                    ForEach(AppearanceMode.allCases) { Text($0.displayName).tag($0) }
+                    ForEach(AppearanceMode.allCases) { Text(LocalizedStringKey($0.displayName)).tag($0) }
                 }
             }
             .listRowBackground(Color(theme.panel))
 
             Section {
                 Picker("Sound", selection: $settings.sound) {
-                    ForEach(ConfirmationSound.allCases) { Text($0.displayName).tag($0) }
+                    ForEach(ConfirmationSound.allCases) { Text(LocalizedStringKey($0.displayName)).tag($0) }
                 }
                 .pickerStyle(.inline).labelsHidden()
                 .onChange(of: settings.sound) { _, sound in feedback.play(sound) }

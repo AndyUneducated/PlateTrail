@@ -1,0 +1,776 @@
+{
+ "sourceLanguage": "en",
+ "strings": {
+  "%lld plates": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%lld 块车牌"
+     }
+    }
+   }
+  },
+  "1× — widest view, reads to about 9 m": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "1×：视野最宽，约可读到 9 米"
+     }
+    }
+   }
+  },
+  "2× — reads to about 18 m": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "2×：约可读到 18 米"
+     }
+    }
+   }
+  },
+  "A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌在画面里足够大才读得出。变焦越大，能读到越远的前车，但看到的车道越少。"
+     }
+    }
+   }
+  },
+  "About": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "关于"
+     }
+    }
+   }
+  },
+  "Added %lld trips.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "已添加 %lld 个行程。"
+     }
+    }
+   }
+  },
+  "Added %lld trips. %lld were already here.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "已添加 %1$lld 个行程，另有 %2$lld 个已存在。"
+     }
+    }
+   }
+  },
+  "All %lld trips were already here.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "这 %lld 个行程都已存在。"
+     }
+    }
+   }
+  },
+  "Always dark": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "始终深色"
+     }
+    }
+   }
+  },
+  "Always light": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "始终浅色"
+     }
+    }
+   }
+  },
+  "Amber": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "琥珀仪表"
+     }
+    }
+   }
+  },
+  "Appearance": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "外观"
+     }
+    }
+   }
+  },
+  "Camera": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "相机"
+     }
+    }
+   }
+  },
+  "Chime": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "叮"
+     }
+    }
+   }
+  },
+  "Colours": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "配色"
+     }
+    }
+   }
+  },
+  "Confidence": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "把握度"
+     }
+    }
+   }
+  },
+  "Couldn't export": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "无法导出"
+     }
+    }
+   }
+  },
+  "Couldn't import": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "无法导入"
+     }
+    }
+   }
+  },
+  "Delete all trips": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "删除全部行程"
+     }
+    }
+   }
+  },
+  "Delete every trip?": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "删除所有行程？"
+     }
+    }
+   }
+  },
+  "Delete this trip?": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "删除这次行程？"
+     }
+    }
+   }
+  },
+  "Delete trip": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "删除行程"
+     }
+    }
+   }
+  },
+  "Ember": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "夜红"
+     }
+    }
+   }
+  },
+  "End trip": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "结束行程"
+     }
+    }
+   }
+  },
+  "Export all trips": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "导出全部行程"
+     }
+    }
+   }
+  },
+  "Export trip": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "导出行程"
+     }
+    }
+   }
+  },
+  "Finding GPS": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "正在定位"
+     }
+    }
+   }
+  },
+  "First seen": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "首次出现"
+     }
+    }
+   }
+  },
+  "GPS": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "GPS"
+     }
+    }
+   }
+  },
+  "Graphite": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "石墨"
+     }
+    }
+   }
+  },
+  "Import finished": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "导入完成"
+     }
+    }
+   }
+  },
+  "Import trips": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "导入行程"
+     }
+    }
+   }
+  },
+  "In progress": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "进行中"
+     }
+    }
+   }
+  },
+  "Its plates are removed from this iPhone. This can't be undone.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "它的车牌会从这台 iPhone 上移除，且无法撤销。"
+     }
+    }
+   }
+  },
+  "Last seen": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "最后出现"
+     }
+    }
+   }
+  },
+  "Match system": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "跟随系统"
+     }
+    }
+   }
+  },
+  "More": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "更多"
+     }
+    }
+   }
+  },
+  "Mount the phone before you set off. PlateTrail needs nothing from you while you drive.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "出发前先把手机固定在支架上。行驶中 PlateTrail 不需要你做任何操作。"
+     }
+    }
+   }
+  },
+  "No location": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "无位置"
+     }
+    }
+   }
+  },
+  "No locations": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "没有位置"
+     }
+    }
+   }
+  },
+  "OK": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "好"
+     }
+    }
+   }
+  },
+  "Off": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "关闭"
+     }
+    }
+   }
+  },
+  "Phone is warm, reading slower": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "手机较热，识别已降速"
+     }
+    }
+   }
+  },
+  "Picture of the plate": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌图片"
+     }
+    }
+   }
+  },
+  "Plate": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "白牌"
+     }
+    }
+   }
+  },
+  "PlateTrail": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail"
+     }
+    }
+   }
+  },
+  "PlateTrail can't open its storage": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail 无法打开存储"
+     }
+    }
+   }
+  },
+  "PlateTrail needs the camera to read plates. Allow it in Settings.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "PlateTrail 需要相机来读取车牌，请在“设置”中允许。"
+     }
+    }
+   }
+  },
+  "Plates are read on this iPhone. Nothing is uploaded. Looking at a map asks Apple for map tiles of that area.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌在这台 iPhone 上识别，不会上传任何内容。查看地图时会向 Apple 请求该区域的地图。"
+     }
+    }
+   }
+  },
+  "Radar": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "雷达"
+     }
+    }
+   }
+  },
+  "Recognition stopped": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "识别已停止"
+     }
+    }
+   }
+  },
+  "Recorded %@": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "已记录 %@"
+     }
+    }
+   }
+  },
+  "Settings": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "设置"
+     }
+    }
+   }
+  },
+  "Show on map": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "在地图上显示"
+     }
+    }
+   }
+  },
+  "Shutter": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "快门"
+     }
+    }
+   }
+  },
+  "Signal": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "信号青"
+     }
+    }
+   }
+  },
+  "Sound": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "提示音"
+     }
+    }
+   }
+  },
+  "Start trip": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "开始行程"
+     }
+    }
+   }
+  },
+  "Telephoto — reads farthest, narrow view": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "长焦：读得最远，视野窄"
+     }
+    }
+   }
+  },
+  "The camera could not be set up.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "无法设置相机。"
+     }
+    }
+   }
+  },
+  "The file could not be read.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "无法读取该文件。"
+     }
+    }
+   }
+  },
+  "The file has no trips.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "文件里没有行程。"
+     }
+    }
+   }
+  },
+  "The sound plays alongside music and follows the silent switch.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "提示音会与音乐同时播放，并遵循静音开关。"
+     }
+    }
+   }
+  },
+  "This device has no camera PlateTrail can use.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "这台设备没有 PlateTrail 可用的相机。"
+     }
+    }
+   }
+  },
+  "This is where your iPhone was, within about %lld m.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "这是你的 iPhone 当时所在的位置，误差约 %lld 米。"
+     }
+    }
+   }
+  },
+  "This removes all recorded plates from this iPhone. It can't be undone.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "这会从这台 iPhone 上移除所有已记录的车牌，且无法撤销。"
+     }
+    }
+   }
+  },
+  "This trip's plates were recorded without a position.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "这次行程的车牌记录时没有位置信息。"
+     }
+    }
+   }
+  },
+  "Tick": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "滴答"
+     }
+    }
+   }
+  },
+  "Times seen": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "出现次数"
+     }
+    }
+   }
+  },
+  "Trips": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "行程"
+     }
+    }
+   }
+  },
+  "Version": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "版本"
+     }
+    }
+   }
+  },
+  "Vibrate": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "震动"
+     }
+    }
+   }
+  },
+  "Weak GPS": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "GPS 信号弱"
+     }
+    }
+   }
+  },
+  "When a plate is recorded": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "记录到车牌时"
+     }
+    }
+   }
+  },
+  "Where it was first seen": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "首次出现的位置"
+     }
+    }
+   }
+  },
+  "Your trips will appear here.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "你的行程会显示在这里。"
+     }
+    }
+   }
+  },
+  "plates": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "块车牌"
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
+}

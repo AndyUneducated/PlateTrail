@@ -9,9 +9,9 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
 
         var errorDescription: String? {
             switch self {
-            case .noCamera: "This device has no camera PlateTrail can use."
-            case .notAuthorized: "PlateTrail needs the camera to read plates. Allow it in Settings."
-            case .cannotConfigure: "The camera could not be set up."
+            case .noCamera: String(localized: "This device has no camera PlateTrail can use.")
+            case .notAuthorized: String(localized: "PlateTrail needs the camera to read plates. Allow it in Settings.")
+            case .cannotConfigure: String(localized: "The camera could not be set up.")
             }
         }
     }
