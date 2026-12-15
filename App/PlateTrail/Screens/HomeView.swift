@@ -94,7 +94,11 @@ struct TripRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(trip.startedAt, format: .dateTime.weekday(.abbreviated).month().day().hour().minute())
                     .font(.headline).foregroundStyle(Color(theme.primaryText))
-                Text(duration).font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+                HStack(spacing: 8) {
+                    Text(duration)
+                    if trip.pictureCount > 0 { Label("\(trip.pictureCount) to read", systemImage: "photo") }
+                }
+                .font(.subheadline).foregroundStyle(Color(theme.secondaryText))
             }
             Spacer()
             Text("\(trip.plateCount)").font(.system(.title2, design: .monospaced).weight(.semibold)).foregroundStyle(Color(theme.accent))

@@ -31,6 +31,11 @@ final class AppModel {
         await refresh()
     }
 
+    func deleteSighting(_ id: UUID) async {
+        try? await store.deleteSighting(id)
+        await refresh()
+    }
+
     func deleteAll() async {
         try? await store.deleteEverything()
         await refresh()

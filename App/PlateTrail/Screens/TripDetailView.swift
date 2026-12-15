@@ -26,7 +26,7 @@ struct TripDetailView: View {
             } else {
                 Map(position: $camera, selection: $selection) {
                     ForEach(located) { sighting in
-                        Annotation(sighting.text, coordinate: coordinate(sighting), anchor: .bottom) {
+                        Annotation(sighting.isPictureOnly ? String(localized: "Unread plate") : sighting.text, coordinate: coordinate(sighting), anchor: .bottom) {
                             Image(systemName: "mappin.circle.fill").font(.title)
                                 .foregroundStyle(Color(theme.onAccent), Color(theme.accent))
                                 .scaleEffect(selection == sighting.id ? 1.35 : 1)
@@ -51,7 +51,7 @@ struct TripDetailView: View {
             .scrollContentBackground(.hidden)
         }
         .background(Color(theme.background))
-        .navigationTitle(Text("\(sightings.count) plates"))
+        .navigationTitle(Text("\(sightings.filter { !$0.isPictureOnly }.count) plates"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -69,6 +69,7 @@ struct TripDetailView: View {
             if let sighting = sightings.first(where: { $0.id == id }) { show(sighting) }
         }
         .task { sightings = await model.sightings(in: tripID) }
+        .onAppear { Task { sightings = await model.sightings(in: tripID) } }
     }
 
     private func coordinate(_ sighting: SightingSnapshot) -> CLLocationCoordinate2D {
@@ -87,14 +88,25 @@ struct SightingRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(sighting.text).font(.system(.title3, design: .monospaced).weight(.semibold)).foregroundStyle(Color(theme.primaryText))
+            if sighting.isPictureOnly {
+                // Kept as a picture: its number has not been read.
+                if let data = sighting.image, let image = UIImage(data: data) {
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 76, height: 34).clipShape(RoundedRectangle(cornerRadius: 6))
+                        .accessibilityHidden(true)
+                }
+                Text("Not read yet").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+            } else {
+                Text(sighting.text).font(.system(.title3, design: .monospaced).weight(.semibold)).foregroundStyle(Color(theme.primaryText))
+            }
             if sighting.count > 1 {
                 Text("×\(sighting.count)").font(.caption).foregroundStyle(Color(theme.secondaryText))
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(sighting.firstSeenAt, format: .dateTime.hour().minute().second()).font(.subheadline)
-                Text(sighting.confidence, format: .percent.precision(.fractionLength(0))).font(.caption)
+                if !sighting.isPictureOnly {
+                    Text(sighting.confidence, format: .percent.precision(.fractionLength(0))).font(.caption)
+                }
             }
             .foregroundStyle(Color(theme.secondaryText))
             if sighting.coordinate == nil {
@@ -109,20 +121,27 @@ struct SightingRow: View {
 /// Everything kept about one plate.
 struct SightingDetailView: View {
     let sighting: SightingSnapshot
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
 
     var body: some View {
         List {
             Section {
                 VStack(spacing: 14) {
-                    Text(sighting.text)
-                        .font(.system(size: 46, weight: .bold, design: .monospaced)).minimumScaleFactor(0.5).lineLimit(1)
-                        .padding(.horizontal, 22).padding(.vertical, 12)
-                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(theme.accent), lineWidth: 2))
-                        .foregroundStyle(Color(theme.primaryText))
-                        .textSelection(.enabled)
+                    if sighting.isPictureOnly {
+                        Label("The number on this plate could not be read. The picture is kept so you can read it yourself.", systemImage: "photo")
+                            .font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+                    } else {
+                        Text(sighting.text)
+                            .font(.system(size: 46, weight: .bold, design: .monospaced)).minimumScaleFactor(0.5).lineLimit(1)
+                            .padding(.horizontal, 22).padding(.vertical, 12)
+                            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(theme.accent), lineWidth: 2))
+                            .foregroundStyle(Color(theme.primaryText))
+                            .textSelection(.enabled)
+                    }
                     if let data = sighting.image, let image = UIImage(data: data) {
-                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 110)
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: sighting.isPictureOnly ? 170 : 110)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                             .accessibilityLabel("Picture of the plate")
                     }
@@ -136,7 +155,9 @@ struct SightingDetailView: View {
                     LabeledContent("Last seen") { Text(sighting.lastSeenAt, format: .dateTime.hour().minute().second()) }
                     LabeledContent("Times seen") { Text("\(sighting.count)") }
                 }
-                LabeledContent("Confidence") { Text(sighting.confidence, format: .percent.precision(.fractionLength(0))) }
+                if !sighting.isPictureOnly {
+                    LabeledContent("Confidence") { Text(sighting.confidence, format: .percent.precision(.fractionLength(0))) }
+                }
             }
             .listRowBackground(Color(theme.panel))
             if let coordinate = sighting.coordinate {
@@ -153,7 +174,15 @@ struct SightingDetailView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color(theme.background))
-        .navigationTitle(sighting.text)
+        .navigationTitle(sighting.isPictureOnly ? String(localized: "Unread plate") : sighting.text)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if sighting.isPictureOnly {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(role: .destructive) { Task { await model.deleteSighting(sighting.id); dismiss() } } label: { Image(systemName: "trash") }
+                        .accessibilityLabel("Delete picture").accessibilityIdentifier("deletePicture")
+                }
+            }
+        }
     }
 }

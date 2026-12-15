@@ -119,6 +119,100 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
     }
 }
 
+@Suite struct PictureTests {
+    @Test func aPictureIsKeptButIsNotAPlate() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "7ABC123", confidence: 1, image: jpeg, coordinate: here, in: trip, at: t0 + 1)
+        let picture = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 2)
+        let summary = try #require(try await store.trips().first)
+        #expect(summary.plateCount == 1 && summary.pictureCount == 1)
+        let sightings = try await store.sightings(in: trip)
+        #expect(sightings.map(\.isPictureOnly) == [false, true])
+        #expect(sightings[1].id == picture && sightings[1].image == jpeg && sightings[1].coordinate == here)
+        #expect(try await store.texts(in: trip) == ["7ABC123"])
+        #expect(try await store.unreadPictures(in: trip).map(\.id) == [picture])
+    }
+
+    @Test func readingAPictureTurnsItIntoAPlateInPlace() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 2)
+        #expect(try await store.resolvePicture(picture, text: "KLM4821", confidence: 0.8) == .resolved)
+        let only = try #require(try await store.sightings(in: trip).first)
+        #expect(only.id == picture && only.text == "KLM4821" && only.confidence == 0.8 && only.firstSeenAt == t0 + 2 && only.image == jpeg)
+        let summary = try #require(try await store.trips().first)
+        #expect(summary.plateCount == 1 && summary.pictureCount == 0)
+    }
+
+    @Test func aPictureOfAPlateAlreadyInTheTripIsFoldedIntoIt() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + 2)
+        try await store.record(text: "7ABC123", confidence: 0.95, image: jpeg, coordinate: here, in: trip, at: t0 + 10)
+        let outcome = try await store.resolvePicture(picture, text: "7ABC123", confidence: 0.7)
+        let sightings = try await store.sightings(in: trip)
+        #expect(sightings.count == 1)
+        #expect(outcome == .merged(into: sightings[0].id, count: 2))
+        // The plate was in fact first seen when the picture was taken.
+        #expect(sightings[0].firstSeenAt == t0 + 2 && sightings[0].lastSeenAt == t0 + 10 && sightings[0].confidence == 0.95)
+    }
+
+    @Test func aPictureCanBeReadAfterTheTripHasEnded() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + 2)
+        try await store.endTrip(trip, at: t0 + 60)
+        #expect(try await store.resolvePicture(picture, text: "KLM4821", confidence: 0.9) == .resolved)
+        await #expect(throws: StoreError.tripAlreadyEnded(trip)) { try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + 70) }
+    }
+
+    @Test func aPictureCannotBeReadTwiceAndAMissingOneIsReported() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + 2)
+        try await store.resolvePicture(picture, text: "KLM4821", confidence: 0.9)
+        await #expect(throws: StoreError.alreadyHasText(picture)) { try await store.resolvePicture(picture, text: "XYZ9999", confidence: 0.9) }
+        let ghost = UUID()
+        await #expect(throws: StoreError.noSuchSighting(ghost)) { try await store.resolvePicture(ghost, text: "XYZ9999", confidence: 0.9) }
+    }
+
+    @Test func aPictureCanBeDeletedOnItsOwn() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "7ABC123", confidence: 1, image: nil, coordinate: nil, in: trip, at: t0 + 1)
+        let picture = try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + 2)
+        try await store.deleteSighting(picture)
+        #expect(try await store.sightings(in: trip).map(\.text) == ["7ABC123"])
+    }
+
+    @Test func picturesSurviveExportAndImport() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "7ABC123", confidence: 1, image: jpeg, coordinate: here, in: trip, at: t0 + 1)
+        try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 2)
+        try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + 3)
+        try await store.endTrip(trip, at: t0 + 9)
+        let data = try await store.export().encoded()
+        let other = try makeStore()
+        try await other.importArchive(TripArchive.decode(data))
+        let summary = try #require(try await other.trips().first)
+        #expect(summary.plateCount == 1 && summary.pictureCount == 2)
+        #expect(try await other.sightings(in: trip).map(\.isPictureOnly) == [false, true, true])
+    }
+
+    @Test func anEntryWithNeitherNumberNorPictureIsRefused() {
+        let archive = TripArchive(formatVersion: 2, exportedAt: t0, trips: [.init(id: UUID(), startedAt: t0, endedAt: t0 + 1, detector: "d", sightings: [
+            .init(text: "", firstSeenAt: t0, lastSeenAt: t0, count: 1, confidence: 0, latitude: nil, longitude: nil, horizontalAccuracy: nil, image: nil)])])
+        #expect(throws: TripArchive.Failure.self) { _ = try TripArchive.decode(try archive.encoded()) }
+    }
+
+    @Test func anOlderFileStillImports() throws {
+        let old = Data(#"{"formatVersion":1,"exportedAt":"2027-01-15T09:00:00Z","trips":[{"id":"0E3F6B1C-7B0B-4E1B-9C7A-2D1B0E9A1F00","startedAt":"2027-01-15T08:00:00Z","endedAt":"2027-01-15T08:10:00Z","detector":"model-v1","sightings":[{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":2,"confidence":0.9}]}]}"#.utf8)
+        #expect(try TripArchive.decode(old).trips[0].sightings[0].text == "7ABC123")
+    }
+}
+
 @Suite struct TripArchiveTests {
     func filledStore() async throws -> (PlateStore, UUID, UUID) {
         let store = try makeStore()
@@ -218,7 +312,7 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
     }
 
     @Test func aFileFromANewerVersionSaysSo() {
-        #expect(throws: TripArchive.Failure.newerFormat(2)) { _ = try TripArchive.decode(json(good, version: 2)) }
+        #expect(throws: TripArchive.Failure.newerFormat(3)) { _ = try TripArchive.decode(json(good, version: 3)) }
     }
 
     @Test(arguments: ["", "not json", "[]", "{}", #"{"formatVersion":"one"}"#, #"{"formatVersion":0,"exportedAt":"2027-01-15T09:00:00Z","trips":[]}"#])

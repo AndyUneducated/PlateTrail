@@ -18,13 +18,17 @@ public struct TripSummary: Sendable, Equatable, Identifiable {
     public var id: UUID
     public var startedAt: Date
     public var endedAt: Date?
+    /// Plates whose number was read.
     public var plateCount: Int
+    /// Pictures of plates whose number has not been read. Not counted as plates.
+    public var pictureCount: Int
     public var detector: String
 }
 
 /// A sighting as screens show it, safe to pass between actors.
 public struct SightingSnapshot: Sendable, Equatable, Identifiable {
     public var id: UUID
+    /// Empty when only a picture is kept.
     public var text: String
     public var firstSeenAt: Date
     public var lastSeenAt: Date
@@ -32,11 +36,18 @@ public struct SightingSnapshot: Sendable, Equatable, Identifiable {
     public var confidence: Double
     public var coordinate: Coordinate?
     public var image: Data?
+
+    /// A picture of a plate whose number has not been read.
+    public var isPictureOnly: Bool { text.isEmpty }
 }
 
 public enum RecordOutcome: Sendable, Equatable {
     /// First time this plate was seen in the trip.
     case added
+    /// A picture's number was read and nothing else in the trip has that number: the picture is now a plate.
+    case resolved
+    /// A picture's number was read and the trip already has that plate: the picture was folded into it.
+    case merged(into: UUID, count: Int)
     /// Seen before in this trip; its count is now this.
     case repeated(count: Int)
 }
@@ -44,6 +55,8 @@ public enum RecordOutcome: Sendable, Equatable {
 public enum StoreError: Error, Equatable {
     case noSuchTrip(UUID)
     case tripAlreadyEnded(UUID)
+    case noSuchSighting(UUID)
+    case alreadyHasText(UUID)
 }
 
 /// All reading and writing of trips. Every change is saved before the call returns,
@@ -110,15 +123,67 @@ public actor PlateStore {
         return .added
     }
 
+    /// Keeps a picture of a plate whose number could not be read in time. It is not a plate until `resolvePicture` gives it a number.
+    @discardableResult
+    public func addPicture(_ image: Data, coordinate: Coordinate?, in tripID: UUID, at date: Date = .now) throws -> UUID {
+        let trip = try trip(tripID)
+        guard trip.endedAt == nil else { throw StoreError.tripAlreadyEnded(tripID) }
+        let sighting = Sighting(text: "", firstSeenAt: date, lastSeenAt: date, confidence: 0,
+                                latitude: coordinate?.latitude, longitude: coordinate?.longitude,
+                                horizontalAccuracy: coordinate?.horizontalAccuracy, image: image)
+        modelContext.insert(sighting)
+        sighting.trip = trip
+        try modelContext.save()
+        return sighting.id
+    }
+
+    /// Gives a picture its number, once it has been read. This works after the trip has ended too.
+    /// If the trip already holds that plate, the picture is folded into it: one plate, seen once more.
+    @discardableResult
+    public func resolvePicture(_ id: UUID, text: String, confidence: Double) throws -> RecordOutcome {
+        var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let picture = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
+        guard picture.text.isEmpty else { throw StoreError.alreadyHasText(id) }
+        if let existing = picture.trip?.sightings.first(where: { $0.text == text }) {
+            existing.count += 1
+            existing.firstSeenAt = min(existing.firstSeenAt, picture.firstSeenAt)
+            existing.lastSeenAt = max(existing.lastSeenAt, picture.lastSeenAt)
+            let outcome = RecordOutcome.merged(into: existing.id, count: existing.count)
+            modelContext.delete(picture)
+            try modelContext.save()
+            return outcome
+        }
+        picture.text = text
+        picture.confidence = min(1, max(0, confidence))
+        try modelContext.save()
+        return .resolved
+    }
+
+    public func deleteSighting(_ id: UUID) throws {
+        var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
+        modelContext.delete(sighting)
+        try modelContext.save()
+    }
+
+    /// Pictures in a trip that still have no number, oldest first.
+    public func unreadPictures(in tripID: UUID) throws -> [SightingSnapshot] {
+        try sightings(in: tripID).filter(\.isPictureOnly)
+    }
+
     /// Plate texts already in a trip, for telling the pipeline what not to confirm again.
     public func texts(in tripID: UUID) throws -> Set<String> {
-        Set(try trip(tripID).sightings.map(\.text))
+        Set(try trip(tripID).sightings.map(\.text).filter { !$0.isEmpty })
     }
 
     /// Newest first.
     public func trips() throws -> [TripSummary] {
         try modelContext.fetch(FetchDescriptor<Trip>(sortBy: [SortDescriptor(\.startedAt, order: .reverse)])).map {
-            TripSummary(id: $0.id, startedAt: $0.startedAt, endedAt: $0.endedAt, plateCount: $0.sightings.count, detector: $0.detector)
+            TripSummary(id: $0.id, startedAt: $0.startedAt, endedAt: $0.endedAt,
+                        plateCount: $0.sightings.filter { !$0.text.isEmpty }.count,
+                        pictureCount: $0.sightings.filter { $0.text.isEmpty }.count, detector: $0.detector)
         }
     }
 

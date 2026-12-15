@@ -23,6 +23,47 @@ enum Lens: String, CaseIterable, Identifiable, Codable {
     }
 }
 
+/// How carefully plates are confirmed, and what happens to the ones that cannot be.
+enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
+    /// Careful confirmation; plates not read in time are kept as pictures and read later.
+    case steady
+    /// Careful confirmation; plates not read are dropped.
+    case confirmedOnly
+    /// Quick confirmation; plates not read are kept as pictures.
+    case most
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .steady: "Steady"
+        case .confirmedOnly: "Confirmed only"
+        case .most: "As many as possible"
+        }
+    }
+
+    var summary: LocalizedStringKey {
+        switch self {
+        case .steady: "Only plates whose number was confirmed count. One that can't be read in time is kept as a picture and turned into text once it is read."
+        case .confirmedOnly: "The cleanest list. A plate that can't be read is not kept."
+        case .most: "Numbers appear sooner and more plates are recorded, but some will be wrong. Unread plates are kept as pictures."
+        }
+    }
+
+    /// What actually happens, for the information button.
+    var explanation: LocalizedStringKey {
+        switch self {
+        case .steady: "Every plate is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
+        case .confirmedOnly: "Every plate is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
+        case .most: "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about one plate in ten was. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
+        }
+    }
+
+    var collectsPictures: Bool { self != .confirmedOnly }
+    var agreeingFrames: Int { self == .most ? 3 : 5 }
+    var agreeingPictures: Int { self == .most ? 1 : 2 }
+}
+
 /// The person's choices, kept across launches.
 @Observable
 final class AppSettings {
@@ -31,6 +72,7 @@ final class AppSettings {
     var sound: ConfirmationSound { didSet { defaults.set(sound.rawValue, forKey: "sound") } }
     var haptics: Bool { didSet { defaults.set(haptics, forKey: "haptics") } }
     var lens: Lens { didSet { defaults.set(lens.rawValue, forKey: "lens") } }
+    var mode: RecognitionMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
     /// Shows how far along a plate is, as a small percentage beside its outline. The outline closing in is always shown.
     var showLockProgress: Bool { didSet { defaults.set(showLockProgress, forKey: "showLockProgress") } }
     /// Shows frame rate and timings on the live screen, for tuning on a real phone.
@@ -45,6 +87,7 @@ final class AppSettings {
         sound = defaults.string(forKey: "sound").flatMap(ConfirmationSound.init) ?? .tick
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         lens = defaults.string(forKey: "lens").flatMap(Lens.init) ?? .wide2x
+        mode = defaults.string(forKey: "mode").flatMap(RecognitionMode.init) ?? .steady
         showLockProgress = defaults.object(forKey: "showLockProgress") as? Bool ?? true
         showPerformance = defaults.object(forKey: "showPerformance") as? Bool ?? true
     }

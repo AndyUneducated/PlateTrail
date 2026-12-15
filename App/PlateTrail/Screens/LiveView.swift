@@ -85,6 +85,11 @@ private struct StatusPanel: View {
                 Text("\(session.plateCount)").font(.system(size: 40, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Color(theme.accent)).contentTransition(.numericText()).accessibilityIdentifier("plateCount")
                 Text("plates").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+                if session.pictureCount > 0 {
+                    Spacer(minLength: 4)
+                    Label("\(session.pictureCount) to read", systemImage: "photo")
+                        .font(.caption).foregroundStyle(Color(theme.secondaryText)).accessibilityIdentifier("pictureCount")
+                }
             }
             if settings.showPerformance {
                 let p = session.performance
@@ -103,11 +108,14 @@ private struct StatusPanel: View {
             }
             let layout = landscape ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
-                ForEach(Array(session.recent.prefix(landscape ? 5 : 3).enumerated()), id: \.element) { index, text in
-                    PlateChip(text: text, emphasized: index == 0)
+                ForEach(Array(session.recent.prefix(landscape ? 5 : 3).enumerated()), id: \.element.id) { index, item in
+                    switch item {
+                    case let .text(text): PlateChip(text: text, emphasized: index == 0).transition(.opacity)
+                    case let .picture(_, image): PictureChip(image: image, emphasized: index == 0).transition(.opacity)
+                    }
                 }
             }
-            .animation(.snappy, value: session.recent)
+            .animation(.snappy, value: session.recent.map(\.id))
             if landscape { Spacer(minLength: 0) }
             Button(role: .destructive) { session.stop() } label: {
                 Text("End trip").font(.headline).frame(maxWidth: .infinity).padding(.vertical, 10)
@@ -146,6 +154,21 @@ struct PlateChip: View {
             .background(Color(theme.background).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(emphasized ? theme.accent : theme.secondaryText).opacity(emphasized ? 1 : 0.4), lineWidth: 1))
             .foregroundStyle(Color(emphasized ? theme.primaryText : theme.secondaryText))
+    }
+}
+
+/// A plate kept as a picture until its number is read.
+struct PictureChip: View {
+    let image: CGImage
+    var emphasized = false
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        Image(decorative: image, scale: 1).resizable().scaledToFill()
+            .frame(width: 66, height: 30)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(emphasized ? theme.accent : theme.secondaryText).opacity(emphasized ? 1 : 0.4), lineWidth: 1))
+            .accessibilityLabel(Text("Picture of a plate not read yet"))
     }
 }
 
@@ -215,16 +238,27 @@ private struct FlightView: View {
 
     var body: some View {
         let start = mapping.point(flight.quad.center)
-        Text(flight.text)
-            .font(.system(size: 26, weight: .bold, design: .monospaced))
-            .padding(.horizontal, 12).padding(.vertical, 6)
-            .background(Color(theme.accent), in: RoundedRectangle(cornerRadius: 8))
-            .foregroundStyle(Color(theme.onAccent))
+        Group {
+            if let image = flight.image {
+                // A plate that could not be read in time flies in as its picture.
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+                    .frame(width: 132, height: 60)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color(theme.accent), lineWidth: 2.5))
+                    .accessibilityLabel(Text("Kept a picture of a plate"))
+            } else {
+                Text(flight.text)
+                    .font(.system(size: 26, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color(theme.accent), in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(Color(theme.onAccent))
+                    .accessibilityLabel(Text("Recorded \(flight.text)"))
+            }
+        }
             .scaleEffect(stage == 0 ? 0.6 : stage == 1 ? 1.15 : 0.55)
             .opacity(stage == 0 ? 0 : stage == 1 ? 1 : (reduceMotion ? 0 : 0.2))
             .position(stage < 2 || reduceMotion ? CGPoint(x: start.x, y: start.y - (stage == 1 ? 26 : 0)) : destination)
             .allowsHitTesting(false)
-            .accessibilityLabel(Text("Recorded \(flight.text)"))
             .task {
                 withAnimation(.spring(duration: 0.22)) { stage = 1 }
                 try? await Task.sleep(for: .milliseconds(330))

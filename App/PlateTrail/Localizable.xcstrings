@@ -11,6 +11,16 @@
     }
    }
   },
+  "%lld to read": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%lld 张待识别"
+     }
+    }
+   }
+  },
   "1× — widest view, reads to about 9 m": {
    "localizations": {
     "zh-Hans": {
@@ -41,12 +51,12 @@
     }
    }
   },
-  "A plate is recorded once several frames in a row read the same. Its outline closes in as they agree; this adds the figure beside it. The figure can drop back when frames disagree.": {
+  "A plate's outline closes in as frames agree on its number; the percentage says the same in figures and can drop back when frames disagree. Performance shows frame rate and timings.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "连续多帧读数一致后，车牌才会被记录。读数越一致，边框越合拢；开启后会在框旁显示百分比。读数不一致时，百分比会回落。"
+      "value": "各帧读数越一致，车牌的边框越合拢；百分比用数字表示同一件事，读数不一致时会回落。性能数据显示帧率和各环节耗时。"
      }
     }
    }
@@ -131,6 +141,16 @@
     }
    }
   },
+  "As many as possible": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "尽量多记"
+     }
+    }
+   }
+  },
   "Camera": {
    "localizations": {
     "zh-Hans": {
@@ -167,6 +187,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "把握度"
+     }
+    }
+   }
+  },
+  "Confirmed only": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "只记确认的"
      }
     }
    }
@@ -211,6 +241,16 @@
     }
    }
   },
+  "Delete picture": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "删除图片"
+     }
+    }
+   }
+  },
   "Delete this trip?": {
    "localizations": {
     "zh-Hans": {
@@ -231,6 +271,16 @@
     }
    }
   },
+  "Done": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "完成"
+     }
+    }
+   }
+  },
   "Ember": {
    "localizations": {
     "zh-Hans": {
@@ -247,6 +297,36 @@
      "stringUnit": {
       "state": "translated",
       "value": "结束行程"
+     }
+    }
+   }
+  },
+  "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about one plate in ten was. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "每一帧里每块车牌只读一遍，而不是三遍；三帧一致就记录，而不是五帧。这样更快，记到的车牌也更多。\n\n代价是检查变少，个别字符会读错，比如把 8 记成 B。测试中大约每十块有一块。每条记录都留着车牌图片，方便你核对。仍读不出的车牌存成图片，一张图片读出号码就会换成文字。"
+     }
+    }
+   }
+  },
+  "Every plate is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "每一帧里，每块车牌按三种范围各读一遍，三遍一致这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
+     }
+    }
+   }
+  },
+  "Every plate is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "每一帧里，每块车牌会按三种范围各读一遍：原样、放宽一圈、收窄一圈。三遍结果一致，这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
      }
     }
    }
@@ -311,6 +391,16 @@
     }
    }
   },
+  "How this works": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "它是怎么工作的"
+     }
+    }
+   }
+  },
   "Import finished": {
    "localizations": {
     "zh-Hans": {
@@ -347,6 +437,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "它的车牌会从这台 iPhone 上移除，且无法撤销。"
+     }
+    }
+   }
+  },
+  "Kept a picture of a plate": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "已保存一张车牌图片"
      }
     }
    }
@@ -411,6 +511,26 @@
     }
    }
   },
+  "Not read yet": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "尚未读出"
+     }
+    }
+   }
+  },
+  "Numbers appear sooner and more plates are recorded, but some will be wrong. Unread plates are kept as pictures.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "出号码更快、记到的更多，但会有读错的。读不出的车牌存成图片。"
+     }
+    }
+   }
+  },
   "OK": {
    "localizations": {
     "zh-Hans": {
@@ -431,12 +551,42 @@
     }
    }
   },
+  "On the camera picture": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "相机画面上的显示"
+     }
+    }
+   }
+  },
+  "Only plates whose number was confirmed count. One that can't be read in time is kept as a picture and turned into text once it is read.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "只有确认过号码的才算车牌。一时读不出的先存成图片，读出后换成文字。"
+     }
+    }
+   }
+  },
   "Phone is warm, reading slower": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "手机较热，识别已降速"
+     }
+    }
+   }
+  },
+  "Picture of a plate not read yet": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "尚未读出的车牌图片"
      }
     }
    }
@@ -531,6 +681,16 @@
     }
    }
   },
+  "Recording plates": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "记录车牌的方式"
+     }
+    }
+   }
+  },
   "Settings": {
    "localizations": {
     "zh-Hans": {
@@ -567,16 +727,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "显示性能数据"
-     }
-    }
-   }
-  },
-  "Shows frame rate and timings on the live screen.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "在识别页显示帧率和各环节耗时。"
      }
     }
    }
@@ -621,6 +771,26 @@
     }
    }
   },
+  "Steady": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "稳妥"
+     }
+    }
+   }
+  },
+  "Takes effect on the next trip.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "下次行程开始时生效。"
+     }
+    }
+   }
+  },
   "Tap a sound to hear it. It plays alongside music and follows the silent switch: when the phone is on silent you will hear nothing, here or while driving.": {
    "localizations": {
     "zh-Hans": {
@@ -651,6 +821,16 @@
     }
    }
   },
+  "The cleanest list. A plate that can't be read is not kept.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "列表最干净。读不出的车牌不保留。"
+     }
+    }
+   }
+  },
   "The file could not be read.": {
    "localizations": {
     "zh-Hans": {
@@ -677,6 +857,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "镜头可能脏了"
+     }
+    }
+   }
+  },
+  "The number on this plate could not be read. The picture is kept so you can read it yourself.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "这块车牌的号码没能读出来。图片保留着，你可以自己看。"
      }
     }
    }
@@ -791,6 +981,16 @@
     }
    }
   },
+  "Unread plate": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "未读出的车牌"
+     }
+    }
+   }
+  },
   "Version": {
    "localizations": {
     "zh-Hans": {
@@ -821,6 +1021,16 @@
     }
    }
   },
+  "What happens": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "实际会发生什么"
+     }
+    }
+   }
+  },
   "When a plate is recorded": {
    "localizations": {
     "zh-Hans": {
@@ -837,16 +1047,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "首次出现的位置"
-     }
-    }
-   }
-  },
-  "While a plate is being confirmed": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "确认车牌的过程中"
      }
     }
    }

@@ -81,6 +81,16 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         return config
     }()
 
+    /// The quicker, less careful way of reading inside the trained detector's regions: each region is read once
+    /// instead of three times. Plates are confirmed sooner and more of them are, and more of them are wrong.
+    public static let forModelRelaxed: PlateConfig = {
+        var config = PlateConfig.forModel
+        config.secondOpinionHeight = nil
+        config.secondOpinionPadding = nil
+        config.trimmedOpinionInset = nil
+        return config
+    }()
+
     public static let initial = PlateConfig(
         aspectRatioRange: 1.6...2.4,
         minimumRegionPixelArea: 1200,

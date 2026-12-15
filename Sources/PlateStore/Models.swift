@@ -24,6 +24,7 @@ public final class Trip {
 @Model
 public final class Sighting {
     public var id: UUID
+    /// The plate number. Empty for a picture kept because the number could not be read yet.
     public var text: String
     public var firstSeenAt: Date
     public var lastSeenAt: Date

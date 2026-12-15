@@ -3,7 +3,8 @@ import SwiftData
 
 /// The `.platetrail` file: one JSON document holding one or more trips, plate pictures included.
 public struct TripArchive: Codable, Sendable, Equatable {
-    public static let currentFormatVersion = 1
+    /// Version 2 added picture-only entries: a sighting with an empty text and an image.
+    public static let currentFormatVersion = 2
     public static let fileExtension = "platetrail"
     /// Files larger than this are refused before being parsed.
     public static let maximumFileSize = 200 * 1024 * 1024
@@ -83,11 +84,17 @@ public struct TripArchive: Codable, Sendable, Equatable {
             if let end = trip.endedAt, end < trip.startedAt { throw Failure.invalid("a trip ends before it starts") }
             guard trip.detector.count <= 64 else { throw Failure.invalid("a detector name is too long") }
             guard trip.sightings.count <= Self.maximumSightingsPerTrip else { throw Failure.invalid("a trip has too many plates") }
-            guard Set(trip.sightings.map(\.text)).count == trip.sightings.count else { throw Failure.invalid("a plate appears twice in one trip") }
+            let texts = trip.sightings.map(\.text).filter { !$0.isEmpty }
+            guard Set(texts).count == texts.count else { throw Failure.invalid("a plate appears twice in one trip") }
             for sighting in trip.sightings {
                 let text = sighting.text
-                guard (1...12).contains(text.count), text.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else {
-                    throw Failure.invalid("a plate text is not letters and digits")
+                if text.isEmpty {
+                    // A picture kept because its number could not be read.
+                    guard formatVersion >= 2, sighting.image != nil else { throw Failure.invalid("a plate has neither a number nor a picture") }
+                } else {
+                    guard text.count <= 12, text.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else {
+                        throw Failure.invalid("a plate text is not letters and digits")
+                    }
                 }
                 guard sighting.count >= 1, sighting.lastSeenAt >= sighting.firstSeenAt else { throw Failure.invalid("a plate's count or times are impossible") }
                 guard (0...1).contains(sighting.confidence) else { throw Failure.invalid("a confidence is outside 0 to 1") }

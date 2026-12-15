@@ -9,7 +9,8 @@ final class PlateTrailUITests: XCTestCase {
     private func launch(video: Bool = true, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Arguments of the form "-key value" override stored settings, so every test starts from the same look.
-        app.launchArguments = ["-inMemoryStore", "-noLocation", "-videoEveryFrame", "-palette", "amber", "-appearance", "system"] + extra
+        app.launchArguments = ["-inMemoryStore", "-noLocation", "-videoEveryFrame", "-palette", "amber", "-appearance", "system"]
+            + (extra.contains("-mode") ? [] : ["-mode", "steady"]) + extra
         if video { app.launchEnvironment["PLATETRAIL_VIDEO"] = Self.video }
         app.launch()
         return app
@@ -84,6 +85,61 @@ final class PlateTrailUITests: XCTestCase {
         XCUIDevice.shared.appearance = .dark
         attach(app, "settings-graphite-dark")
         XCUIDevice.shared.appearance = .light
+    }
+
+    func testEachRecordingModeCanBeChosenAndExplainsItself() {
+        let app = launch(video: false)
+        app.buttons["settings"].tap()
+        for mode in ["confirmedOnly", "most", "steady"] {
+            let row = app.buttons["mode-\(mode)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            row.tap()
+            XCTAssertTrue(row.isSelected)
+            app.buttons["info-\(mode)"].tap()
+            XCTAssertTrue(app.staticTexts["What happens"].waitForExistence(timeout: 5))
+            attach(app, "mode-info-\(mode)")
+            app.buttons["Done"].tap()
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+        }
+        attach(app, "settings-top")
+        // Recording mode is the first thing in Settings; colours come later.
+        XCTAssertLessThan(app.buttons["mode-steady"].frame.minY, app.buttons["sound-tick"].frame.minY)
+    }
+
+    func testAPlateThatCannotBeConfirmedLiveIsKeptAsAPictureAndThenRead() throws {
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.video), "demo video missing at \(Self.video)")
+        let app = launch(extra: ["-neverConfirmLive", "-mode", "steady"])
+        app.buttons["startTrip"].tap()
+        let count = app.staticTexts["plateCount"]
+        XCTAssertTrue(count.waitForExistence(timeout: 15))
+        // Nothing can be confirmed from the live picture, so plates arrive as pictures first.
+        XCTAssertTrue(app.staticTexts["pictureCount"].waitForExistence(timeout: 120), "no plate was kept as a picture")
+        attach(app, "live-pictures")
+        // The clip ends, the trip ends, and the pictures are read afterwards.
+        XCTAssertTrue(count.waitForNonExistence(timeout: 240))
+        let trip = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
+        XCTAssertTrue(trip.waitForExistence(timeout: 10))
+        sleep(8)
+        trip.tap()
+        XCTAssertTrue(app.staticTexts["7ABC123"].waitForExistence(timeout: 30), "the picture of the first plate never became its number")
+        XCTAssertFalse(app.staticTexts["EXIT25"].exists)
+        attach(app, "trip-after-pictures-read")
+    }
+
+    func testInConfirmedOnlyModeNothingIsKeptAsAPicture() throws {
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.video), "demo video missing at \(Self.video)")
+        let app = launch(extra: ["-neverConfirmLive", "-mode", "confirmedOnly"])
+        app.buttons["startTrip"].tap()
+        let count = app.staticTexts["plateCount"]
+        XCTAssertTrue(count.waitForExistence(timeout: 15))
+        XCTAssertTrue(count.waitForNonExistence(timeout: 240))
+        XCTAssertFalse(app.staticTexts["7ABC123"].exists)
+        // An empty trip is still listed, with nothing to read.
+        let trip = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
+        XCTAssertTrue(trip.waitForExistence(timeout: 10))
+        trip.tap()
+        XCTAssertTrue(app.staticTexts["No locations"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Not read yet"].exists)
     }
 
     func testTappingASoundSelectsItAndTappingAgainKeepsIt() {
