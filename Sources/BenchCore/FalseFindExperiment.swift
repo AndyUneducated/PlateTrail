@@ -15,6 +15,8 @@ public enum FalseFindExperiment {
         public var width: Int
         /// What the reader makes of it, when it passes every check a plate has to pass.
         public var text: String?
+        /// How much the verifier, when one is given, takes it for a plate.
+        public var plateConfidence: Float?
     }
 
     public struct Result: Codable, Sendable {
@@ -22,10 +24,12 @@ public enum FalseFindExperiment {
         public var labelled = 0
         public var labelledFound = 0
         public var finds: [Find] = []
+        /// The marks on labelled plates, one per plate, for setting against `finds`.
+        public var plates: [Find] = []
     }
 
     /// - Parameter boxes: per photograph (file name without extension), the labelled plates as fractions of the picture.
-    public static func run(directory: URL, boxes: [String: [CGRect]], detector: any RegionDetector, config: PlateConfig,
+    public static func run(directory: URL, boxes: [String: [CGRect]], detector: any RegionDetector, config: PlateConfig, verifier: PlateVerifier? = nil,
                            minimumWidth: Double = 60, dump: URL?) async throws -> Result {
         var result = Result()
         let reader = PlateTextRecognizer(config: config)
@@ -39,19 +43,26 @@ public enum FalseFindExperiment {
             for region in try await detector.detect(in: frame) {
                 let box = region.quad.boundingBox
                 let matches = labels.indices.filter { overlap(box, labels[$0]) > 0.3 }
+                let width = Double(box.width) * Double(image.width)
+                let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer)
+                func judged() async throws -> Find {
+                    var find = Find(file: name, confidence: region.confidence, width: Int(width), text: try await reader.recognize(region, in: frame)?.text)
+                    if let verifier, let look { find.plateConfidence = try await verifier.plateConfidence(look) }
+                    return find
+                }
                 if !matches.isEmpty {
-                    // The same cut-out the reader would be given, kept as an example of a real plate.
-                    if let dump, hit.isDisjoint(with: matches), let crop = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer) {
-                        StillExperiment.write(crop, to: dump.appendingPathComponent("plate-\(name)-\(matches[0]).jpg"))
+                    if hit.isDisjoint(with: matches) {
+                        result.plates.append(try await judged())
+                        // The same cut-out the verifier would be given, kept as an example of a real plate.
+                        if let dump, let look { StillExperiment.write(look, to: dump.appendingPathComponent("plate-\(name)-\(matches[0]).jpg")) }
                     }
                     hit.formUnion(matches); continue
                 }
-                let width = Double(box.width) * Double(image.width)
                 guard width >= minimumWidth else { continue }
-                let text = try await reader.recognize(region, in: frame)?.text
-                result.finds.append(Find(file: name, confidence: region.confidence, width: Int(width), text: text))
-                if let dump, let crop = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer) {
-                    StillExperiment.write(crop, to: dump.appendingPathComponent("\(text == nil ? "unread" : "read")-\(name)-\(index).jpg"))
+                let find = try await judged()
+                result.finds.append(find)
+                if let dump, let look {
+                    StillExperiment.write(look, to: dump.appendingPathComponent("\(find.text == nil ? "unread" : "read")-\(name)-\(index).jpg"))
                 }
                 index += 1
             }
@@ -67,11 +78,17 @@ public enum FalseFindExperiment {
         return Double(common.width * common.height) / Double(min(a.width * a.height, b.width * b.height))
     }
 
-    public static func summarize(_ result: Result) -> String {
-        let read = result.finds.filter { $0.text != nil }.count
-        return """
-        photographs \(result.photographs), labelled plates \(result.labelled), of which found \(result.labelledFound)
-        marks on something not labelled as a plate: \(result.finds.count), of which read as a plate number: \(read)
-        """
+    public static func summarize(_ result: Result, verifierThreshold: Float = 0.5) -> String {
+        let read = result.finds.filter { $0.text != nil }
+        var lines = [
+            "photographs \(result.photographs), labelled plates \(result.labelled), of which found \(result.labelledFound)",
+            "marks on something not labelled as a plate: \(result.finds.count), of which read as a plate number: \(read.count)",
+        ]
+        if result.plates.contains(where: { $0.plateConfidence != nil }) {
+            func refused(_ finds: [Find]) -> Int { finds.filter { ($0.plateConfidence ?? 1) < verifierThreshold }.count }
+            let readPlates = result.plates.filter { $0.text != nil }
+            lines.append("verifier at \(verifierThreshold): refuses \(refused(read)) of \(read.count) non-plates that read as a number, and \(refused(readPlates)) of \(readPlates.count) real plates that read as one")
+        }
+        return lines.joined(separator: "\n")
     }
 }

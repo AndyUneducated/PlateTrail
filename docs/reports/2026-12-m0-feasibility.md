@@ -419,7 +419,17 @@ Most of the 668 marks on real plates are too small or blurred to be read anyway,
 - v1 sees what is around the mark (a frame, bolts, a recess, the state's name) and refuses that sticker, at the cost of two plates.
 - **It is not in the app.** One sticker caught and two plates lost, in 53, is within the noise of this measurement (two plates either way between identical runs). It is kept as an option that is off (`PlateTextRecognizer(verifiedBy:)`, `plate-bench approach --verifier`).
 
-What would settle it: several times as many "other" examples (all of the train split gives about a thousand; photographs of bumper stickers and dealer placards would give more), and a test set with enough non-plates in it to count them in tens, not ones.
+A larger count, on all 2,065 test photographs (`plate-bench false-finds --verifier`), looking only at marks the reader accepts as a plate number, since only those can be recorded:
+
+| | Marks | v1 refuses at 0.3 | at 0.5 | at 0.7 |
+|---|---|---|---|---|
+| On something not labelled as a plate | 26 | 12 | 15 | 16 |
+| On a labelled plate | 471 | 16 | 26 | 35 |
+
+- Without a verifier, 26 of 497 readable marks are not plates: **about 5% of what one frame offers for recording is not a plate.** (The nine from the first 600 photographs were all checked by eye; the other seventeen were not, and a few may be plates nobody labelled.)
+- At 0.5 the verifier brings that to 11 of 456, about 2.4%, and gives up 5.5% of real plates. It is a real effect and not yet a good trade: it still passes four in ten.
+
+What would improve it: several times as many "other" examples (all of the train split gives about a thousand; photographs of bumper stickers and dealer placards would give more), and a test set with enough non-plates in it to count them in tens, not ones.
 
 ### Where this leaves the 2% target
 

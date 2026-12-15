@@ -157,7 +157,7 @@ case "approach":
         print(ApproachExperiment.summarize(outcomes))
     } catch { fail(String(describing: error)) }
 case "false-finds":
-    // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--limit N] [--dump <dir>] [--out <json>]
+    // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--verifier <model>] [--limit N] [--dump <dir>] [--out <json>]
     guard let directory = arguments.first, let boxesPath = option("--boxes"), let modelPath = option("--model") else { fail(usage) }
     let limit = Int(option("--limit") ?? "600") ?? 600
     do {
@@ -172,10 +172,12 @@ case "false-finds":
         if let dump { try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true) }
         let model = try await ModelRegionDetector(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: 0.35)
         let detector = RectifyingRegionDetector(base: AnyRegionDetector(model.searching(shrink: 2)))
+        // --verifier <model>: also ask the verifier about every mark, and say how many of each kind it would refuse.
+        let verifier = try await option("--verifier").asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0)) }
         let result = try await FalseFindExperiment.run(directory: URL(fileURLWithPath: directory), boxes: boxes.filter { present.contains($0.key) },
-                                                       detector: detector, config: .forModel, dump: dump)
+                                                       detector: detector, config: .forModel, verifier: verifier, dump: dump)
         if let outPath = option("--out") { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
-        print(FalseFindExperiment.summarize(result))
+        for threshold: Float in verifier == nil ? [0.5] : [0.3, 0.5, 0.7] { print(FalseFindExperiment.summarize(result, verifierThreshold: threshold)) }
     } catch { fail(String(describing: error)) }
 case "ccpd":
     let modelPath = option("--model"), outPath = option("--out")
