@@ -21,7 +21,7 @@ public enum ApproachExperiment {
     }
 
     public static func run(directory: URL, truth: [StillExperiment.Truth], config: PlateConfig,
-                           minimumReadings: Int = PlateVoter.minimumReadings, frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7,
+                           minimumReadings: Int = PlateVoter.minimumReadings, tiltDegrees: Double = 0, yaw: Double = 0, frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7,
                            makeDetector: @Sendable () async throws -> any RegionDetector) async throws -> [Outcome] {
         var outcomes: [Outcome] = []
         var generator = SplitMix(state: seed)
@@ -39,7 +39,7 @@ public enum ApproachExperiment {
                 guard width <= nativePlateWidth else { break }
                 let jitter = CGPoint(x: generator.uniform(-9, 9), y: generator.uniform(-6, 6))
                 let blur = generator.uniform(0, 1) < 0.35 ? generator.uniform(0.6, 1.8) : 0
-                let buffer = compose(image, scale: width / nativePlateWidth, text: text, offset: jitter, blur: blur)
+                let buffer = compose(image, scale: width / nativePlateWidth, text: text, offset: jitter, blur: blur, tiltDegrees: tiltDegrees, yaw: yaw)
                 let frame = Frame(pixelBuffer: buffer, time: Double(index) / 30)
                 outcome.frames += 1
                 for case let .confirmed(_, _, plate) in try await pipeline.process(frame) {
@@ -64,7 +64,10 @@ public enum ApproachExperiment {
         return lines.joined(separator: "\n")
     }
 
-    static func compose(_ image: CGImage, scale: Double, text: CGRect, offset: CGPoint, blur: Double) -> CVPixelBuffer {
+    /// - Parameters:
+    ///   - tiltDegrees: the whole picture is turned by this much about the plate, as when the car or the phone leans.
+    ///   - yaw: 0...1, how much the far side of the picture is foreshortened, as when the plate is seen from the side.
+    static func compose(_ image: CGImage, scale: Double, text: CGRect, offset: CGPoint, blur: Double, tiltDegrees: Double = 0, yaw: Double = 0) -> CVPixelBuffer {
         let frameSize = StillExperiment.frameSize
         let scaledText = CGRect(x: text.minX * scale, y: text.minY * scale, width: text.width * scale, height: text.height * scale)
         let dx = frameSize.width / 2 - scaledText.midX + offset.x, dy = frameSize.height * 0.6 - scaledText.midY + offset.y
@@ -73,6 +76,25 @@ public enum ApproachExperiment {
         let height = Double(image.height) * scale
         photo = photo.transformed(by: CGAffineTransform(translationX: dx, y: frameSize.height - height - dy))
         let extent = CGRect(origin: .zero, size: frameSize)
+        // The plate sits here in the frame, in Core Image coordinates (origin bottom-left).
+        let plateCentre = CGPoint(x: frameSize.width / 2 + offset.x, y: frameSize.height - (frameSize.height * 0.6 + offset.y))
+        if yaw > 0 {
+            // Seen from the left: the right-hand side is farther away, so it is shorter and the width is squeezed.
+            let e = photo.extent
+            func squeeze(_ p: CGPoint) -> CGPoint {
+                let u = (p.x - plateCentre.x) / max(e.width, 1)
+                let shrink = 1 - yaw * (0.5 + u) * 0.6
+                return CGPoint(x: plateCentre.x + (p.x - plateCentre.x) * (1 - yaw * 0.35), y: plateCentre.y + (p.y - plateCentre.y) * shrink)
+            }
+            photo = photo.applyingFilter("CIPerspectiveTransform", parameters: [
+                "inputTopLeft": CIVector(cgPoint: squeeze(CGPoint(x: e.minX, y: e.maxY))), "inputTopRight": CIVector(cgPoint: squeeze(CGPoint(x: e.maxX, y: e.maxY))),
+                "inputBottomRight": CIVector(cgPoint: squeeze(CGPoint(x: e.maxX, y: e.minY))), "inputBottomLeft": CIVector(cgPoint: squeeze(CGPoint(x: e.minX, y: e.minY))),
+            ])
+        }
+        if tiltDegrees != 0 {
+            let turn = CGAffineTransform(translationX: plateCentre.x, y: plateCentre.y).rotated(by: tiltDegrees * .pi / 180).translatedBy(x: -plateCentre.x, y: -plateCentre.y)
+            photo = photo.transformed(by: turn)
+        }
         var composed = photo.composited(over: CIImage(color: CIColor(red: 0.35, green: 0.36, blue: 0.38)).cropped(to: extent)).cropped(to: extent)
         if blur > 0 { composed = composed.clampedToExtent().applyingGaussianBlur(sigma: blur).cropped(to: extent) }
         var buffer: CVPixelBuffer?

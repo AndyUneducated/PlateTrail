@@ -413,7 +413,9 @@ final class RecognitionSession {
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
             // Vehicles are in the lower three quarters of the picture; the sky is not searched.
             let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78))
-            return (AnyRegionDetector(tiled), ModelRegionDetector.identifier, relaxed ? .forModelRelaxed : .forModel)
+            // The model draws level boxes. Finding each plate's own corners inside its box lets a tilted plate be
+            // flattened before it is read, and outlined as it really lies.
+            return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", relaxed ? .forModelRelaxed : .forModel)
         }
         return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial)
     }

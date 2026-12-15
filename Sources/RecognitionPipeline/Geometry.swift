@@ -88,6 +88,30 @@ public struct Quad: Sendable, Equatable, Codable {
         }
     }
 
+    /// The quad grown or shrunk about its centre: `width` along its top and bottom edges, `height` along its sides.
+    /// 1 leaves it as it is. The quad keeps its tilt, which an inset of its upright box would not.
+    public func scaled(width: CGFloat, height: CGFloat) -> Quad {
+        // Each corner is the centre plus half the horizontal edge plus half the vertical edge, so scale those two parts.
+        let c = center
+        func corner(_ p: CGPoint, alongWidth a: CGPoint, alongHeight b: CGPoint) -> CGPoint {
+            let half = CGPoint(x: (p.x - a.x) / 2, y: (p.y - a.y) / 2)          // half of the width edge ending at p
+            let halfOther = CGPoint(x: (p.x - b.x) / 2, y: (p.y - b.y) / 2)     // half of the height edge ending at p
+            let mid = CGPoint(x: p.x - half.x - halfOther.x, y: p.y - half.y - halfOther.y)
+            return CGPoint(x: c.x + (mid.x - c.x) + half.x * width + halfOther.x * height,
+                           y: c.y + (mid.y - c.y) + half.y * width + halfOther.y * height)
+        }
+        return Quad(topLeft: corner(topLeft, alongWidth: topRight, alongHeight: bottomLeft),
+                    topRight: corner(topRight, alongWidth: topLeft, alongHeight: bottomRight),
+                    bottomRight: corner(bottomRight, alongWidth: bottomLeft, alongHeight: topRight),
+                    bottomLeft: corner(bottomLeft, alongWidth: bottomRight, alongHeight: topLeft))
+    }
+
+    /// The quad with every corner pulled inside the unit square.
+    public var clampedToImage: Quad {
+        func clamp(_ p: CGPoint) -> CGPoint { CGPoint(x: min(1, max(0, p.x)), y: min(1, max(0, p.y))) }
+        return Quad(topLeft: clamp(topLeft), topRight: clamp(topRight), bottomRight: clamp(bottomRight), bottomLeft: clamp(bottomLeft))
+    }
+
     /// Intersection over union of the two bounding boxes.
     public func boundingBoxIoU(_ other: Quad) -> CGFloat {
         let a = boundingBox, b = other.boundingBox

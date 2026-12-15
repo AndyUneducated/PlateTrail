@@ -145,3 +145,27 @@ import Testing
         }
     }
 }
+
+@Suite struct SoundSketchTests {
+    @Test func everySketchIsShortLoudEnoughAndNeverClips() {
+        #expect(SoundSketches.all.count == 9)
+        for sketch in SoundSketches.all {
+            let seconds = Double(sketch.samples.count) / SoundSketches.sampleRate
+            #expect(seconds > 0.05 && seconds < 0.7, "\(sketch.name) lasts \(seconds) s")
+            let peak = sketch.samples.map(abs).max() ?? 0
+            #expect(peak > 0.5 && peak <= 1, "\(sketch.name) peaks at \(peak)")
+            let finite = sketch.samples.allSatisfy { $0.isFinite }
+            #expect(finite)
+            // Starts and ends near silence, so there is no click.
+            #expect(abs(sketch.samples.first ?? 1) < 0.05 && abs(sketch.samples.last ?? 1) < 0.05, "\(sketch.name) clicks")
+        }
+    }
+
+    @Test func namesAreDistinctAndAPlayerAcceptsEveryFile() throws {
+        #expect(Set(SoundSketches.all.map(\.name)).count == SoundSketches.all.count)
+        for sketch in SoundSketches.all {
+            let player = try AVAudioPlayer(data: SoundSketches.wavData(sketch.samples))
+            #expect(player.duration > 0.05)
+        }
+    }
+}

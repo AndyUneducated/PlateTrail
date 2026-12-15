@@ -17,7 +17,11 @@ public struct RunResult: Codable, Sendable {
 
 public enum Runner {
     /// Builds the detector named on the command line: "rect", "text" or "model".
-    public static func detector(named name: String, config: PlateConfig, tile: CGSize?, model: URL?, confidence: Float) async throws -> (any RegionDetector, String) {
+    public static func detector(named name: String, config: PlateConfig, tile: CGSize?, model: URL?, confidence: Float, rectify: Bool = false) async throws -> (any RegionDetector, String) {
+        if rectify {
+            let (base, label) = try await detector(named: name, config: config, tile: tile, model: model, confidence: confidence)
+            return (RectifyingRegionDetector(base: AnyRegionDetector(base)), label + "+corners")
+        }
         switch name {
         case "text":
             return (TextFirstRegionDetector(config: config, tileSize: tile ?? CGSize(width: 1280, height: 720)), TextFirstRegionDetector.identifier)

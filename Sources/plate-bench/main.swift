@@ -1,3 +1,4 @@
+import AppCore
 import BenchCore
 import CoreVideo
 import Foundation
@@ -14,7 +15,8 @@ let usage = """
 usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
-  plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--out <json>]   each photo as a car coming closer, whole pipeline
+  plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
+  plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
   plate-bench demo-video --out <mov> [--seconds S]                        a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
@@ -46,13 +48,14 @@ case "run":
     let tile = option("--tile").map { $0.split(separator: "x").compactMap { Double($0) } }.flatMap { $0.count == 2 ? CGSize(width: $0[0], height: $0[1]) : nil }
     let list = arguments.firstIndex(of: "--list").map { arguments.remove(at: $0) } != nil
     let fullPipeline = arguments.firstIndex(of: "--pipeline").map { arguments.remove(at: $0) } != nil
+    let rectifyRun = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     let stride = option("--stride").map { Int($0) ?? { fail("--stride must be a whole number") }() } ?? 1
     guard let videoPath = arguments.first else { fail(usage) }
     do {
         // Load the annotation first: a bad one should stop the run before minutes of processing.
         let truth = try truthPath.map { try GroundTruth.load(URL(fileURLWithPath: $0)) }
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" || detectorName == "attentive" ? .forModel : .initial)
-        let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence)
+        let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence, rectify: rectifyRun)
         if fullPipeline {
             let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name)
             if let outPath { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
@@ -127,13 +130,15 @@ case "approach":
     let detectorName = option("--detector") ?? "rect", modelPath = option("--model")
     let confidence = Float(option("--confidence") ?? "0.3") ?? 0.3
     let readings = Int(option("--readings") ?? "") ?? PlateVoter.minimumReadings
+    let tilt = Double(option("--tilt") ?? "0") ?? 0, yaw = Double(option("--yaw") ?? "0") ?? 0
+    let rectify = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     guard let truthPath, let directory = arguments.first else { fail(usage) }
     do {
         let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" || detectorName == "attentive" ? .forModel : .initial)
         let model = modelPath.map { URL(fileURLWithPath: $0) }
-        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, minimumReadings: readings) {
-            try await Runner.detector(named: detectorName, config: config, tile: nil, model: model, confidence: confidence).0
+        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, minimumReadings: readings, tiltDegrees: tilt, yaw: yaw) {
+            try await Runner.detector(named: detectorName, config: config, tile: nil, model: model, confidence: confidence, rectify: rectify).0
         }
         if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
         // Counts only: which files, never which plates.
@@ -141,6 +146,23 @@ case "approach":
             print("  \(outcome.file): \(outcome.wrong ? "recorded wrongly" : "missed")")
         }
         print(ApproachExperiment.summarize(outcomes))
+    } catch { fail(String(describing: error)) }
+case "export-sounds":
+    guard let directory = arguments.first else { fail(usage) }
+    do {
+        let folder = URL(fileURLWithPath: directory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        var index = 1
+        for sound in ConfirmationSound.allCases {
+            guard let data = sound.wavData() else { continue }
+            try data.write(to: folder.appendingPathComponent(String(format: "%02d %@ (in the app now).wav", index, sound.displayName)))
+            index += 1
+        }
+        for sketch in SoundSketches.all {
+            try SoundSketches.wavData(sketch.samples).write(to: folder.appendingPathComponent(String(format: "%02d %@ (new).wav", index, sketch.name)))
+            index += 1
+        }
+        print("wrote \(index - 1) sounds to \(folder.path)")
     } catch { fail(String(describing: error)) }
 case "demo-video":
     guard let out = option("--out") else { fail(usage) }

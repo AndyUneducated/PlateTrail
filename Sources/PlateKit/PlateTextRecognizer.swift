@@ -37,12 +37,12 @@ public struct PlateTextRecognizer: ContentRecognizer {
               let first = try await read(crop) else { return nil }
         // The further readings are independent of each other, so they run at the same time.
         let buffer = frame.pixelBuffer
-        let box = region.quad.boundingBox
+        // Padding and trimming follow the plate's own edges, so a tilted plate is treated like a level one.
         let wide: Quad? = config.secondOpinionHeight.map { _ in
             guard let padding = config.secondOpinionPadding else { return region.quad }
-            return Quad(rect: box.insetBy(dx: -box.width * padding, dy: -box.height * padding).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)))
+            return region.quad.scaled(width: 1 + 2 * padding, height: 1 + 2 * padding).clampedToImage
         }
-        let trimmed: Quad? = config.trimmedOpinionInset.map { Quad(rect: box.insetBy(dx: box.width * $0, dy: 0)) }
+        let trimmed: Quad? = config.trimmedOpinionInset.map { region.quad.scaled(width: 1 - 2 * $0, height: 1) }
         let wideCrop = wide.flatMap { quad in config.secondOpinionHeight.flatMap { PerspectiveCropper.crop(quad, from: buffer, outputHeight: $0) } }
         let trimmedCrop = trimmed.flatMap { PerspectiveCropper.crop($0, from: buffer, outputHeight: config.cropHeight) }
         if wide != nil, wideCrop == nil { return nil }
