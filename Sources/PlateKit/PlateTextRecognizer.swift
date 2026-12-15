@@ -33,6 +33,17 @@ public struct PlateTextRecognizer: ContentRecognizer {
         return try await read(crop).map { PlateRead(text: $0.text, confidence: $0.confidence, quad: region.quad) }
     }
 
+    /// Everything text recognition sees in a rectified crop, for diagnosis: text, height, width and left edge as fractions of the crop.
+    public func describe(_ region: Region, in frame: Frame) async throws -> [String] {
+        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { return ["no crop"] }
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        return try await request.perform(on: crop).map {
+            String(format: "'%@' h=%.2f w=%.2f x=%.2f c=%.2f", $0.topCandidates(1).first?.string ?? "", $0.boundingBox.height, $0.boundingBox.width, $0.boundingBox.origin.x, $0.topCandidates(1).first?.confidence ?? 0)
+        }
+    }
+
     /// Reads an already rectified plate image.
     public func read(_ crop: CGImage) async throws -> (text: String, confidence: Float)? {
         var request = RecognizeTextRequest()

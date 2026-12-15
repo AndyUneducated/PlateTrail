@@ -98,8 +98,10 @@ public enum StillExperiment {
 
     // MARK: Experiment
 
-    public static func run(directory: URL, truth: [Truth], plateWidths: [Int], config: PlateConfig, tile: CGSize? = nil, dumpTo dump: URL? = nil) async throws -> [Trial] {
-        let detector: any RegionDetector = tile.map { TiledRegionDetector(base: RectangleRegionDetector(config: config), tileSize: $0) } ?? RectangleRegionDetector(config: config)
+    public static func run(directory: URL, truth: [Truth], plateWidths: [Int], config: PlateConfig, tile: CGSize? = nil, textFirst: Bool = false, dumpTo dump: URL? = nil) async throws -> [Trial] {
+        let detector: any RegionDetector = textFirst
+            ? TextFirstRegionDetector(config: config, tileSize: tile ?? CGSize(width: 1280, height: 720))
+            : tile.map { TiledRegionDetector(base: RectangleRegionDetector(config: config), tileSize: $0) } ?? RectangleRegionDetector(config: config)
         let recognizer = PlateTextRecognizer(config: config)
         var trials: [Trial] = []
         if let dump { try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true) }
@@ -117,6 +119,16 @@ public enum StillExperiment {
                 var trial = Trial(file: item.file, plateWidth: target, regionFound: false, readCorrect: false, readWrong: false, strayReads: [], oracleCorrect: false, textProposalFound: false, textProposalCorrect: false, wholeFrameCorrect: false)
                 for box in try await textBoxes(in: frame, tile: CGSize(width: 1280, height: 720)) where box.contains(CGPoint(x: textRect.midX, y: textRect.midY)) && box.width < textRect.width * 1.6 {
                     trial.textProposalFound = true
+                    if ProcessInfo.processInfo.environment["PLATE_DEBUG"] == String(target) {
+                        let outcome = PanelVerifier().examine(box, in: buffer)
+                        var line = "\(item.file) w\(target) textbox \(Int(box.width * frameSize.width))x\(Int(box.height * frameSize.height)) -> "
+                        if case let .panel(rect) = outcome {
+                            let q = Quad(rect: rect)
+                            line += String(format: "panel %dx%d aspect %.2f ", Int(rect.width * frameSize.width), Int(rect.height * frameSize.height), q.aspectRatio(imageSize: frameSize))
+                            line += try await recognizer.describe(Region(quad: q, confidence: 1), in: frame).joined(separator: " | ")
+                        } else { line += "\(outcome)" }
+                        print(line)
+                    }
                     let grown = box.insetBy(dx: -box.width * 0.2, dy: -box.height * 0.9)
                     if grown.minX >= 0, grown.minY >= 0, grown.maxX <= 1, grown.maxY <= 1,
                        let read = try await recognizer.recognize(Region(quad: Quad(rect: grown), confidence: 1), in: frame), read.text == item.text {

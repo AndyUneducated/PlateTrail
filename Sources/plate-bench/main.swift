@@ -9,13 +9,13 @@ func fail(_ message: String) -> Never {
 
 let usage = """
 usage:
-  plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>]
+  plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text] [--list]
   plate-bench summarize <directory-of-run-outputs>
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
   plate-bench crop <video> --at S --rect x,y,w,h --out <jpg>
   plate-bench stills-aid <photo-dir> --out <dir>                          plate-shaped text in photos, for annotating
-  plate-bench stills <photo-dir> --truth <json> [--out <json>] [--dump <dir>] [--config <json>] [--tile WxH]
+  plate-bench stills <photo-dir> --truth <json> [--out <json>] [--dump <dir>] [--config <json>] [--tile WxH] [--detector rect|text]
 """
 
 var arguments = Array(CommandLine.arguments.dropFirst())
@@ -36,13 +36,20 @@ encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
 switch command {
 case "run":
     let truthPath = option("--truth"), outPath = option("--out"), configPath = option("--config")
+    let textFirst = option("--detector") == "text"
+    let list = arguments.firstIndex(of: "--list").map { arguments.remove(at: $0) } != nil
     let stride = option("--stride").map { Int($0) ?? { fail("--stride must be a whole number") }() } ?? 1
     guard let videoPath = arguments.first else { fail(usage) }
     do {
         // Load the annotation first: a bad one should stop the run before minutes of processing.
         let truth = try truthPath.map { try GroundTruth.load(URL(fileURLWithPath: $0)) }
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .initial
-        let result = try await Runner.run(video: URL(fileURLWithPath: videoPath), stride: stride, config: config)
+        let result = try await Runner.run(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, textFirst: textFirst)
+        if list {
+            for (text, group) in Dictionary(grouping: result.reads, by: \.text).sorted(by: { $0.value.count > $1.value.count }) {
+                print(String(format: "  %@ x%d  %.1f-%.1f", text, group.count, group.first!.time, group.last!.time))
+            }
+        }
         let score = truth.map { Scoring.score(reads: result.reads, truth: $0, minFrames: Report.minFrames) }
         let output = BenchOutput(result: result, condition: truth?.condition, score: score)
         if let outPath { try encoder.encode(output).write(to: URL(fileURLWithPath: outPath)) }
@@ -103,12 +110,13 @@ case "stills-aid":
 case "stills":
     let truthPath = option("--truth"), outPath = option("--out"), dump = option("--dump"), configPath = option("--config")
     let tile = option("--tile").map { $0.split(separator: "x").compactMap { Double($0) } }.flatMap { $0.count == 2 ? CGSize(width: $0[0], height: $0[1]) : nil }
+    let textFirst = option("--detector") == "text"
     guard let truthPath, let directory = arguments.first else { fail(usage) }
     do {
         let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .initial
         let trials = try await StillExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth,
-                                                   plateWidths: [50, 70, 90, 120, 160, 220, 300], config: config, tile: tile,
+                                                   plateWidths: [50, 70, 90, 120, 160, 220, 300], config: config, tile: tile, textFirst: textFirst,
                                                    dumpTo: dump.map { URL(fileURLWithPath: $0) })
         if let outPath { try encoder.encode(trials).write(to: URL(fileURLWithPath: outPath)) }
         print(StillExperiment.summarize(trials))

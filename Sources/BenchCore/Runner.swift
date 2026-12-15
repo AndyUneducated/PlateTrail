@@ -17,8 +17,8 @@ public struct RunResult: Codable, Sendable {
 
 public enum Runner {
     /// Runs detection then reading on every `stride`-th frame. No tracking, no voting.
-    public static func run(video: URL, stride: Int, config: PlateConfig) async throws -> RunResult {
-        let detector = RectangleRegionDetector(config: config)
+    public static func run(video: URL, stride: Int, config: PlateConfig, textFirst: Bool = false) async throws -> RunResult {
+        let detector: any RegionDetector = textFirst ? TextFirstRegionDetector(config: config) : RectangleRegionDetector(config: config)
         let recognizer = PlateTextRecognizer(config: config)
         var reads: [FrameRead] = []
         var frames = 0, regions = 0
@@ -42,7 +42,7 @@ public enum Runner {
         let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         return RunResult(
             video: video.lastPathComponent,
-            detector: RectangleRegionDetector.identifier,
+            detector: textFirst ? TextFirstRegionDetector.identifier : RectangleRegionDetector.identifier,
             stride: stride,
             reads: reads,
             framesProcessed: frames,
