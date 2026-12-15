@@ -6,6 +6,9 @@ public enum USPlateValidator {
     /// which text recognition reports as one or two stray symbols. At most this many separators are accepted.
     public static let maximumSeparators = 2
 
+    /// Years that appear on registration and bumper stickers. A four-digit reading in this range is refused.
+    static let yearsOnStickers = 1950...2049
+
     /// Returns the upper-cased letters and digits when `raw` is a plate-length run of letters and digits,
     /// optionally split by up to two separators; nil otherwise.
     ///
@@ -55,6 +58,9 @@ public enum USPlateValidator {
             }
         }
         guard separators <= maximumSeparators, config.lengthRange.contains(result.count) else { return nil }
+        // Four digits that make a recent year are a registration sticker or a campaign sticker, far more often than
+        // a plate number. Measured on road photographs: a "2012" sticker was recorded as a plate.
+        if result.count == 4, let year = Int(result), yearsOnStickers.contains(year) { return nil }
         return result
     }
 }

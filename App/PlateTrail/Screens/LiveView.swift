@@ -97,6 +97,10 @@ private struct StatusPanel: View {
                     .font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(theme.secondaryText))
                     .accessibilityIdentifier("performance")
             }
+            if session.basicDetection {
+                Label("Plate detector unavailable, most plates will be missed", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Color(theme.warning))
+                    .accessibilityIdentifier("basicDetection")
+            }
             if session.thermalThrottled {
                 Label("Phone is warm, reading slower", systemImage: "thermometer.high").font(.caption).foregroundStyle(Color(theme.warning))
             }

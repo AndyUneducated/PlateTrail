@@ -34,7 +34,7 @@ An iPhone app that reads licence plates from the live camera while you drive and
 
 | | |
 |---|---|
-| **Finds plates** | A detector trained for plates marks them in the camera picture. Signs, shop fronts and lettering on vehicles are not plates and are not read. |
+| **Finds plates** | A detector trained for plates marks them in the camera picture. Road signs and shop fronts are passed over. Plate-shaped things on vehicles (a bumper sticker, a dealer's placard) can still be taken for plates; see [Accuracy](#accuracy). |
 | **Reads them carefully** | A plate is recorded only after several frames agree on every character. Missing a plate is preferred over recording a wrong one. |
 | **Shows it happening** | Corner marks follow each plate and close into a box as agreement builds; the number then flies into the tray. |
 | **Keeps a trip log** | Number, a small picture of the plate, time, place, confidence and, when it can be told, the state. |
@@ -142,7 +142,27 @@ The detector also runs on every other frame; in between, each plate's corners ar
 
 ## Accuracy
 
-Measured by playing 71 labelled photographs of real plates as approaching vehicles (with shake and blur) through the whole pipeline. These are **not** road-test figures.
+Measured by playing labelled photographs of real plates as approaching vehicles (with shake and blur) through the whole pipeline. These are **not** road-test figures.
+
+Two sets of photographs, Steady mode unless said:
+
+| Set | Plates | Recorded correctly | Recorded wrongly | Missed | Recorded numbers that are wrong |
+|---|---|---|---|---|---|
+| Close-ups and collector photographs, many of antique plates | 71 | 62 to 64 | 3 | 4 to 6 | 5% |
+| **Plates on vehicles in street photographs, North America** | 53 | 43 | 4 | 6 | **9%** |
+| The same, "As many as possible" mode | 53 | 47 | 5 | 1 | 10% |
+
+The second set was added on 2026-12-15 and is the one to go by: photographs the detector never saw, each plate read by eye. It shows what the first set hid.
+
+```mermaid
+pie showData title What the wrong records on vehicles are (11 across 150 plates, before the year rule)
+    "Not a plate: sticker, placard, plate frame" : 3
+    "A picture on the plate read as a character" : 3
+    "O for 0, I for 1" : 4
+    "Misread while still small" : 1
+```
+
+How the first set moved during development (the 71 photographs, Steady mode):
 
 ```mermaid
 xychart-beta
@@ -151,11 +171,6 @@ xychart-beta
     y-axis "Recorded correctly" 0 --> 71
     bar [57, 59, 61, 64]
 ```
-
-| Mode | Recorded correctly | Recorded wrongly | Missed | Numbers right |
-|---|---|---|---|---|
-| Steady | 64 | 3 | 4 | 96% |
-| As many as possible | 63 | 4 | 4 | 94% |
 
 Tilted plates, Steady mode, before and after flattening:
 
@@ -166,9 +181,10 @@ Tilted plates, Steady mode, before and after flattening:
 | Turned 15° | 50 | 56 |
 | From the side | 54 | 56 |
 
-What these figures do not show:
+What these figures do not show, and what they do:
 
-- **The 2% target is not met.** About 4% of recorded numbers are wrong, all from look-alike characters (8/B, D/0) that every frame misreads the same way.
+- **The 2% target is not met, and is further off than the first set suggested.** On plates on vehicles, about 9% of recorded numbers are wrong.
+- **The detector marks some things that are not plates.** In 600 street photographs it marked 84 things nobody had labelled as a plate, and 9 of them (sponsor stickers, a police car's lettering, a house number, a dealer's placard) read as a plate number and would have been recorded. Its confidence does not tell them from plates.
 - **No real road footage with readable plates** was available; night and rain are unmeasured.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.
 
@@ -181,6 +197,7 @@ The full account, including the approaches that failed, is in [the measurement r
 | `PlateDetector` | Finds plates in a frame | Open Images "Vehicle registration plate", 7,363 images | 32 MB | Shipped in the app |
 | `PlateCharacters` | Reads a flattened plate character by character, as a second opinion | 16,000 made-up plates drawn by a script, plus 2,192 real plates | 33 MB | Experimental, not in the app: requiring it to agree removes every wrong record but misses 45 of 71 plates |
 | `PlateStates` | Tells the state from a plate's look when its name can't be read | Collector reference sheets, cut into single plates | 0.3 MB | Experimental, not in the app: 90% right on clean photographs, 38% on plates found on vehicles |
+| `PlateVerifier` | A second look at each mark: a plate, or a sticker or placard? | The detector's own marks on Open Images photographs, 2,000 on plates and 681 not | 7 KB | Experimental, not in the app: catches the bumper sticker in the road set and loses two plates of 53, which is within the noise |
 
 All are trained with Create ML and run with Core ML through Vision. Training scripts are in [`Training/`](Training); training pictures are not in this repository.
 

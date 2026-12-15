@@ -335,8 +335,107 @@ Left as they are, knowingly:
 - A file can be imported while a trip is running.
 - Correcting a number to the same number marks it as checked by hand; this is intended.
 
-## 13. Next
+## 13. A road test set, and what it shows (2026-12-15)
 
-- Improve the character reader alone before trying the agreement rule again.
-- Collect road photographs per state for the looks model.
-- Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and please record a few 4K driving videos with the 2× lens for evaluation.
+### The 71 photographs were not the road
+
+Looking again at the three plates recorded wrongly, two were Florida plates from 1945 and 1947. Of the 71 test plates, 49 come from a collector's photographs and are mostly antique plates: five or six digits, sometimes with one small letter. They are real plates, and none of them is on a car in traffic. The 4% figure in section 12 says little about a drive today.
+
+### A new set: plates on vehicles, read by eye
+
+- Source: the Open Images **test** split, boxes labelled "Vehicle registration plate". The detector was trained on the train split and tuned on the validation split; it has not seen these.
+- Kept: boxes at least 170 pixels wide, not occluded, not truncated: 260 boxes. Each was cut out and read by eye, without looking at what text recognition makes of it. Blank or blurred plates, dealer placards and plates whose characters cannot be told apart by eye (O or 0, I or 1) were left out.
+- Result: **53 North American plates** (US and Ontario) and **97 from elsewhere**. The answers stay off the repository, as all plate numbers do.
+- Bias to know about: only plates a person can read at that size are in the set, so it is easier than the road.
+
+Played as approaching vehicles through the whole pipeline, Steady mode:
+
+| Set | Plates | Recorded correctly | Recorded wrongly | Missed | Recorded numbers that are wrong |
+|---|---|---|---|---|---|
+| Collector and close-up photographs (the old set) | 71 | 62 | 3 | 6 | 5% |
+| **Road, North America** | 53 | 42 | 5 | 6 | **11%** |
+| Road, elsewhere | 97 | 46 | 6 | 45 | 12% |
+
+The old set is run again here and gives 62 / 3 / 6 where section 12 has 64 / 3 / 4: the same code, and a different run. Two plates either way is the noise of this measurement.
+
+European plates are missed in numbers because they are about 4.7 times as wide as they are tall, and regions wider than 3:1 are refused as road signs. That is as intended for an app for US roads.
+
+### What the wrong records are
+
+| Kind | North America | Elsewhere | Example |
+|---|---|---|---|
+| Text that is not a plate | 2 | 1 | A bumper sticker, a year on a sticker, the maker's name on a plate frame |
+| A picture in the middle of the plate read as a character | 2 | 1 | A tree read as E, a snake as A, the blue EU band as 1 |
+| O and 0, I and 1 | 0 | 4 | Three British plates with 0 read as O |
+| Misread while still small | 1 | 0 | W read as H at 71 pixels wide |
+
+The first row is the one that matters most. The app's promise is that what it records was on a plate, and a white rectangular bumper sticker is being marked as a plate by the detector and then read faithfully. No amount of care in reading can catch that; the detector has to learn it.
+
+### Two cheap changes tried, on the 53 North American plates
+
+| Change | Recorded correctly | Recorded wrongly | Missed |
+|---|---|---|---|
+| As the app is | 42 | 5 | 6 |
+| Detector confidence at least 0.6 | 43 | 5 | 5 |
+| No plate read below 100 pixels wide | 45 | 4 | 4 |
+| Detector confidence at least 0.75, and four-digit years refused | 42 | 2 | 9 |
+
+The last row looks like a fix and is not one. The detector is as sure of a sticker as of a plate: of the nine non-plates below, two score above 0.8. A threshold that happens to remove one sticker in 53 photographs will not remove the next.
+
+One rule is kept because it stands on its own: **a reading of exactly four digits that make a year from 1950 to 2049 is refused.** Registration stickers and campaign stickers carry years; a four-digit plate number in that range is far rarer than either.
+
+### How often something that is not a plate would be recorded
+
+`plate-bench false-finds` runs the detector over photographs whose plates are labelled and counts the marks that fall on no label.
+
+| In 600 test photographs | |
+|---|---|
+| Labelled plates | 836 |
+| Labelled plates the detector marks | 668 |
+| Marks on something not labelled | 84 |
+| Of those, read as a plate number by the reader | **9** |
+
+All nine were looked at, and none is a plate: lettering on a police car, sponsor stickers on racing cars, a house number, a dealer's placard, a bumper sticker. Of the other 75 marks, 48 were looked at: headlamps, shop and street signs, logos, web addresses on bodywork, and about four real plates nobody had labelled. The reader's own checks already refuse all 75.
+
+### A verifier: a second look at each mark (`PlateVerifier`)
+
+The detector's confidence cannot tell a sticker from a plate, so a small classifier was trained to: a cut-out in, "plate" or "other" out. Its examples are the detector's own marks on Open Images train and validation photographs, sorted by whether a person had labelled a plate there (`plate-bench false-finds --dump`, then `Training/train-verifier.swift`). Training takes under a minute.
+
+| Version | Shown | Examples (plate / other) | Non-plates that read as a number, refused (test, of 9) | Real plates refused (test, of 668 marks) |
+|---|---|---|---|---|
+| v0 | The marked region alone | 1,500 / 487 | 9 | 89 |
+| v1 | The region with its surroundings, 1.5 by 1.8 times | 2,000 / 681 | 7 | 91 |
+
+Most of the 668 marks on real plates are too small or blurred to be read anyway, so the last column overstates what is lost. What counts is the whole pipeline, on the 53 North American plates, with the year rule on:
+
+| | Recorded correctly | Recorded wrongly | Missed |
+|---|---|---|---|
+| No verifier | 43 | 4 | 6 |
+| v0, "plate" at least 0.5 | 40 | 4 | 9 |
+| v0, "plate" at least 0.3 | 40 | 4 | 9 |
+| v1, "plate" at least 0.5 | 42 | 3 | 8 |
+
+- v0 did well on single cut-outs and did nothing useful in the pipeline: it let the one bumper sticker in this set through and cost three plates. Lettering alone does not separate a sticker from a plate.
+- v1 sees what is around the mark (a frame, bolts, a recess, the state's name) and refuses that sticker, at the cost of two plates.
+- **It is not in the app.** One sticker caught and two plates lost, in 53, is within the noise of this measurement (two plates either way between identical runs). It is kept as an option that is off (`PlateTextRecognizer(verifiedBy:)`, `plate-bench approach --verifier`).
+
+What would settle it: several times as many "other" examples (all of the train split gives about a thousand; photographs of bumper stickers and dealer placards would give more), and a test set with enough non-plates in it to count them in tens, not ones.
+
+### Where this leaves the 2% target
+
+On plates on vehicles, Steady mode records 43 of 53 correctly and 4 wrongly: **9% of what it records is wrong**, against 5% on the old set and a target of 2%. Of those four, one is a bumper sticker, two are a picture in the middle of the plate read as a letter, and one is a letter misread at 71 pixels wide. None of them is the look-alike pair (8 and B, D and 0) that section 12 took for the whole problem.
+
+"As many as possible" mode on the same 53 plates records 47 correctly, 5 wrongly and misses 1: 10% wrong, against 9% for Steady, and 98% of plates recorded against 89%. On plates on vehicles the careful mode buys little accuracy for the plates it gives up; most of what goes wrong is not something more agreeing frames can fix. The figures on the settings screen now come from this set (Steady 91% right, 89% recorded; As many as possible 90%, 98%).
+
+### Also changed today
+
+- When the trained detector cannot be loaded, the live screen now says so ("Plate detector unavailable, most plates will be missed"). Before, the app fell back to the rectangle detector without a word; this was one of the review findings left open in section 12.
+- Xcode updated itself to 27.3 during the session and its simulator and device support stopped loading (it needs its first-launch components installed, which takes an administrator). The app compiles for a generic iPhone; **the UI tests were not run on these changes**, and nothing was installed on the phone. The 187 unit tests pass.
+
+## 14. Next
+
+- A larger road set with the non-plates counted in: every plate-shaped thing in a photograph, labelled plate or not.
+- The verifier with more "other" examples, or the detector retrained with "other" as a second class, measured on that set.
+- A picture in the middle of a plate (a tree, a snake, a star) is read as a character; the validator already allows a separator there, so the fix is to recognise the gap, not the letter.
+- Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and a few 4K driving videos with the 2× lens for evaluation.
+- Still open from section 12: the character reader, and road photographs per state for the looks model.

@@ -15,8 +15,8 @@ let usage = """
 usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
-  plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
-  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
+  plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--from W] [--confidence C] [--verifier <mlmodel>] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
+  plate-bench false-finds <photo-dir> --boxes <csv> --model <mlmodel> [--limit N] [--dump <dir>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
   plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
   plate-bench demo-video --out <mov> [--seconds S]                        a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
@@ -133,6 +133,10 @@ case "approach":
     let readings = Int(option("--readings") ?? "") ?? PlateVoter.minimumReadings
     let tilt = Double(option("--tilt") ?? "0") ?? 0, yaw = Double(option("--yaw") ?? "0") ?? 0
     let charactersPath = option("--characters")
+    // --from W: the plate is this many pixels wide in the first frame (60 unless said), to see what the smallest views cost.
+    let startWidth = Double(option("--from") ?? "60") ?? 60
+    // --verifier <model> [--verifier-confidence C]: a region is read only if this model takes it for a plate.
+    let verifierPath = option("--verifier"), verifierConfidence = Float(option("--verifier-confidence") ?? "0.5") ?? 0.5
     let rectify = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     guard let truthPath, let directory = arguments.first else { fail(usage) }
     do {
@@ -141,7 +145,8 @@ case "approach":
         let model = modelPath.map { URL(fileURLWithPath: $0) }
         // --characters <model>: a reading counts only when the plate character reader reads the same number.
         let characters = try await charactersPath.asyncMapValue { try await CharacterReader(modelURL: URL(fileURLWithPath: $0)) }
-        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, minimumReadings: readings, tiltDegrees: tilt, yaw: yaw, characters: characters) {
+        let verifier = try await verifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0), minimumPlateConfidence: verifierConfidence) }
+        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, minimumReadings: readings, tiltDegrees: tilt, yaw: yaw, characters: characters, verifier: verifier, from: startWidth) {
             try await Runner.detector(named: detectorName, config: config, tile: nil, model: model, confidence: confidence, rectify: rectify).0
         }
         if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
@@ -150,6 +155,27 @@ case "approach":
             print("  \(outcome.file): \(outcome.wrong ? "recorded wrongly" : "missed")")
         }
         print(ApproachExperiment.summarize(outcomes))
+    } catch { fail(String(describing: error)) }
+case "false-finds":
+    // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--limit N] [--dump <dir>] [--out <json>]
+    guard let directory = arguments.first, let boxesPath = option("--boxes"), let modelPath = option("--model") else { fail(usage) }
+    let limit = Int(option("--limit") ?? "600") ?? 600
+    do {
+        var boxes: [String: [CGRect]] = [:]
+        for line in try String(contentsOfFile: boxesPath, encoding: .utf8).split(separator: "\n") {
+            let f = line.split(separator: ",", omittingEmptySubsequences: false)
+            guard f.count >= 8, let x0 = Double(f[4]), let x1 = Double(f[5]), let y0 = Double(f[6]), let y1 = Double(f[7]) else { continue }
+            boxes[String(f[0]), default: []].append(CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))
+        }
+        let present = boxes.keys.sorted().filter { FileManager.default.fileExists(atPath: directory + "/" + $0 + ".jpg") }.prefix(limit)
+        let dump = option("--dump").map { URL(fileURLWithPath: $0) }
+        if let dump { try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true) }
+        let model = try await ModelRegionDetector(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: 0.35)
+        let detector = RectifyingRegionDetector(base: AnyRegionDetector(model.searching(shrink: 2)))
+        let result = try await FalseFindExperiment.run(directory: URL(fileURLWithPath: directory), boxes: boxes.filter { present.contains($0.key) },
+                                                       detector: detector, config: .forModel, dump: dump)
+        if let outPath = option("--out") { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
+        print(FalseFindExperiment.summarize(result))
     } catch { fail(String(describing: error)) }
 case "ccpd":
     let modelPath = option("--model"), outPath = option("--out")

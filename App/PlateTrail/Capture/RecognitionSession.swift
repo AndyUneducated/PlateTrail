@@ -87,6 +87,9 @@ final class RecognitionSession {
     private(set) var previewImage: CGImage?
     private(set) var cameraSession: AVCaptureSessionBox?
     private(set) var thermalThrottled = false
+    /// The trained plate detector could not be loaded and the basic rectangle detector is standing in for it.
+    /// Far fewer plates are found that way, so the screen says so instead of leaving a quiet trip unexplained.
+    private(set) var basicDetection = false
     private(set) var tooDark = false
     private(set) var lensSmudged = false
     private(set) var detectorName = ""
@@ -138,7 +141,7 @@ final class RecognitionSession {
         guard !isActive else { return }
         state = .starting
         overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
-        counted = []; stateTries = [:]; thermalThrottled = false; tooDark = false; lensSmudged = false
+        counted = []; stateTries = [:]; thermalThrottled = false; basicDetection = false; tooDark = false; lensSmudged = false
         task = Task { await run() }
     }
 
@@ -214,6 +217,7 @@ final class RecognitionSession {
             // Ending the trip while it was still starting: stop here, before anything is opened.
             try Task.checkCancellation()
             detectorName = name
+            basicDetection = name == RectangleRegionDetector.identifier
             readingConfig = config
             // A test hook: never confirm live, so every plate has to go the long way round, through its pictures.
             let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : mode.agreeingFrames

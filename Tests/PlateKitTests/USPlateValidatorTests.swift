@@ -19,4 +19,14 @@ import Testing
     func rejects(raw: String) {
         #expect(USPlateValidator.normalize(raw, config: .initial) == nil)
     }
+
+    @Test(arguments: ["2012", "1999", "20 26", "2049"])
+    func refusesAYearOnASticker(raw: String) {
+        #expect(USPlateValidator.normalize(raw, config: .initial) == nil)
+    }
+
+    @Test(arguments: ["2050", "1949", "0412", "20126", "A012", "201B"])
+    func keepsFourCharactersThatAreNotAYear(raw: String) {
+        #expect(USPlateValidator.normalize(raw, config: .initial) != nil)
+    }
 }

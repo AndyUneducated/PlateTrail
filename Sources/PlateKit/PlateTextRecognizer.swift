@@ -23,10 +23,15 @@ public struct PlateTextRecognizer: ContentRecognizer {
     private let config: PlateConfig
     /// A second, independently trained reader. When present, a reading counts only if it reads the same number.
     private let characters: CharacterReader?
+    private let verifier: PlateVerifier?
 
-    public init(config: PlateConfig = .initial, agreeingWith characters: CharacterReader? = nil) {
+    /// - Parameters:
+    ///   - characters: when given, a reading counts only if this second reader reads the same number.
+    ///   - verifier: when given, a region that reads as a plate number is also asked "is this a plate at all?".
+    public init(config: PlateConfig = .initial, agreeingWith characters: CharacterReader? = nil, verifiedBy verifier: PlateVerifier? = nil) {
         self.config = config
         self.characters = characters
+        self.verifier = verifier
     }
 
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
@@ -38,6 +43,11 @@ public struct PlateTextRecognizer: ContentRecognizer {
         }
         guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight),
               let first = try await read(crop) else { return nil }
+        // Asked only once the text passes for a plate number, so most frames never pay for it.
+        if let verifier {
+            guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer),
+                  try await verifier.isPlate(look) else { return nil }
+        }
         // The further readings are independent of each other, so they run at the same time.
         let buffer = frame.pixelBuffer
         // Padding and trimming follow the plate's own edges, so a tilted plate is treated like a level one.
