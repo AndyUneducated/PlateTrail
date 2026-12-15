@@ -31,6 +31,8 @@ final class AppSettings {
     var sound: ConfirmationSound { didSet { defaults.set(sound.rawValue, forKey: "sound") } }
     var haptics: Bool { didSet { defaults.set(haptics, forKey: "haptics") } }
     var lens: Lens { didSet { defaults.set(lens.rawValue, forKey: "lens") } }
+    /// Shows how far along a plate is, as a small percentage beside its outline. The outline closing in is always shown.
+    var showLockProgress: Bool { didSet { defaults.set(showLockProgress, forKey: "showLockProgress") } }
     /// Shows frame rate and timings on the live screen, for tuning on a real phone.
     var showPerformance: Bool { didSet { defaults.set(showPerformance, forKey: "showPerformance") } }
 
@@ -43,6 +45,7 @@ final class AppSettings {
         sound = defaults.string(forKey: "sound").flatMap(ConfirmationSound.init) ?? .tick
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         lens = defaults.string(forKey: "lens").flatMap(Lens.init) ?? .wide2x
+        showLockProgress = defaults.object(forKey: "showLockProgress") as? Bool ?? true
         showPerformance = defaults.object(forKey: "showPerformance") as? Bool ?? true
     }
 

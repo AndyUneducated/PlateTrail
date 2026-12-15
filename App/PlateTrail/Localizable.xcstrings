@@ -41,6 +41,16 @@
     }
    }
   },
+  "A plate is recorded once several frames in a row read the same. Its outline closes in as they agree; this adds the figure beside it. The figure can drop back when frames disagree.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "连续多帧读数一致后，车牌才会被记录。读数越一致，边框越合拢；开启后会在框旁显示百分比。读数不一致时，百分比会回落。"
+     }
+    }
+   }
+  },
   "About": {
    "localizations": {
     "zh-Hans": {
@@ -531,6 +541,16 @@
     }
    }
   },
+  "Show confirmation percentage": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "显示确认百分比"
+     }
+    }
+   }
+  },
   "Show on map": {
    "localizations": {
     "zh-Hans": {
@@ -787,6 +807,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "首次出现的位置"
+     }
+    }
+   }
+  },
+  "While a plate is being confirmed": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "确认车牌的过程中"
      }
     }
    }

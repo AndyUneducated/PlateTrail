@@ -52,6 +52,14 @@ struct SettingsView: View {
             .listRowBackground(Color(theme.panel))
 
             Section {
+                Toggle("Show confirmation percentage", isOn: $settings.showLockProgress)
+                    .accessibilityIdentifier("showLockProgress")
+            } header: { Text("While a plate is being confirmed") } footer: {
+                Text("A plate is recorded once several frames in a row read the same. Its outline closes in as they agree; this adds the figure beside it. The figure can drop back when frames disagree.")
+            }
+            .listRowBackground(Color(theme.panel))
+
+            Section {
                 Toggle("Show performance", isOn: $settings.showPerformance)
             } footer: {
                 Text("Shows frame rate and timings on the live screen.")

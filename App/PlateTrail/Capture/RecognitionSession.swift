@@ -66,6 +66,8 @@ final class RecognitionSession {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var tripID: UUID?
     @ObservationIgnored private var smoothers: [TrackID: QuadSmoother] = [:]
+    /// What each outline currently shows; eased toward the true progress so it glides instead of jumping.
+    @ObservationIgnored private var shownProgress: [TrackID: Double] = [:]
     @ObservationIgnored private let store: PlateStore
     @ObservationIgnored private let settings: AppSettings
     @ObservationIgnored private let location: LocationProvider
@@ -90,7 +92,7 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
-        overlays = []; flights = []; recent = []; plateCount = 0; smoothers = [:]; performance = Performance(); lastFrameInstant = nil
+        overlays = []; flights = []; recent = []; plateCount = 0; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
         task = Task { await run() }
     }
 
@@ -212,7 +214,10 @@ final class RecognitionSession {
         for event in events {
             switch event {
             case let .locking(id, quad, progress):
-                next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .locking(progress)))
+                // Progress can fall when a new frame disagrees with the earlier ones. That is shown, but eased.
+                let shown = (shownProgress[id] ?? 0) + (progress - (shownProgress[id] ?? 0)) * 0.35
+                shownProgress[id] = shown
+                next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .locking(shown)))
             case let .recorded(id, quad, _):
                 next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .recorded))
             case let .confirmed(id, quad, plate):
@@ -230,6 +235,7 @@ final class RecognitionSession {
                 }
             case let .lost(id):
                 smoothers[id] = nil
+                shownProgress[id] = nil
             }
         }
         overlays = next

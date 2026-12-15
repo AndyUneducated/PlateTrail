@@ -6,6 +6,7 @@ import SwiftUI
 struct LiveView: View {
     @Environment(RecognitionSession.self) private var session
     @Environment(LocationProvider.self) private var location
+    @Environment(AppSettings.self) private var settings
     @Environment(\.theme) private var theme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -16,7 +17,7 @@ struct LiveView: View {
             ZStack {
                 Color.black
                 picture.frame(width: proxy.size.width, height: proxy.size.height).clipped()
-                PlateOverlay(items: session.overlays, mapping: mapping, theme: theme)
+                PlateOverlay(items: session.overlays, mapping: mapping, theme: theme, showPercentage: settings.showLockProgress)
                 ForEach(session.flights) { flight in
                     FlightView(flight: flight, mapping: mapping,
                                destination: landscape ? CGPoint(x: proxy.size.width - 90, y: 150) : CGPoint(x: 90, y: proxy.size.height - 110),
@@ -149,10 +150,14 @@ struct PlateChip: View {
 }
 
 /// Outlines that hug each plate's four corners, so they tilt with the plate.
+///
+/// While a plate is being confirmed the outline starts as four short corners and grows along each edge
+/// as the frames agree, until the ends meet and the plate is recorded. A small percentage says the same in numbers.
 private struct PlateOverlay: View {
     let items: [OverlayItem]
     let mapping: AspectFillMapping
     let theme: Theme
+    let showPercentage: Bool
 
     var body: some View {
         Canvas { context, _ in
@@ -166,8 +171,9 @@ private struct PlateOverlay: View {
                     context.stroke(path, with: .color(Color(theme.outlineEdge).opacity(0.7)), lineWidth: 3)
                     context.stroke(path, with: .color(Color(theme.outline).opacity(0.9)), lineWidth: 1.5)
                 case let .locking(progress):
-                    // Brackets at the corners that reach toward each other as the frames agree.
-                    let reach = 0.18 + 0.32 * progress
+                    let progress = min(1, max(0, progress))
+                    // Each corner reaches along its two edges: a short tick at 0%, half the edge at 100%, where neighbours meet.
+                    let reach = 0.14 + 0.36 * progress
                     var path = Path()
                     for index in 0..<4 {
                         let corner = corners[index], previous = corners[(index + 3) % 4], next = corners[(index + 1) % 4]
@@ -175,8 +181,20 @@ private struct PlateOverlay: View {
                         path.addLine(to: corner)
                         path.addLine(to: CGPoint(x: corner.x + (next.x - corner.x) * reach, y: corner.y + (next.y - corner.y) * reach))
                     }
-                    context.stroke(path, with: .color(Color(theme.outlineEdge).opacity(0.7)), style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                    context.stroke(path, with: .color(Color(theme.outline)), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                    context.stroke(path, with: .color(Color(theme.outlineEdge).opacity(0.7)), style: StrokeStyle(lineWidth: 4.5, lineCap: .round, lineJoin: .round))
+                    context.stroke(path, with: .color(Color(theme.outline)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+
+                    if showPercentage {
+                        // Just outside the top-right corner, small, with an edge so it reads against any road.
+                        let anchor = CGPoint(x: corners[1].x + 4, y: corners[1].y - 3)
+                        let label = "\(Int((progress * 100).rounded()))%"
+                        let font = Font.system(size: 11, weight: .semibold, design: .monospaced)
+                        for offset in [CGPoint(x: -1, y: 0), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: -1), CGPoint(x: 0, y: 1)] {
+                            context.draw(Text(label).font(font).foregroundStyle(Color(theme.outlineEdge).opacity(0.85)),
+                                         at: CGPoint(x: anchor.x + offset.x, y: anchor.y + offset.y), anchor: .bottomLeading)
+                        }
+                        context.draw(Text(label).font(font).foregroundStyle(Color(theme.outline)), at: anchor, anchor: .bottomLeading)
+                    }
                 }
             }
         }
