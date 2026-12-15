@@ -27,10 +27,21 @@ public struct PlateTextRecognizer: ContentRecognizer {
     }
 
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
+        let size = frame.size
+        guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return nil }
+        if let margin = config.frameEdgeMargin {
+            let box = region.quad.boundingBox
+            guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return nil }
+        }
         guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight),
               let first = try await read(crop) else { return nil }
         if let height = config.secondOpinionHeight {
-            guard let other = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: height),
+            var wider = region.quad
+            if let padding = config.secondOpinionPadding {
+                let box = region.quad.boundingBox
+                wider = Quad(rect: box.insetBy(dx: -box.width * padding, dy: -box.height * padding).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)))
+            }
+            guard let other = PerspectiveCropper.crop(wider, from: frame.pixelBuffer, outputHeight: height),
                   try await read(other)?.text == first.text else { return nil }
         }
         if config.secondOpinionFast == true {

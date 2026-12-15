@@ -46,49 +46,27 @@ public struct TiledRegionDetector<Base: RegionDetector>: RegionDetector {
 
     public func detect(in frame: Frame) async throws -> [Region] {
         let size = frame.size
-        let source = CIImage(cvPixelBuffer: frame.pixelBuffer)
         let area = CGRect(x: regionOfInterest.minX * size.width, y: regionOfInterest.minY * size.height,
                           width: regionOfInterest.width * size.width, height: regionOfInterest.height * size.height).integral
         var found: [Region] = []
         for tile in tiles(for: size) {
-            // Core Image has its origin at the bottom-left.
-            let ciRect = CGRect(x: tile.minX, y: size.height - tile.maxY, width: tile.width, height: tile.height)
-            let width = Int((tile.width / shrink).rounded()), height = Int((tile.height / shrink).rounded())
-            var buffer: CVPixelBuffer?
-            CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA,
-                                [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &buffer)
-            guard let buffer else { continue }
-            let piece = source.cropped(to: ciRect)
-                .transformed(by: CGAffineTransform(translationX: -ciRect.minX, y: -ciRect.minY))
-                .transformed(by: CGAffineTransform(scaleX: 1 / shrink, y: 1 / shrink))
-            TileRenderer.context.render(piece, to: buffer)
-            for region in try await base.detect(in: Frame(pixelBuffer: buffer, time: frame.time)) {
-                // Something cut off by a seam between tiles is only part of the thing. The neighbouring tile,
-                // or a coarser pass, sees it whole; a part must never be passed on as if it were the whole.
-                let box = region.quad.boundingBox
-                let edge: CGFloat = 0.012
-                if (box.minX < edge && tile.minX > area.minX + 0.5) || (box.maxX > 1 - edge && tile.maxX < area.maxX - 0.5)
-                    || (box.minY < edge && tile.minY > area.minY + 0.5) || (box.maxY > 1 - edge && tile.maxY < area.maxY - 0.5) {
-                    continue
-                }
-                func map(_ p: CGPoint) -> CGPoint {
-                    CGPoint(x: (tile.minX + p.x * tile.width) / size.width, y: (tile.minY + p.y * tile.height) / size.height)
-                }
-                let quad = Quad(topLeft: map(region.quad.topLeft), topRight: map(region.quad.topRight),
-                                bottomRight: map(region.quad.bottomRight), bottomLeft: map(region.quad.bottomLeft))
-                merge(Region(quad: quad, confidence: region.confidence), into: &found)
+            // Something cut off by a seam between tiles is only part of the thing. The neighbouring tile,
+            // or a coarser pass, sees it whole; a part must never be passed on as if it were the whole.
+            for region in try await TileRunner.run(base, on: frame, tile: tile, shrink: shrink, seams: area) {
+                merge(region, into: &found)
             }
         }
         return found
     }
 }
 
-/// Adds a region to a list unless the list already holds the same thing; of two overlapping regions the more confident stays.
+/// Whether two regions are the same thing seen twice.
 func sameThing(_ a: Region, _ b: Region) -> Bool {
     func point(_ p: CGPoint) -> Quad { Quad(rect: CGRect(origin: p, size: .zero)) }
     return a.quad.boundingBoxIoU(b.quad) > 0.4 || (a.quad.contains(point(b.quad.center)) && b.quad.contains(point(a.quad.center)))
 }
 
+/// Adds a region to a list unless the list already holds the same thing; of two overlapping regions the more confident stays.
 func merge(_ region: Region, into found: inout [Region]) {
     if let index = found.firstIndex(where: { sameThing($0, region) }) {
         if region.confidence > found[index].confidence { found[index] = region }

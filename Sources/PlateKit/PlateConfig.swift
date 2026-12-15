@@ -23,6 +23,12 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// When set, every crop is read a second time at this height and the two readings must be identical.
     /// Text recognition makes confident mistakes (8 for B, 0 for O); it rarely makes the same one at two sizes.
     public var secondOpinionHeight: Int?
+    /// The second reading looks at the region grown by this fraction on every side. If the detector drew its box
+    /// a little tight and cut a character off, the wider look reads one more character and the two readings differ.
+    public var secondOpinionPadding: Double?
+    /// A region closer than this to the frame's edge (as a fraction of the frame) may be a plate that is only
+    /// partly in view, whose visible part would read as a shorter, wrong number. Such regions are not read.
+    public var frameEdgeMargin: Double?
     /// When true, the second reading uses the fast recognizer, a different model, at `cropHeight`.
     public var secondOpinionFast: Bool?
     /// Minimum confidence of the rectangle detector.
@@ -60,11 +66,14 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// The detector vouches for "this is a plate", so the shape checks the rectangle detector depends on are relaxed.
     public static let forModel: PlateConfig = {
         var config = PlateConfig.initial
-        config.aspectRatioRange = 1.2...4.5
+        // A whole plate is about 2:1; seen at an angle or with a frame it stays within this range. A 4:1 road sign does not.
+        config.aspectRatioRange = 1.3...3.0
         config.minimumTextHeightRatio = 0.2
         config.maximumTextHeightRatio = 1.01
         config.cropHeight = 240
         config.secondOpinionHeight = 400
+        config.secondOpinionPadding = 0.12
+        config.frameEdgeMargin = 0.006
         return config
     }()
 

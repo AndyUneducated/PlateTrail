@@ -21,6 +21,10 @@ public enum Runner {
         switch name {
         case "text":
             return (TextFirstRegionDetector(config: config, tileSize: tile ?? CGSize(width: 1280, height: 720)), TextFirstRegionDetector.identifier)
+        case "attentive":
+            guard let model else { throw BenchError("--detector attentive needs --model <path>") }
+            let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)
+            return (base.attentive(), ModelRegionDetector.identifier + "-attentive")
         case "model":
             guard let model else { throw BenchError("--detector model needs --model <path>") }
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)

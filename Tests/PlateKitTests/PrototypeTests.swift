@@ -86,3 +86,42 @@ func reads(in scene: SyntheticScene, config: PlateConfig = .initial) async throw
         #expect(PlateConfig.initial.secondOpinionHeight == nil)
     }
 }
+
+@Suite struct PartialPlateTests {
+    let size = CGSize(width: 1920, height: 1080)
+
+    func frame() -> Frame {
+        Frame(pixelBuffer: SyntheticScene(items: [.init(kind: .plate(text: "7ABC123", stateName: nil), quad: SyntheticScene.frontal(center: CGPoint(x: 0.5, y: 0.55), pixelWidth: 300))]).render(), time: 0)
+    }
+    var plate: CGRect { SyntheticScene.frontal(center: CGPoint(x: 0.5, y: 0.55), pixelWidth: 300).boundingBox }
+
+    @Test func aBoxThatCutsOffACharacterIsNotReadAsAShorterPlate() async throws {
+        let recognizer = PlateTextRecognizer(config: .forModel)
+        // The detector drew its box short on the right: the last character or two fall outside it.
+        var tight = plate
+        tight.size.width *= 0.74
+        let read = try await recognizer.recognize(Region(quad: Quad(rect: tight), confidence: 1), in: frame())
+        #expect(read == nil || read?.text == "7ABC123", "read \(read?.text ?? "nothing") from a box that cut the plate short")
+    }
+
+    @Test func theWholePlateStillReadsWithModelSettings() async throws {
+        let recognizer = PlateTextRecognizer(config: .forModel)
+        let read = try await recognizer.recognize(Region(quad: Quad(rect: plate), confidence: 1), in: frame())
+        #expect(read?.text == "7ABC123")
+    }
+
+    @Test func aRegionAtTheFrameEdgeIsNotRead() async throws {
+        let scene = SyntheticScene(items: [.init(kind: .plate(text: "7ABC123", stateName: nil), quad: SyntheticScene.frontal(center: CGPoint(x: 0.08, y: 0.55), pixelWidth: 300))])
+        let recognizer = PlateTextRecognizer(config: .forModel)
+        let atEdge = CGRect(x: 0.001, y: 0.55 - 0.07, width: 0.15, height: 0.14)
+        let read = try await recognizer.recognize(Region(quad: Quad(rect: atEdge), confidence: 1), in: Frame(pixelBuffer: scene.render(), time: 0))
+        #expect(read == nil)
+    }
+
+    @Test func aRoadSignShapedRegionIsNotReadWithModelSettings() async throws {
+        let quad = SyntheticScene.frontal(center: CGPoint(x: 0.5, y: 0.3), pixelWidth: 480, aspect: 4)
+        let scene = SyntheticScene(items: [.init(kind: .sign(lines: ["EXIT 25"]), quad: quad)])
+        let read = try await PlateTextRecognizer(config: .forModel).recognize(Region(quad: quad, confidence: 1), in: Frame(pixelBuffer: scene.render(), time: 0))
+        #expect(read == nil)
+    }
+}

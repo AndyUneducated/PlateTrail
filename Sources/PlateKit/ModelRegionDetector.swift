@@ -40,6 +40,14 @@ public struct ModelRegionDetector: RegionDetector {
 }
 
 extension ModelRegionDetector {
+    /// The real-time search the app uses: follow known plates, glance at the whole frame, scan a few tiles per frame.
+    public func attentive(_ regionOfInterest: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scanTilesPerFrame: Int = 2) -> AttentiveRegionDetector<ModelRegionDetector> {
+        var settings = AttentiveRegionDetector<ModelRegionDetector>.Settings()
+        settings.regionOfInterest = regionOfInterest
+        settings.scanTilesPerFrame = scanTilesPerFrame
+        return AttentiveRegionDetector(base: self, settings: settings)
+    }
+
     /// Searches a camera frame at two scales: full-size tiles for distant plates, and the frame shrunk for near ones
     /// that would not fit inside a tile. Together they cover plates from about 50 to 600 pixels wide.
     public func searching(_ regionOfInterest: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), tile: CGFloat = 608, shrink: CGFloat = 3) -> UnionRegionDetector {

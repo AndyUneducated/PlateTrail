@@ -37,6 +37,10 @@ public enum VideoWriter {
                             [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &buffer)
         CVPixelBufferLockBaseAddress(buffer!, [])
         memset(CVPixelBufferGetBaseAddress(buffer!), Int32(gray), CVPixelBufferGetDataSize(buffer!))
+        // Opaque: every fourth byte is alpha.
+        let bytes = CVPixelBufferGetBaseAddress(buffer!)!.assumingMemoryBound(to: UInt8.self)
+        let stride = CVPixelBufferGetBytesPerRow(buffer!)
+        for y in 0..<height { for x in 0..<width { bytes[y * stride + x * 4 + 3] = 255 } }
         CVPixelBufferUnlockBaseAddress(buffer!, [])
         return buffer!
     }
