@@ -1,6 +1,9 @@
 import BenchCore
+import CoreVideo
 import Foundation
 import PlateKit
+import RecognitionPipeline
+import TestSupport
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("plate-bench: \(message)\n".utf8))
@@ -11,6 +14,7 @@ let usage = """
 usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
+  plate-bench demo-video --out <mov> [--seconds S]                        a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
   plate-bench crop <video> --at S --rect x,y,w,h --out <jpg>
@@ -117,6 +121,39 @@ case "aid", "frames", "crop":
     } catch {
         fail(String(describing: error))
     }
+case "demo-video":
+    guard let out = option("--out") else { fail(usage) }
+    let seconds = Double(option("--seconds") ?? "14") ?? 14
+    let size = CGSize(width: 1920, height: 1080), fps = 30, count = Int(seconds * 30)
+    var frames: [CVPixelBuffer] = []
+    for index in 0..<count {
+        let t = Double(index) / Double(count)
+        var items: [SyntheticScene.Item] = [
+            .init(kind: .sign(lines: ["EXIT 25"]), quad: SyntheticScene.frontal(center: CGPoint(x: 0.22 - 0.1 * t, y: 0.16), pixelWidth: 420 + 200 * t, aspect: 4, in: size)),
+            .init(kind: .sign(lines: ["NEXT", "EXIT 4", "2 MI"]), quad: SyntheticScene.frontal(center: CGPoint(x: 0.82 + 0.06 * t, y: 0.2), pixelWidth: 300 + 120 * t, aspect: 2, in: size)),
+        ]
+        // The car ahead: comes closer, drifts a little.
+        items.append(.init(kind: .plate(text: "7ABC123", stateName: "CALIFORNIA"),
+                           quad: SyntheticScene.frontal(center: CGPoint(x: 0.46 + 0.05 * sin(t * 9), y: 0.62 + 0.03 * t), pixelWidth: 190 + 110 * t, in: size)))
+        // A car in the next lane passes through the middle third of the clip.
+        if t > 0.3, t < 0.75 {
+            let u = (t - 0.3) / 0.45
+            let quad = SyntheticScene.frontal(center: CGPoint(x: 0.95 - 0.55 * u, y: 0.58), pixelWidth: 230, in: size)
+            items.append(.init(kind: .plate(text: "KLM4821", stateName: "TEXAS"), quad: SyntheticScene.skewed(quad, foreshortening: 0.18)))
+        }
+        // Lettering on a truck, late in the clip.
+        if t > 0.6 {
+            items.append(.init(kind: .bodyText("SWIFT TRANSPORT 80012"), quad: SyntheticScene.frontal(center: CGPoint(x: 0.2, y: 0.45), pixelWidth: 520, aspect: 7, in: size)))
+        }
+        frames.append(SyntheticScene(size: size, items: items).render())
+    }
+    do {
+        let url = try await VideoWriter.write(frames: frames, fps: Int32(fps))
+        let target = URL(fileURLWithPath: out)
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.moveItem(at: url, to: target)
+        print("wrote \(out): \(count) frames")
+    } catch { fail(String(describing: error)) }
 case "stills-aid":
     guard let out = option("--out"), let directory = arguments.first else { fail(usage) }
     do {

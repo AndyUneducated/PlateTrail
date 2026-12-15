@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import RecognitionPipeline
 import Testing
 import TestSupport
@@ -16,6 +17,13 @@ private struct ScriptedRecognizer: ContentRecognizer {
     func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
         read(region, frame.time).map { PlateRead(text: $0, confidence: 1, quad: region.quad) }
     }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.lock(); count += 1; lock.unlock() }
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
 }
 
 private func region(_ x: CGFloat) -> Region { Region(quad: Quad(rect: CGRect(x: x, y: 0.5, width: 0.1, height: 0.05)), confidence: 1) }
@@ -79,6 +87,26 @@ private typealias PlatePipeline = Pipeline<ScriptedDetector, ScriptedRecognizer,
             }
         }
         #expect(sawLost)
+    }
+
+    @Test func aRegionThatNeverReadsIsTriedLessAndLessOften() async throws {
+        let attempts = Counter()
+        let pipeline = PlatePipeline(detector: ScriptedDetector { _ in [region(0.2)] },
+                                     recognizer: ScriptedRecognizer { _, _ in attempts.increment(); return nil }, key: \.text)
+        for index in 0..<60 { _ = try await pipeline.process(frame(index)) }
+        // 60 frames, but far fewer than 60 reads.
+        #expect(attempts.value >= 5 && attempts.value <= 12)
+    }
+
+    @Test func backingOffEndsAsSoonAsSomethingIsRead() async throws {
+        let pipeline = PlatePipeline(detector: ScriptedDetector { _ in [region(0.2)] },
+                                     recognizer: ScriptedRecognizer { _, time in time < 0.5 ? nil : "7ABC123" }, key: \.text)
+        var confirmedAt: Double?
+        for index in 0..<90 {
+            for case .confirmed in try await pipeline.process(frame(index)) where confirmedAt == nil { confirmedAt = Double(index) / 30 }
+        }
+        // Readable from 0.5 s; even after backing off it is confirmed within the next second.
+        #expect((confirmedAt ?? 9) < 1.5)
     }
 
     @Test func knownPlatesAreNotConfirmedAgain() async throws {

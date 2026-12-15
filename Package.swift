@@ -17,7 +17,7 @@ let package = Package(
         .target(name: "PlateStore"),
         .target(name: "AppCore", dependencies: ["RecognitionPipeline"]),
         .target(name: "BenchCore", dependencies: ["RecognitionPipeline", "PlateKit"]),
-        .executableTarget(name: "plate-bench", dependencies: ["BenchCore"]),
+        .executableTarget(name: "plate-bench", dependencies: ["BenchCore", "TestSupport"]),
         .target(name: "TestSupport", dependencies: ["RecognitionPipeline"], path: "Tests/Support"),
         .testTarget(name: "RecognitionPipelineTests", dependencies: ["RecognitionPipeline", "TestSupport"]),
         .testTarget(name: "PlateKitTests", dependencies: ["PlateKit", "TestSupport"]),

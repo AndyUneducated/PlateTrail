@@ -34,6 +34,8 @@ where Votes.Reading == Recognizer.Content {
     private var votes: [TrackID: Votes] = [:]
     private var settled: [TrackID: Votes.Result] = [:]
     private var seenKeys: Set<Key> = []
+    /// Consecutive failed reads per track, and the frame count before the next attempt.
+    private var misses: [TrackID: (count: Int, wait: Int)] = [:]
     /// At most this many unsettled regions are read per frame, largest first, to bound the work.
     public var maximumReadsPerFrame = 4
 
@@ -67,10 +69,19 @@ where Votes.Reading == Recognizer.Content {
                 continue
             }
             var aggregate = votes[track.id] ?? Votes()
-            if reads < maximumReadsPerFrame {
+            // Something that keeps yielding nothing readable is probably not what we are looking for:
+            // try it less and less often, so reading effort goes to the regions that pay off.
+            let backoff = misses[track.id] ?? (0, 0)
+            if backoff.wait > 0 {
+                misses[track.id] = (backoff.count, backoff.wait - 1)
+            } else if reads < maximumReadsPerFrame {
                 reads += 1
                 if let reading = try await recognizer.recognize(Region(quad: track.quad, confidence: track.confidence), in: frame) {
                     aggregate.add(reading)
+                    misses[track.id] = nil
+                } else {
+                    let count = backoff.count + 1
+                    misses[track.id] = (count, min(15, (1 << min(count, 4)) - 1))
                 }
             }
             votes[track.id] = aggregate
@@ -89,6 +100,7 @@ where Votes.Reading == Recognizer.Content {
         for id in lost {
             votes[id] = nil
             settled[id] = nil
+            misses[id] = nil
             events.append(.lost(id))
         }
         return events
@@ -99,6 +111,7 @@ where Votes.Reading == Recognizer.Content {
         tracker.reset()
         votes.removeAll()
         settled.removeAll()
+        misses.removeAll()
         seenKeys.removeAll()
     }
 }
