@@ -126,14 +126,14 @@ final class RecognitionSession {
                 paced = false
             }
 
-            let (detector, name) = await Self.makeDetector()
+            let (detector, name, config) = await Self.makeDetector()
             detectorName = name
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-                detector: detector, recognizer: PlateTextRecognizer(config: Self.config), key: \.text)
+                detector: detector, recognizer: PlateTextRecognizer(config: config), key: \.text)
             let trip = try await store.startTrip(detector: name)
             tripID = trip
             startedAt = .now
-            location.start()
+            if !ProcessInfo.processInfo.arguments.contains("-noLocation") { location.start() }
             UIApplication.shared.isIdleTimerDisabled = true
             state = .running
 
@@ -158,8 +158,9 @@ final class RecognitionSession {
                 if hot { try await Task.sleep(for: .milliseconds(120)) }
             }
             if !Task.isCancelled { stop() }
-        } catch is CancellationError {
         } catch {
+            // Ending the trip cancels whatever was in flight; that is not a failure, whatever error it surfaces as.
+            guard !Task.isCancelled, !(error is CancellationError) else { return }
             camera?.stop()
             UIApplication.shared.isIdleTimerDisabled = false
             if let trip = tripID { try? await store.endTrip(trip) }
@@ -210,23 +211,25 @@ final class RecognitionSession {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
-    /// Thresholds for the model-backed pipeline, calibrated on real plates in M0.
-    static let config: PlateConfig = {
+    /// Thresholds for reading inside regions found by the trained detector, calibrated on real plates in M0.
+    /// The detector vouches for "this is a plate", so the shape checks that the rectangle detector needs are relaxed.
+    static let modelConfig: PlateConfig = {
         var config = PlateConfig.initial
         config.aspectRatioRange = 1.2...4.5
         config.maximumTextHeightRatio = 1.01
         return config
     }()
 
-    /// The trained plate detector when the app has one, searching the lower two thirds of the picture where vehicles are.
-    private static func makeDetector() async -> (AnyRegionDetector, String) {
+    /// The trained plate detector when the app has one, searching the part of the picture where vehicles are.
+    /// Without it, the system rectangle detector with its strict shape rules.
+    private static func makeDetector() async -> (AnyRegionDetector, String, PlateConfig) {
         if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
             let tiled = TiledRegionDetector(base: model, tileSize: CGSize(width: 960, height: 960), overlap: 0.2,
                                             regionOfInterest: CGRect(x: 0, y: 0.25, width: 1, height: 0.7))
-            return (AnyRegionDetector(tiled), ModelRegionDetector.identifier)
+            return (AnyRegionDetector(tiled), ModelRegionDetector.identifier, modelConfig)
         }
-        return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier)
+        return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial)
     }
 }
 

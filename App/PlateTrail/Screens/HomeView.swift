@@ -43,6 +43,7 @@ struct HomeView: View {
                 ForEach(model.trips) { trip in
                     NavigationLink(value: trip.id) { TripRow(trip: trip) }
                         .listRowBackground(Color(theme.panel))
+                        .accessibilityIdentifier("tripRow")
                 }
                 .onDelete { offsets in
                     let ids = offsets.map { model.trips[$0].id }

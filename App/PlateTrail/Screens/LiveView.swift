@@ -15,7 +15,7 @@ struct LiveView: View {
             let mapping = AspectFillMapping(frameSize: session.frameSize, viewSize: proxy.size)
             ZStack {
                 Color.black
-                picture
+                picture.frame(width: proxy.size.width, height: proxy.size.height).clipped()
                 PlateOverlay(items: session.overlays, mapping: mapping, theme: theme)
                 ForEach(session.flights) { flight in
                     FlightView(flight: flight, mapping: mapping,
@@ -24,8 +24,9 @@ struct LiveView: View {
                 }
                 hud(landscape: landscape)
             }
-            .ignoresSafeArea()
+            .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .ignoresSafeArea()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .alert("Recognition stopped", isPresented: .constant(failure != nil), presenting: failure) { _ in
