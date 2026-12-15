@@ -18,8 +18,8 @@ public struct RectangleRegionDetector: RegionDetector {
         request.maximumAspectRatio = min(1, Float(1 / config.aspectRatioRange.lowerBound) * 1.15)
         request.minimumSize = 0.015
         request.maximumObservations = 24
-        request.minimumConfidence = 0.4
-        request.quadratureToleranceDegrees = 25
+        request.minimumConfidence = config.minimumRectangleConfidence
+        request.quadratureToleranceDegrees = config.quadratureToleranceDegrees
 
         let size = frame.size
         return try await request.perform(on: frame.pixelBuffer).compactMap { observation in

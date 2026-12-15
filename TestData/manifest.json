@@ -1,0 +1,182 @@
+{
+ "note": "Nothing listed here is stored in this repository. Files go to TestData/private/, which is ignored. Annotations of real plates are not published.",
+ "videos": [
+  {
+   "file": "nv95-a.mp4",
+   "condition": "day-highway",
+   "resolution": "3840x2160",
+   "source": "https://archive.org/download/20230627145321-009137-a/20230627145321_009137A.MP4",
+   "license": "Public Domain Mark 1.0",
+   "sha256_prefix": "6f2fe04b49e94c7d"
+  },
+  {
+   "file": "nv95-b.mp4",
+   "condition": "day-highway",
+   "resolution": "3840x2160",
+   "source": "https://archive.org/download/20230627145321-009137-a/20230627143521_009119A.MP4",
+   "license": "Public Domain Mark 1.0",
+   "sha256_prefix": "245a459939c653c4"
+  },
+  {
+   "file": "nv95-c.mp4",
+   "condition": "day-highway",
+   "resolution": "3840x2160",
+   "source": "https://archive.org/download/20230627145321-009137-a/20230627144521_009129A.MP4",
+   "license": "Public Domain Mark 1.0",
+   "sha256_prefix": "b4b49030db7e317d"
+  },
+  {
+   "file": "nj-va.mp4",
+   "condition": "day-highway",
+   "resolution": "1920x1080",
+   "source": "https://archive.org/download/Flickr-28667377202/Ventnor_City_NJ_to_Richmond_VA_Dash_Cam_Video-28667377202.mp4",
+   "license": "CC BY 2.0",
+   "sha256_prefix": "2abfbfc218fb78b7"
+  },
+  {
+   "file": "kokomo.mp4",
+   "condition": "day-city",
+   "resolution": "1920x1080",
+   "source": "https://archive.org/download/kokomo_202506/Kokomo.mp4",
+   "license": "not stated by uploader; used locally for measurement only",
+   "sha256_prefix": "28e06dc3b0307dac"
+  },
+  {
+   "file": "florida.mp4",
+   "condition": "day-city",
+   "resolution": "1920x1080",
+   "source": "https://archive.org/download/youtube-iuYPgS0aYgI/iuYPgS0aYgI.webm",
+   "license": "uploader titles it free to use; no formal licence",
+   "note": "WebM: convert with ffmpeg",
+   "sha256_prefix_after_conversion": "87d4c0bd43bbdea7"
+  },
+  {
+   "file": "night-test.mp4",
+   "condition": "night",
+   "resolution": "1920x1080",
+   "source": "https://archive.org/download/youtube-i-aiF2AZVmE/i-aiF2AZVmE.webm",
+   "license": "not stated by uploader; used locally for measurement only",
+   "note": "WebM: first 420 s, convert with ffmpeg"
+  },
+  {
+   "file": "rain-4k.mp4",
+   "condition": "rain",
+   "resolution": "3840x2160",
+   "source": "https://archive.org/download/timelapse-rain-driving-gh010780_030726-2031-030726-2032/GH010780_030726-2031.mp4",
+   "license": "not stated by uploader; used locally for measurement only",
+   "note": "time-lapse"
+  }
+ ],
+ "photos": [
+  {
+   "file": "p001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:000K000_-_June_2024_-_Sarah_Stierch.jpg",
+   "license": "CC0"
+  },
+  {
+   "file": "p002.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:12-07-15-wikimania-wdc-by-RalfR-013.jpg",
+   "license": "CC BY-SA 3.0"
+  },
+  {
+   "file": "p008.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1970_Ford_Mustang_Shelby_GT_350_coupe_(8453019338).jpg",
+   "license": "CC BY 2.0"
+  },
+  {
+   "file": "p009.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1982_California_license_plate_HI_ON_SF.jpg",
+   "license": "CC BY 2.0"
+  },
+  {
+   "file": "p011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2018_Subaru_WRX_STI.jpg",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "p012.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2023_DENSO_NHRA_Sonoma_Nationals_-_Sarah_Stierch_05.jpg",
+   "license": "CC BY 4.0"
+  },
+  {
+   "file": "p013.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2024_Porsches_on_the_Plaza_-_Sarah_Stierch_01.jpg",
+   "license": "CC0"
+  },
+  {
+   "file": "p014.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:35th_Annual_Devils_Darlins_Car_Show_-_Sarah_Stierch.jpg",
+   "license": "CC0"
+  },
+  {
+   "file": "p015.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Artlife_license_place_-_March_2024_-_Sarah_Stierch.jpg",
+   "license": "CC BY 4.0"
+  },
+  {
+   "file": "p017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Back_to_the_Future_The_Ride_at_Universal_Studios_Japan_2.jpg",
+   "license": "CC BY 2.0"
+  },
+  {
+   "file": "p024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:48th_St_3rd_Av_td_16_-_767_Third_Avenue.jpg",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "p028.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Broken_Mercedes_with_New_York_license_plate_and_Uzbekistan_pseudo_plates.jpg",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "p029.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chevrolet_with_a_DISCOGRL_NYS_license_plate.jpg",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "p031.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dodge_with_a_DAGI_TUT_license_plate.jpg",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "p036.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1966_Rambler_Classic_770_convertible_4-speed_327_at_2024_AMO_meet_04of13.jpg",
+   "license": "CC BY-SA 4.0"
+  },
+  {
+   "file": "p039.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Coche_con_placas_de_Texas,_8_de_junio_de_2025.jpg",
+   "license": "CC0"
+  },
+  {
+   "file": "p042.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Film_prop_autos_IMG_2897_(18562504565).jpg",
+   "license": "CC BY 2.0"
+  },
+  {
+   "file": "p049.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1973_Innocenti_Mini_1001_IMG_4823_(36131503891).jpg",
+   "license": "CC BY-SA 2.0"
+  },
+  {
+   "file": "p054.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Just_some_Minis_(21922908561).jpg",
+   "license": "CC BY-SA 2.0"
+  },
+  {
+   "file": "p056.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Manhattan,_New_York_-_USA_(7171900021).jpg",
+   "license": "CC BY 2.0"
+  },
+  {
+   "file": "p058.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Red_Unimog_406_double_cab_for_sale_on_Route_17_in_Ramsey_New_Jersey.jpg",
+   "license": "CC BY 2.0"
+  },
+  {
+   "file": "p059.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Silver_Porsche_997_GT2_rear_view.jpg",
+   "license": "CC BY 2.0"
+  }
+ ]
+}

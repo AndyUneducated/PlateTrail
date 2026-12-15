@@ -14,6 +14,8 @@ usage:
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
   plate-bench crop <video> --at S --rect x,y,w,h --out <jpg>
+  plate-bench stills-aid <photo-dir> --out <dir>                          plate-shaped text in photos, for annotating
+  plate-bench stills <photo-dir> --truth <json> [--out <json>] [--dump <dir>] [--config <json>] [--tile WxH]
 """
 
 var arguments = Array(CommandLine.arguments.dropFirst())
@@ -91,6 +93,26 @@ case "aid", "frames", "crop":
     } catch {
         fail(String(describing: error))
     }
+case "stills-aid":
+    guard let out = option("--out"), let directory = arguments.first else { fail(usage) }
+    do {
+        let hits = try await StillExperiment.propose(directory: URL(fileURLWithPath: directory), cropsTo: URL(fileURLWithPath: out))
+        try encoder.encode(hits).write(to: URL(fileURLWithPath: out).appendingPathComponent("hits.json"))
+        for hit in hits where !hit.text.isEmpty { print(hit.crop, Int(hit.width), "px") }
+    } catch { fail(String(describing: error)) }
+case "stills":
+    let truthPath = option("--truth"), outPath = option("--out"), dump = option("--dump"), configPath = option("--config")
+    let tile = option("--tile").map { $0.split(separator: "x").compactMap { Double($0) } }.flatMap { $0.count == 2 ? CGSize(width: $0[0], height: $0[1]) : nil }
+    guard let truthPath, let directory = arguments.first else { fail(usage) }
+    do {
+        let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
+        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .initial
+        let trials = try await StillExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth,
+                                                   plateWidths: [50, 70, 90, 120, 160, 220, 300], config: config, tile: tile,
+                                                   dumpTo: dump.map { URL(fileURLWithPath: $0) })
+        if let outPath { try encoder.encode(trials).write(to: URL(fileURLWithPath: outPath)) }
+        print(StillExperiment.summarize(trials))
+    } catch { fail(String(describing: error)) }
 default:
     fail(usage)
 }

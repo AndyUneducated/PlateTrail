@@ -20,6 +20,10 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     public var cropHeight: Int
     /// Minimum confidence of the text recognizer for a single-frame read.
     public var minimumTextConfidence: Float
+    /// Minimum confidence of the rectangle detector.
+    public var minimumRectangleConfidence: Float
+    /// How far, in degrees, a rectangle's corners may be from square.
+    public var quadratureToleranceDegrees: Float
 
     public init(
         aspectRatioRange: ClosedRange<Double>,
@@ -30,8 +34,12 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         maximumTextSideMargin: Double,
         lengthRange: ClosedRange<Int>,
         cropHeight: Int,
-        minimumTextConfidence: Float
+        minimumTextConfidence: Float,
+        minimumRectangleConfidence: Float = 0.4,
+        quadratureToleranceDegrees: Float = 25
     ) {
+        self.minimumRectangleConfidence = minimumRectangleConfidence
+        self.quadratureToleranceDegrees = quadratureToleranceDegrees
         self.aspectRatioRange = aspectRatioRange
         self.minimumRegionPixelArea = minimumRegionPixelArea
         self.minimumTextHeightRatio = minimumTextHeightRatio
