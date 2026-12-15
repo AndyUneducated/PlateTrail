@@ -16,6 +16,7 @@ usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
   plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
+  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
   plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
   plate-bench demo-video --out <mov> [--seconds S]                        a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
@@ -146,6 +147,18 @@ case "approach":
             print("  \(outcome.file): \(outcome.wrong ? "recorded wrongly" : "missed")")
         }
         print(ApproachExperiment.summarize(outcomes))
+    } catch { fail(String(describing: error)) }
+case "ccpd":
+    let modelPath = option("--model"), outPath = option("--out")
+    let limit = Int(option("--limit") ?? "400") ?? 400
+    guard let modelPath, let directory = arguments.first else { fail(usage) }
+    do {
+        // The whole photograph at two scales, with corners found inside each box: what the app does, minus tracking.
+        let model = try await ModelRegionDetector(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: 0.3)
+        let detector = RectifyingRegionDetector(base: AnyRegionDetector(model.searching(shrink: 2)))
+        let outcomes = try await CCPDExperiment.run(directory: URL(fileURLWithPath: directory), detector: detector, limit: limit)
+        if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
+        print(CCPDExperiment.summarize(outcomes))
     } catch { fail(String(describing: error)) }
 case "export-sounds":
     guard let directory = arguments.first else { fail(usage) }
