@@ -160,6 +160,19 @@ case "ccpd":
         if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
         print(CCPDExperiment.summarize(outcomes))
     } catch { fail(String(describing: error)) }
+case "chars":
+    // plate-bench chars <photo-dir> --truth <json> --model <character model> [--out <json>] [--confidence C]
+    guard let photos = arguments.first, let truthPath = option("--truth"), let modelPath = option("--model") else { fail(usage) }
+    let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
+    let reader = try await CharacterReader(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: Float(option("--confidence") ?? "") ?? 0.35)
+    let trials = try await CharacterExperiment.run(directory: URL(fileURLWithPath: photos), truth: truth,
+                                                   plateWidths: [70, 90, 120, 160, 220, 300], config: .forModel, reader: reader)
+    if let out = option("--out") { try JSONEncoder().encode(trials).write(to: URL(fileURLWithPath: out)) }
+    print(CharacterExperiment.summarize(trials))
+    if ProcessInfo.processInfo.environment["CHARS_DEBUG"] != nil {
+        for t in trials where t.plateWidth == 160 { print(t.file, "truth", t.truth, "| system", t.system ?? "-", "| chars", t.characters ?? "-", t.charactersConfidence) }
+    }
+
 case "export-sounds":
     guard let directory = arguments.first else { fail(usage) }
     do {
