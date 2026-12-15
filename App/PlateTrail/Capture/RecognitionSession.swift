@@ -104,6 +104,12 @@ final class RecognitionSession {
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var tripID: UUID?
+    /// Tracks whose plate has already been counted in the store, so a plate met again is counted once per meeting.
+    @ObservationIgnored private var counted: Set<TrackID> = []
+    @ObservationIgnored private var stateTries: [TrackID: Int] = [:]
+    @ObservationIgnored private var pipelineForget: ((String) async -> Void)?
+    /// Old pictures are read one at a time, so a burst of them cannot crowd out the live picture.
+    @ObservationIgnored private var stillReads: Task<Void, Never>?
     @ObservationIgnored private var smoothers: [TrackID: QuadSmoother] = [:]
     /// What each outline currently shows; eased toward the true progress so it glides instead of jumping.
     @ObservationIgnored private var shownProgress: [TrackID: Double] = [:]
@@ -132,12 +138,22 @@ final class RecognitionSession {
         guard !isActive else { return }
         state = .starting
         overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
+        counted = []; stateTries = [:]; thermalThrottled = false; tooDark = false; lensSmudged = false
         task = Task { await run() }
     }
 
     func stop() {
         task?.cancel()
         task = nil
+        if state != .idle, case .failed = state {} else { state = .idle }
+        tearDown()
+    }
+
+    /// Called when the trip has been closed in the store, and when one of its pictures has become a number.
+    @ObservationIgnored var onTripChanged: (() -> Void)?
+
+    /// Everything that ends with a trip, however it ended.
+    private func tearDown() {
         camera?.stop()
         camera = nil
         cameraSession = nil
@@ -145,8 +161,8 @@ final class RecognitionSession {
         UIApplication.shared.isIdleTimerDisabled = false
         let trip = tripID
         tripID = nil
-        if state != .idle, case .failed = state {} else { state = .idle }
         overlays = []
+        stateSearch = [:]
         // Plates still being watched when the trip ends get the same treatment as ones that drove away.
         let unfinished = Array(watches.values)
         watches = [:]
@@ -154,6 +170,7 @@ final class RecognitionSession {
             guard let trip else { return }
             for watch in unfinished { await finish(watch, trip: trip) }
             try? await store.endTrip(trip)
+            onTripChanged?()
         }
     }
 
@@ -165,6 +182,9 @@ final class RecognitionSession {
         flights.removeAll { $0.id == id }
     }
 
+    /// How many plates are read in one frame when the phone is not hot.
+    private static let readsPerFrame = 8
+
     private func run() async {
         do {
             let source: any FrameSource
@@ -175,6 +195,7 @@ final class RecognitionSession {
             } else {
                 guard CameraSource.isAvailable else { throw CameraSource.Failure.noCamera }
                 guard await CameraSource.requestAccess() else { throw CameraSource.Failure.notAuthorized }
+                try Task.checkCancellation()
                 let camera = CameraSource()
                 switch settings.lens {
                 case .wide: try camera.configure(telephoto: false, zoom: 1)
@@ -190,6 +211,8 @@ final class RecognitionSession {
             let mode = settings.mode
             self.mode = mode
             let (detector, name, config) = await Self.makeDetector(relaxed: mode == .most)
+            // Ending the trip while it was still starting: stop here, before anything is opened.
+            try Task.checkCancellation()
             detectorName = name
             readingConfig = config
             // A test hook: never confirm live, so every plate has to go the long way round, through its pictures.
@@ -198,7 +221,14 @@ final class RecognitionSession {
                 detector: detector, recognizer: PlateTextRecognizer(config: config),
                 makeVotes: { PlateVoter(minimumReadings: frames) }, key: \.text)
             let trip = try await store.startTrip(detector: name)
+            if Task.isCancelled {
+                try? await store.endTrip(trip)
+                onTripChanged?()
+                return
+            }
             tripID = trip
+            await pipeline.setMaximumReadsPerFrame(Self.readsPerFrame)
+            pipelineForget = { [pipeline] key in await pipeline.forget(key) }
             startedAt = .now
             if !ProcessInfo.processInfo.arguments.contains("-noLocation") { location.start() }
             UIApplication.shared.isIdleTimerDisabled = true
@@ -207,6 +237,7 @@ final class RecognitionSession {
             let began = ContinuousClock.now
             let everyFrame = ProcessInfo.processInfo.arguments.contains("-videoEveryFrame")
             var lastConditionCheck = -10.0
+            var failuresInARow = 0
             for try await frame in source.frames() {
                 if Task.isCancelled { break }
                 if paced {
@@ -226,7 +257,7 @@ final class RecognitionSession {
                 let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
                 if hot != thermalThrottled {
                     thermalThrottled = hot
-                    await pipeline.setMaximumReadsPerFrame(hot ? 1 : 4)
+                    await pipeline.setMaximumReadsPerFrame(hot ? 1 : Self.readsPerFrame)
                 }
                 if frame.time - lastConditionCheck >= 2 {
                     lastConditionCheck = frame.time
@@ -234,7 +265,18 @@ final class RecognitionSession {
                     tooDark = conditions.isDark
                     lensSmudged = conditions.isSmudged
                 }
-                let events = try await pipeline.process(frame)
+                let events: [PipelineEvent<ConfirmedPlate>]
+                do {
+                    events = try await pipeline.process(frame)
+                    failuresInARow = 0
+                } catch is CancellationError {
+                    break
+                } catch {
+                    // One frame that could not be analysed is skipped; only a run of them ends the trip.
+                    failuresInARow += 1
+                    if failuresInARow >= 30 { throw error }
+                    continue
+                }
                 await apply(events, frame: frame, trip: trip)
                 let stats = await pipeline.lastStats
                 let now = ContinuousClock.now
@@ -256,11 +298,8 @@ final class RecognitionSession {
         } catch {
             // Ending the trip cancels whatever was in flight; that is not a failure, whatever error it surfaces as.
             guard !Task.isCancelled, !(error is CancellationError) else { return }
-            camera?.stop()
-            UIApplication.shared.isIdleTimerDisabled = false
-            if let trip = tripID { try? await store.endTrip(trip) }
-            tripID = nil
             state = .failed((error as? LocalizedError)?.errorDescription ?? String(describing: error))
+            tearDown()
         }
     }
 
@@ -277,17 +316,29 @@ final class RecognitionSession {
                 if mode.collectsPictures { await watch(id, quad: quad, shown: smoothed, frame: frame, trip: trip) }
             case let .recorded(id, quad, plate):
                 next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .recorded))
+                if let watch = watches.removeValue(forKey: id), let picture = watch.pictureID {
+                    // Watched as a new plate, it turned out to be one already in the trip: its picture joins that entry.
+                    await resolve(picture, text: plate.text, confidence: plate.confidence, trip: trip)
+                    counted.insert(id)
+                } else if counted.insert(id).inserted {
+                    // The same plate met again later in the trip: one more sighting, and a later "last seen".
+                    _ = try? await store.record(text: plate.text, confidence: plate.confidence, image: nil, coordinate: location.coordinate, in: trip)
+                }
                 lookForState(id, text: plate.text, quad: quad, frame: frame, trip: trip)
             case let .confirmed(id, quad, plate):
                 let shown = smooth(id, quad)
                 next.append(OverlayItem(id: id, quad: shown, phase: .recorded))
                 if let picture = watches[id]?.pictureID {
                     // Already in the list as a picture: the picture becomes its number, quietly.
-                    await resolve(picture, text: plate.text, confidence: plate.confidence)
+                    await resolve(picture, text: plate.text, confidence: plate.confidence, trip: trip)
                 } else {
                     let image = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160).flatMap(Self.jpeg)
                     let outcome = try? await store.record(text: plate.text, confidence: plate.confidence, image: image,
                                                           coordinate: location.coordinate, in: trip)
+                    if outcome == nil {
+                        // The store could not save it. Let the plate be confirmed again rather than shown as recorded and lost.
+                        await pipelineForget?(plate.text)
+                    }
                     if outcome == .added {
                         plateCount += 1
                         if let earlier = try? await store.otherTrips(with: plate.text, excluding: trip), !earlier.isEmpty { metBefore.insert(plate.text) }
@@ -297,10 +348,13 @@ final class RecognitionSession {
                     }
                 }
                 watches[id] = nil
+                counted.insert(id)
             case let .lost(id):
                 smoothers[id] = nil
                 shownProgress[id] = nil
                 stateSearch[id] = nil
+                counted.remove(id)
+                stateTries[id] = nil
                 if let watch = watches.removeValue(forKey: id) { await finish(watch, trip: trip) }
             }
         }
@@ -313,21 +367,26 @@ final class RecognitionSession {
     /// A recorded plate is looked at again a few times a second, off the frame loop, until two looks name the same state.
     private func lookForState(_ id: TrackID, text: String, quad: Quad, frame: Frame, trip: UUID) {
         var search = stateSearch[id] ?? (text, [:], -10, false)
-        guard !search.busy, search.votes.values.max() ?? 0 < 2, frame.time - search.lastTry >= 0.3,
-              quad.boundingBox.width * frame.size.width >= 150 else { return }
+        // Each look that names nothing makes the next one wait longer, and after a dozen looks the plate is left alone:
+        // a state name that cannot be read now will not become readable by asking again.
+        let wait = 0.3 * pow(1.5, Double(min(stateTries[id] ?? 0, 8)))
+        guard !search.busy, !thermalThrottled, stateTries[id] ?? 0 < 12, search.votes.values.max() ?? 0 < 2, frame.time - search.lastTry >= wait,
+              quad.boundingBox.width * frame.size.width >= 150,
+              // Cut out now, so the task below holds a small picture and not the whole camera frame.
+              let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 420) else { return }
         search.busy = true
         search.lastTry = frame.time
         stateSearch[id] = search
+        stateTries[id, default: 0] += 1
         let recognizer = PlateTextRecognizer(config: readingConfig)
-        let region = Region(quad: quad, confidence: 1)
         Task { [weak self] in
-            let state = try? await recognizer.state(of: region, in: frame)
+            let state = try? await recognizer.state(in: crop)
             await self?.noteState(state ?? nil, for: id, trip: trip)
         }
     }
 
     private func noteState(_ state: USState?, for id: TrackID, trip: UUID) async {
-        guard var search = stateSearch[id] else { return }
+        guard trip == tripID, var search = stateSearch[id] else { return }
         search.busy = false
         if let state {
             search.votes[state.code, default: 0] += 1
@@ -400,25 +459,32 @@ final class RecognitionSession {
             if plausible, let data = Self.jpeg(best.image),
                let picture = try? await store.addPicture(data, coordinate: location.coordinate, in: trip) {
                 watch.pictureID = picture
-                pictureCount += 1
-                push(.picture(id: picture, image: best.image))
-                flights.append(Flight(text: "", image: best.image, quad: watch.lastQuad))
-                feedback.confirm(sound: settings.sound, haptics: settings.haptics)
+                if trip == tripID {
+                    pictureCount += 1
+                    push(.picture(id: picture, image: best.image))
+                    flights.append(Flight(text: "", image: best.image, quad: watch.lastQuad))
+                    feedback.confirm(sound: settings.sound, haptics: settings.haptics)
+                }
             }
         }
         guard let picture = watch.pictureID else { return }
         let pictures = watch.crops.map(\.image)
         let reader = StillPlateReader(config: readingConfig, minimumAgreeing: mode.agreeingPictures)
         // Off the frame loop: reading old pictures must never slow down the live picture.
-        Task { [weak self] in
+        let earlier = stillReads
+        stillReads = Task { [weak self] in
+            await earlier?.value
             guard let result = try? await reader.read(pictures) else { return }
-            await self?.resolve(picture, text: result.text, confidence: result.confidence)
+            await self?.resolve(picture, text: result.text, confidence: result.confidence, trip: trip)
         }
     }
 
     /// A picture's number has been read: it becomes a plate, or joins the plate already in the trip.
-    private func resolve(_ picture: UUID, text: String, confidence: Double) async {
+    private func resolve(_ picture: UUID, text: String, confidence: Double, trip: UUID) async {
         guard let outcome = try? await store.resolvePicture(picture, text: text, confidence: confidence) else { return }
+        onTripChanged?()
+        // A picture from a trip that has ended is settled in the store only; the screen now belongs to another trip.
+        guard trip == tripID else { return }
         pictureCount = max(0, pictureCount - 1)
         let index = recent.firstIndex { $0.id == "p-" + picture.uuidString }
         switch outcome {

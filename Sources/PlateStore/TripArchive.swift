@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import SwiftData
 
 /// The `.platetrail` file: one JSON document holding one or more trips, plate pictures included.
@@ -100,7 +101,7 @@ public struct TripArchive: Codable, Sendable, Equatable {
                         throw Failure.invalid("a plate text is not letters and digits")
                     }
                 }
-                guard sighting.count >= 1, sighting.lastSeenAt >= sighting.firstSeenAt else { throw Failure.invalid("a plate's count or times are impossible") }
+                guard (1...1_000_000).contains(sighting.count), sighting.lastSeenAt >= sighting.firstSeenAt else { throw Failure.invalid("a plate's count or times are impossible") }
                 guard (0...1).contains(sighting.confidence) else { throw Failure.invalid("a confidence is outside 0 to 1") }
                 guard (sighting.latitude == nil) == (sighting.longitude == nil) else { throw Failure.invalid("a location has only one coordinate") }
                 if let latitude = sighting.latitude, let longitude = sighting.longitude {
@@ -108,11 +109,17 @@ public struct TripArchive: Codable, Sendable, Equatable {
                 }
                 if let accuracy = sighting.horizontalAccuracy, !(accuracy >= 0 && accuracy.isFinite) { throw Failure.invalid("a location accuracy is impossible") }
                 if let state = sighting.state {
+                    guard !text.isEmpty else { throw Failure.invalid("a picture without a number has a state") }
                     guard state.count == 2, state.allSatisfy({ $0.isASCII && $0.isUppercase }) else { throw Failure.invalid("a state code is not two capital letters") }
                 }
                 if let image = sighting.image {
                     guard image.count <= Self.maximumImageSize else { throw Failure.invalid("a plate picture is too large") }
                     guard image.starts(with: [0xFF, 0xD8]) else { throw Failure.invalid("a plate picture is not a JPEG") }
+                    // A small file can still unpack into an enormous picture; a plate crop is never large.
+                    guard let source = CGImageSourceCreateWithData(image as CFData, nil),
+                          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                          let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int,
+                          (1...2048).contains(width), (1...2048).contains(height) else { throw Failure.invalid("a plate picture has impossible dimensions") }
                 }
             }
         }

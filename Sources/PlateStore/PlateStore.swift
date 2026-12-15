@@ -190,7 +190,7 @@ public actor PlateStore {
         descriptor.fetchLimit = 1
         guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
         if let existing = sighting.trip?.sightings.first(where: { $0.text == text && $0.id != id }) {
-            existing.count += max(1, sighting.count)
+            existing.count = existing.count.addingReportingOverflow(max(1, sighting.count)).overflow ? Int.max : existing.count + max(1, sighting.count)
             existing.firstSeenAt = min(existing.firstSeenAt, sighting.firstSeenAt)
             existing.lastSeenAt = max(existing.lastSeenAt, sighting.lastSeenAt)
             let outcome = RecordOutcome.merged(into: existing.id, count: existing.count)
@@ -236,7 +236,7 @@ public actor PlateStore {
     public func statesCollected() throws -> [String: Int] {
         let sightings = try modelContext.fetch(FetchDescriptor<Sighting>(predicate: #Predicate { $0.state != nil }))
         var plates: [String: Set<String>] = [:]
-        for sighting in sightings { if let state = sighting.state { plates[state, default: []].insert(sighting.text) } }
+        for sighting in sightings where !sighting.text.isEmpty { if let state = sighting.state { plates[state, default: []].insert(sighting.text) } }
         return plates.mapValues(\.count)
     }
 

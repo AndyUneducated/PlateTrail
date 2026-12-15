@@ -8,7 +8,7 @@ import Testing
         // Emblems between groups come back from text recognition as arbitrary symbols.
         ("HX~82061", "HX82061"), ("KMD^2571", "KMD2571"), ("BMF×358", "BMF358"), ("MMY+3163", "MMY3163"), ("ZZC•31V|", "ZZC31V"),
         // Seen on real plates in M0: a separator read as two symbols, a capital with a stray accent.
-        ("32- JH45", "32JH45"), ("HX -82061", "HX82061"), ("CURRSĘD", "CURRSED"), ("AB  12", "AB12"), ("AB--12", "AB12"),
+        ("32- JH45", "32JH45"), ("HX -82061", "HX82061"), ("CURRSĘD", "CURRSED"), ("32АA358", "32AA358"), ("KΜT402", "KMT402"), ("AB  12", "AB12"), ("AB--12", "AB12"),
         ("HI ON SF", "HIONSF"), ("9H-25-34", "9H2534"), ("-ABC123", "ABC123"), ("ABC123-", "ABC123"),
     ])
     func accepts(raw: String, expected: String) {

@@ -25,7 +25,10 @@ enum Storage {
     }
 
     /// Reads an archive the person picked or opened from another app.
-    static func readArchive(at url: URL) throws -> TripArchive {
+    nonisolated static func readArchive(at url: URL) throws -> TripArchive {
+        // A file opened from another app is a copy the system left in the app's Inbox, which is backed up.
+        // Once read it is removed, so plate data stays only in the store that backups skip.
+        defer { if url.path.contains("/Inbox/") { try? FileManager.default.removeItem(at: url) } }
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0

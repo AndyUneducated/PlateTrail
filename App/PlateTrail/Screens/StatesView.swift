@@ -13,7 +13,7 @@ struct StatesView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("\(collected.count) of 51").font(.system(size: 40, weight: .semibold, design: .monospaced))
+                    Text("\(collected.keys.filter { StateTiles.positions[$0] != nil }.count) of 51").font(.system(size: 40, weight: .semibold, design: .monospaced))
                         .foregroundStyle(Color(theme.accent)).accessibilityIdentifier("statesCount")
                     Text("states and DC seen on a plate").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
                 }

@@ -65,6 +65,8 @@ public enum StateNameMatcher {
                 if editDistance(text, name) <= (name.count >= 10 ? 2 : 1) { found.insert(state.code) }
             }
         }
+        // "WASHINGTON, DC" is the District, not the state.
+        if text.contains("WASHINGTONDC") { found.remove("WA"); found.insert("DC") }
         // "WEST VIRGINIA" contains "VIRGINIA", and so on: the longer name is the one meant.
         for (longer, shorter) in [("WV", "VA"), ("AR", "KS")] where found.contains(longer) && found.contains(shorter) && text.contains(squash(USState.named(longer)!.name)) {
             found.remove(shorter)

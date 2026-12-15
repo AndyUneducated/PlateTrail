@@ -18,7 +18,13 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
         manager.activityType = .automotiveNavigation
     }
 
+    /// True between a trip asking for position and the trip ending.
+
+    private var wanted = false
+
+
     func start() {
+        wanted = true
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
         case .denied, .restricted: status = .denied
@@ -29,6 +35,7 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     func stop() {
+        wanted = false
         manager.stopUpdatingLocation()
     }
 
@@ -39,9 +46,9 @@ final class LocationProvider: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        let determined = manager.authorizationStatus != .notDetermined
+        // The system calls this as soon as the manager exists. Position is followed only while a trip wants it.
         Task { @MainActor in
-            if self.status != .unknown || determined { self.start() }
+            if self.wanted { self.start() }
         }
     }
 

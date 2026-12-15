@@ -60,6 +60,12 @@ where Votes.Reading == Recognizer.Content {
         self.key = key
     }
 
+    /// Lets a key be confirmed again: for when whoever was told of it could not keep it.
+    public func forget(_ key: Key) {
+        seenKeys.remove(key)
+        for id in Array(settled.keys) where settled[id].map(self.key) == key { settled[id] = nil }
+    }
+
     public func setMaximumReadsPerFrame(_ value: Int) {
         maximumReadsPerFrame = max(1, value)
     }

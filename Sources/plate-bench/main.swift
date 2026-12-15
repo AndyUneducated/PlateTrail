@@ -200,6 +200,13 @@ case "states":
     if let out = option("--out") { try JSONEncoder().encode(trials).write(to: URL(fileURLWithPath: out)) }
     print(StateExperiment.summarize(trials))
 
+case "label-plates":
+    // plate-bench label-plates <dir with one folder of single plates per state> --out <dataset dir> [--copies N]
+    guard let plates = arguments.first, let outPath = option("--out"), let modelPath = option("--model") else { fail(usage) }
+    let made = try await PlateLabeler.build(from: URL(fileURLWithPath: plates), to: URL(fileURLWithPath: outPath), copies: Int(option("--copies") ?? "") ?? 4,
+                                            reader: CharacterReader(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: 0.3))
+    print("\(made.plates) plates, \(made.labelled) labelled, \(made.pictures) pictures written")
+
 case "export-sounds":
     guard let directory = arguments.first else { fail(usage) }
     do {

@@ -13,7 +13,7 @@ import TestSupport
     @Test(arguments: [
         ("CALIFORNIA", "CA"), ("California", "CA"), ("• NEW YORK", "NY"), ("New Jersey •", "NJ"), ("** TEXAS", "TX"), ("19 ILLINOIS 56", "IL"),
         ("OHIO-1934", "OH"), ("WEST VIRGINIA", "WV"), ("VIRGINIA", "VA"), ("ARKANSAS", "AR"), ("KANSAS", "KS"), ("NORTH CAROLINA", "NC"),
-        ("SOUTH DAKOTA", "SD"), ("WASHINGTON", "WA"), ("DISTRICT OF COLUMBIA", "DC"),
+        ("SOUTH DAKOTA", "SD"), ("WASHINGTON", "WA"), ("DISTRICT OF COLUMBIA", "DC"), ("WASHINGTON, DC", "DC"), ("Washington D.C.", "DC"),
         // Small print, read a letter or two wrong, as seen on real plates.
         ("CALIFORNIN", "CA"), ("CALIFORNlA", "CA"), ("NEW JERSE", "NJ"), ("MASSACHUSETS", "MA"), ("PENNSYLVANlA", "PA"),
         // Slogans that only one state uses.

@@ -79,7 +79,9 @@ final class AppModel {
 
     func importFile(_ url: URL) async {
         do {
-            let summary = try await store.importArchive(try Storage.readArchive(at: url))
+            // Read and checked off the main thread: a large file must not freeze the screen.
+            let archive = try await Task.detached(priority: .userInitiated) { try Storage.readArchive(at: url) }.value
+            let summary = try await store.importArchive(archive)
             await refresh()
             let message: String
             switch (summary.imported, summary.skipped) {

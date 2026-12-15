@@ -1,10 +1,22 @@
+import CoreGraphics
 import Foundation
+import ImageIO
 import SwiftData
 import Testing
 @testable import PlateStore
 
 private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
-private let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+/// A real, tiny JPEG: imports check that a picture's dimensions are sane, so a few stand-in bytes will not do.
+private let jpeg: Data = {
+    let context = CGContext(data: nil, width: 16, height: 8, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.setFillColor(CGColor(gray: 0.8, alpha: 1)); context.fill(CGRect(x: 0, y: 0, width: 16, height: 8))
+    let data = NSMutableData()
+    let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil)!
+    CGImageDestinationAddImage(destination, context.makeImage()!, nil)
+    CGImageDestinationFinalize(destination)
+    return data as Data
+}()
 private let here = Coordinate(latitude: 37.33, longitude: -122.01, horizontalAccuracy: 8)
 
 private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try PlateStore.container()) }
@@ -441,6 +453,10 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
         #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"latitude":91,"longitude":0}"#,
         #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"latitude":10}"#,
         #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"image":"aGVsbG8="}"#,
+        // A count large enough to overflow when two entries are merged.
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":9223372036854775807,"confidence":0.9}"#,
+        // Starts like a JPEG, but is not a picture.
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"image":"/9j/4AECAw=="}"#,
         #"{"text":"7ABC123","firstSeenAt":"yesterday","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
         #"{"firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
     ])

@@ -47,7 +47,8 @@ public struct PlateTextRecognizer: ContentRecognizer {
         // so across consecutive frames a plate gets both.
         var useWide = wide != nil, useTrimmed = trimmed != nil
         if config.alternateOpinions == true, useWide, useTrimmed {
-            let turn = Int((frame.time * 25).rounded(.down)) % 2 == 0
+            // Scrambled, not simply odd and even: a steady frame rate could otherwise land on the same turn every time.
+            let turn = (UInt64(max(0, frame.time) * 10_000) &* 0x9E37_79B9_7F4A_7C15) >> 63 == 0
             useWide = turn
             useTrimmed = !turn
         }

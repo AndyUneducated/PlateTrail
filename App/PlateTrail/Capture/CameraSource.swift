@@ -77,6 +77,8 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
         connection.videoRotationAngle = angle
     }
 
+    private var observers: [any NSObjectProtocol] = []
+
     func frames() -> AsyncThrowingStream<Frame, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             self.queue.async {
@@ -85,10 +87,20 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
                 if !self.session.isRunning { self.session.startRunning() }
             }
             continuation.onTermination = { [weak self] _ in self?.stop() }
+            // The camera can stop underneath the app: a media-services reset, or a call taking it over. When it can run
+            // again it is started again, so a trip does not sit there with a frozen picture.
+            self.observers = [AVCaptureSession.runtimeErrorNotification, AVCaptureSession.interruptionEndedNotification].map { name in
+                NotificationCenter.default.addObserver(forName: name, object: self.session, queue: nil) { [weak self] _ in
+                    guard let self else { return }
+                    self.queue.async { if self.continuation != nil, !self.session.isRunning { self.session.startRunning() } }
+                }
+            }
         }
     }
 
     func stop() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
         queue.async {
             self.continuation?.finish()
             self.continuation = nil

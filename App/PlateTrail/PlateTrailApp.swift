@@ -62,6 +62,8 @@ struct RootView: View {
             .fullScreenCover(isPresented: .constant(session.state != .idle)) {
                 ThemedRoot { LiveView() }
                     .onDisappear { Task { await model.refresh() } }
+                    // The trip is closed, and its pictures read, a moment after the screen goes; the list follows.
+                    .task { session.onTripChanged = { Task { await model.refresh() } } }
             }
             .onOpenURL { url in Task { await model.importFile(url) } }
         }

@@ -13,12 +13,22 @@ public enum USPlateValidator {
     /// - Symbols at either end, such as a plate edge read as "|", are ignored.
     /// - A capital letter read with a stray accent ("Ę") is taken as the plain letter. Any other character
     ///   outside A–Z and 0–9 means the text was misread or is not a plate, and the whole string is refused.
+    /// Capitals of other alphabets that are the same shape as a Latin capital.
+    static let lookAlikes: [Character: Character] = [
+        "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T", "Х": "X", "У": "Y", "І": "I", "Ј": "J", "Ѕ": "S",
+        "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X",
+    ]
+
     public static func normalize(_ raw: String, config: PlateConfig) -> String? {
         var characters: [Character] = []
         for character in raw {
             if character.isNewline { return nil }
             if character.isASCII {
                 characters.append(Character(character.uppercased()))
+            } else if let latin = Self.lookAlikes[character], raw.filter({ Self.lookAlikes[$0] != nil }).count <= 2 {
+                // Recognition sometimes answers with a Cyrillic or Greek capital that is drawn exactly like the Latin one.
+                // One or two of them among Latin characters is that slip; more means the text really is in another alphabet.
+                characters.append(latin)
             } else if character.isLetter || character.isNumber {
                 // Embossed plates never carry accents; text recognition sometimes sees one in a shadow.
                 let folded = String(character).folding(options: .diacriticInsensitive, locale: nil)
