@@ -68,6 +68,54 @@ public enum Runner {
     }
 }
 
+/// A plate the full pipeline confirmed, and when.
+public struct Confirmation: Codable, Sendable, Equatable {
+    public var time: Double
+    public var text: String
+    public var confidence: Double
+    public var readings: Int
+}
+
+public struct PipelineRunResult: Codable, Sendable {
+    public var video: String
+    public var detector: String
+    public var confirmations: [Confirmation]
+    public var framesProcessed: Int
+    public var msPerFrame: Double
+    /// Tracks that were seen but never settled.
+    public var unsettledTracks: Int
+}
+
+extension Runner {
+    /// Runs the whole pipeline (detect, track, read, vote) the way the app does, and lists what it would record.
+    public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String) async throws -> PipelineRunResult {
+        let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
+            detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config), key: \.text)
+        var confirmations: [Confirmation] = []
+        var frames = 0, lost = 0, settledTracks = Set<TrackID>()
+        let clock = ContinuousClock()
+        var elapsed = Duration.zero
+        for try await frame in VideoFileSource(url: video, stride: stride).frames() {
+            let started = clock.now
+            for event in try await pipeline.process(frame) {
+                switch event {
+                case let .confirmed(id, _, plate):
+                    settledTracks.insert(id)
+                    confirmations.append(Confirmation(time: frame.time, text: plate.text, confidence: plate.confidence, readings: plate.readings))
+                case let .recorded(id, _, _): settledTracks.insert(id)
+                case let .lost(id): if !settledTracks.contains(id) { lost += 1 }
+                case .locking: break
+                }
+            }
+            elapsed += clock.now - started
+            frames += 1
+        }
+        let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        return PipelineRunResult(video: video.lastPathComponent, detector: detectorName, confirmations: confirmations, framesProcessed: frames,
+                                 msPerFrame: frames == 0 ? 0 : seconds * 1000 / Double(frames), unsettledTracks: lost)
+    }
+}
+
 public struct BenchError: Error, CustomStringConvertible {
     public let description: String
     public init(_ description: String) { self.description = description }

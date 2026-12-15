@@ -24,3 +24,10 @@ public protocol ContentRecognizer<Content>: Sendable {
     associatedtype Content: Sendable
     func recognize(_ region: Region, in frame: Frame) async throws -> Content?
 }
+
+/// Hides which detector is in use, so it can be chosen at run time.
+public struct AnyRegionDetector: RegionDetector {
+    private let base: any RegionDetector
+    public init(_ base: any RegionDetector) { self.base = base }
+    public func detect(in frame: Frame) async throws -> [Region] { try await base.detect(in: frame) }
+}

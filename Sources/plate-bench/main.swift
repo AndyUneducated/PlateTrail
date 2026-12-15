@@ -9,7 +9,7 @@ func fail(_ message: String) -> Never {
 
 let usage = """
 usage:
-  plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list]
+  plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
@@ -40,6 +40,7 @@ case "run":
     let confidence = Float(option("--confidence") ?? "0.3") ?? 0.3
     let tile = option("--tile").map { $0.split(separator: "x").compactMap { Double($0) } }.flatMap { $0.count == 2 ? CGSize(width: $0[0], height: $0[1]) : nil }
     let list = arguments.firstIndex(of: "--list").map { arguments.remove(at: $0) } != nil
+    let fullPipeline = arguments.firstIndex(of: "--pipeline").map { arguments.remove(at: $0) } != nil
     let stride = option("--stride").map { Int($0) ?? { fail("--stride must be a whole number") }() } ?? 1
     guard let videoPath = arguments.first else { fail(usage) }
     do {
@@ -47,6 +48,19 @@ case "run":
         let truth = try truthPath.map { try GroundTruth.load(URL(fileURLWithPath: $0)) }
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .initial
         let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence)
+        if fullPipeline {
+            let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name)
+            if let outPath { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
+            print("\(result.video): \(result.framesProcessed) frames, \(String(format: "%.1f", result.msPerFrame)) ms/frame, "
+                + "\(result.confirmations.count) confirmed, \(result.unsettledTracks) tracks never settled")
+            if list { for c in result.confirmations { print(String(format: "  %7.1fs  %@  %.0f%%  (%d readings)", c.time, c.text, c.confidence * 100, c.readings)) } }
+            if let truth {
+                let known = Set(truth.plates.map(\.text)), clear = Set(truth.plates.filter { $0.readability == .clear }.map(\.text))
+                let found = Set(result.confirmations.map(\.text))
+                print("  clear plates \(clear.count), confirmed correctly \(found.intersection(clear).count), wrong confirmations \(found.subtracting(known).count)")
+            }
+            exit(0)
+        }
         let result = try await Runner.run(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name)
         if list {
             for (text, group) in Dictionary(grouping: result.reads, by: \.text).sorted(by: { $0.value.count > $1.value.count }) {
