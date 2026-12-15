@@ -51,6 +51,17 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         self.minimumTextConfidence = minimumTextConfidence
     }
 
+    /// For reading inside regions found by the trained detector, calibrated on photographs of real plates.
+    /// The detector vouches for "this is a plate", so the shape checks the rectangle detector depends on are relaxed.
+    public static let forModel: PlateConfig = {
+        var config = PlateConfig.initial
+        config.aspectRatioRange = 1.2...4.5
+        config.minimumTextHeightRatio = 0.2
+        config.maximumTextHeightRatio = 1.01
+        config.cropHeight = 240
+        return config
+    }()
+
     public static let initial = PlateConfig(
         aspectRatioRange: 1.6...2.4,
         minimumRegionPixelArea: 1200,

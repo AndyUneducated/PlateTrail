@@ -211,15 +211,6 @@ final class RecognitionSession {
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }
 
-    /// Thresholds for reading inside regions found by the trained detector, calibrated on real plates in M0.
-    /// The detector vouches for "this is a plate", so the shape checks that the rectangle detector needs are relaxed.
-    static let modelConfig: PlateConfig = {
-        var config = PlateConfig.initial
-        config.aspectRatioRange = 1.2...4.5
-        config.maximumTextHeightRatio = 1.01
-        return config
-    }()
-
     /// The trained plate detector when the app has one, searching the part of the picture where vehicles are.
     /// Without it, the system rectangle detector with its strict shape rules.
     private static func makeDetector() async -> (AnyRegionDetector, String, PlateConfig) {
@@ -227,7 +218,7 @@ final class RecognitionSession {
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
             let tiled = TiledRegionDetector(base: model, tileSize: CGSize(width: 960, height: 960), overlap: 0.2,
                                             regionOfInterest: CGRect(x: 0, y: 0.25, width: 1, height: 0.7))
-            return (AnyRegionDetector(tiled), ModelRegionDetector.identifier, modelConfig)
+            return (AnyRegionDetector(tiled), ModelRegionDetector.identifier, .forModel)
         }
         return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial)
     }

@@ -136,6 +136,10 @@ public enum StillExperiment {
                    let read = try await recognizer.recognize(Region(quad: Quad(rect: plateRect), confidence: 1), in: frame) {
                     trial.oracleCorrect = read.text == item.text
                 }
+                if ProcessInfo.processInfo.environment["ORACLE_DEBUG"] == String(target), !trial.oracleCorrect {
+                    let seen = try await recognizer.describe(Region(quad: Quad(rect: plateRect), confidence: 1), in: frame)
+                    print("\(item.file) w\(target) want \(item.text): " + seen.joined(separator: " | "))
+                }
                 for region in try await detector.detect(in: frame) {
                     let onPlate = region.quad.contains(center) && region.quad.boundingBox.width < plateRect.width * 2.2
                     if onPlate { trial.regionFound = true }
