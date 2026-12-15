@@ -14,6 +14,7 @@ let usage = """
 usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
+  plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--out <json>]   each photo as a car coming closer, whole pipeline
   plate-bench demo-video --out <mov> [--seconds S]                        a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
@@ -121,6 +122,25 @@ case "aid", "frames", "crop":
     } catch {
         fail(String(describing: error))
     }
+case "approach":
+    let truthPath = option("--truth"), outPath = option("--out"), configPath = option("--config")
+    let detectorName = option("--detector") ?? "rect", modelPath = option("--model")
+    let confidence = Float(option("--confidence") ?? "0.3") ?? 0.3
+    guard let truthPath, let directory = arguments.first else { fail(usage) }
+    do {
+        let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
+        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" || detectorName == "attentive" ? .forModel : .initial)
+        let model = modelPath.map { URL(fileURLWithPath: $0) }
+        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config) {
+            try await Runner.detector(named: detectorName, config: config, tile: nil, model: model, confidence: confidence).0
+        }
+        if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
+        // Counts only: which files, never which plates.
+        for outcome in outcomes where outcome.wrong || outcome.confirmed.isEmpty {
+            print("  \(outcome.file): \(outcome.wrong ? "recorded wrongly" : "missed")")
+        }
+        print(ApproachExperiment.summarize(outcomes))
+    } catch { fail(String(describing: error)) }
 case "demo-video":
     guard let out = option("--out") else { fail(usage) }
     let seconds = Double(option("--seconds") ?? "14") ?? 14

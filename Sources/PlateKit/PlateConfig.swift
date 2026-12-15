@@ -26,6 +26,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// The second reading looks at the region grown by this fraction on every side. If the detector drew its box
     /// a little tight and cut a character off, the wider look reads one more character and the two readings differ.
     public var secondOpinionPadding: Double?
+    /// When set, the region is read a third time with this fraction trimmed off its left and right. A plate's own
+    /// border or frame, read as a stray "1" or "I" at one end, falls outside the trimmed crop and the readings differ.
+    public var trimmedOpinionInset: Double?
     /// A region closer than this to the frame's edge (as a fraction of the frame) may be a plate that is only
     /// partly in view, whose visible part would read as a shorter, wrong number. Such regions are not read.
     public var frameEdgeMargin: Double?
@@ -73,6 +76,7 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         config.cropHeight = 240
         config.secondOpinionHeight = 400
         config.secondOpinionPadding = 0.12
+        config.trimmedOpinionInset = 0.06
         config.frameEdgeMargin = 0.006
         return config
     }()

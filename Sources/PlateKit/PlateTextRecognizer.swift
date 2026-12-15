@@ -44,6 +44,12 @@ public struct PlateTextRecognizer: ContentRecognizer {
             guard let other = PerspectiveCropper.crop(wider, from: frame.pixelBuffer, outputHeight: height),
                   try await read(other)?.text == first.text else { return nil }
         }
+        if let inset = config.trimmedOpinionInset {
+            let box = region.quad.boundingBox
+            let trimmed = Quad(rect: box.insetBy(dx: box.width * inset, dy: 0))
+            guard let other = PerspectiveCropper.crop(trimmed, from: frame.pixelBuffer, outputHeight: config.cropHeight),
+                  try await read(other)?.text == first.text else { return nil }
+        }
         if config.secondOpinionFast == true {
             guard try await read(crop, level: .fast)?.text == first.text else { return nil }
         }

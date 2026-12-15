@@ -1,0 +1,98 @@
+import CoreGraphics
+import CoreImage
+import Foundation
+import PlateKit
+import RecognitionPipeline
+
+/// Plays each photograph as a vehicle coming closer: the plate grows from small to large over a couple of seconds,
+/// the picture shakes a little and is sometimes soft. The whole pipeline, voting included, runs on it as it would on the road.
+///
+/// Single frames say how often one look is right. This says what ends up recorded for each plate.
+public enum ApproachExperiment {
+    public struct Outcome: Codable, Sendable {
+        public var file: String
+        /// Everything the pipeline confirmed during the approach. Empty means the plate was missed.
+        public var confirmed: [String]
+        public var correct: Bool
+        public var wrong: Bool
+        /// Plate width in pixels in the frame that settled the first confirmation.
+        public var widthAtConfirmation: Int?
+        public var frames: Int
+    }
+
+    public static func run(directory: URL, truth: [StillExperiment.Truth], config: PlateConfig,
+                           makeDetector: @Sendable () async throws -> any RegionDetector,
+                           frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7) async throws -> [Outcome] {
+        var outcomes: [Outcome] = []
+        var generator = SplitMix(state: seed)
+        for item in truth {
+            guard let image = StillExperiment.load(directory.appendingPathComponent(item.file)) else { continue }
+            let nativePlateWidth = item.width / StillExperiment.textToPlateWidth
+            let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
+                detector: AnyRegionDetector(try await makeDetector()), recognizer: PlateTextRecognizer(config: config), key: \.text)
+            var outcome = Outcome(file: item.file, confirmed: [], correct: false, wrong: false, widthAtConfirmation: nil, frames: 0)
+            let text = CGRect(x: item.x, y: item.y, width: item.width, height: item.height)
+            for index in 0..<frames {
+                // Geometric growth: a car closing at steady speed grows faster the nearer it is.
+                let width = startWidth * pow(min(endWidth, nativePlateWidth) / startWidth, Double(index) / Double(frames - 1))
+                guard width <= nativePlateWidth else { break }
+                let jitter = CGPoint(x: generator.uniform(-9, 9), y: generator.uniform(-6, 6))
+                let blur = generator.uniform(0, 1) < 0.35 ? generator.uniform(0.6, 1.8) : 0
+                let buffer = compose(image, scale: width / nativePlateWidth, text: text, offset: jitter, blur: blur)
+                let frame = Frame(pixelBuffer: buffer, time: Double(index) / 30)
+                outcome.frames += 1
+                for case let .confirmed(_, _, plate) in try await pipeline.process(frame) {
+                    outcome.confirmed.append(plate.text)
+                    if plate.text == item.text { outcome.correct = true } else { outcome.wrong = true }
+                    if outcome.widthAtConfirmation == nil { outcome.widthAtConfirmation = Int(width) }
+                }
+            }
+            outcomes.append(outcome)
+        }
+        return outcomes
+    }
+
+    public static func summarize(_ outcomes: [Outcome]) -> String {
+        let total = outcomes.count
+        let correct = outcomes.filter { $0.correct && !$0.wrong }.count
+        let wrong = outcomes.filter(\.wrong).count
+        let missed = outcomes.filter { $0.confirmed.isEmpty }.count
+        let widths = outcomes.compactMap(\.widthAtConfirmation).sorted()
+        var lines = ["plates \(total): recorded correctly \(correct), recorded wrongly \(wrong), missed \(missed)"]
+        if !widths.isEmpty { lines.append("plate width when first recorded: median \(widths[widths.count / 2]) px, smallest \(widths[0]) px") }
+        return lines.joined(separator: "\n")
+    }
+
+    static func compose(_ image: CGImage, scale: Double, text: CGRect, offset: CGPoint, blur: Double) -> CVPixelBuffer {
+        let frameSize = StillExperiment.frameSize
+        let scaledText = CGRect(x: text.minX * scale, y: text.minY * scale, width: text.width * scale, height: text.height * scale)
+        let dx = frameSize.width / 2 - scaledText.midX + offset.x, dy = frameSize.height * 0.6 - scaledText.midY + offset.y
+        var photo = CIImage(cgImage: image)
+            .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale, kCIInputAspectRatioKey: 1.0])
+        let height = Double(image.height) * scale
+        photo = photo.transformed(by: CGAffineTransform(translationX: dx, y: frameSize.height - height - dy))
+        let extent = CGRect(origin: .zero, size: frameSize)
+        var composed = photo.composited(over: CIImage(color: CIColor(red: 0.35, green: 0.36, blue: 0.38)).cropped(to: extent)).cropped(to: extent)
+        if blur > 0 { composed = composed.clampedToExtent().applyingGaussianBlur(sigma: blur).cropped(to: extent) }
+        var buffer: CVPixelBuffer?
+        CVPixelBufferCreate(nil, Int(frameSize.width), Int(frameSize.height), kCVPixelFormatType_32BGRA,
+                            [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &buffer)
+        CIContext().render(composed, to: buffer!, bounds: extent, colorSpace: CGColorSpaceCreateDeviceRGB())
+        return buffer!
+    }
+
+    /// A small fixed random source, so every run shakes the picture the same way.
+    struct SplitMix {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E3779B97F4A7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+            z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+            return z ^ (z >> 31)
+        }
+        mutating func uniform(_ low: Double, _ high: Double) -> Double {
+            low + (high - low) * Double(next() >> 11) / Double(1 << 53)
+        }
+    }
+}
