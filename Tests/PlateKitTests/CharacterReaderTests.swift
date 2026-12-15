@@ -28,6 +28,12 @@ import Testing
         #expect(reading?.confidence == 0.4)
     }
 
+    @Test func aMarkStretchedAcrossTwoCharactersIsDropped() {
+        let across = mark("0", x: 0.24, width: 0.12, confidence: 0.5)
+        let reading = CharacterReader.assemble([mark("3", x: 0.1), mark("0", x: 0.2), mark("3", x: 0.3), across, mark("7", x: 0.4)])
+        #expect(reading?.text == "3037")
+    }
+
     @Test func aLoneMarkIsNotANumber() {
         #expect(CharacterReader.assemble([mark("A", x: 0.1)]) == nil)
     }

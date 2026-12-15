@@ -55,7 +55,12 @@ public struct CharacterReader: Sendable {
                 // Two marks for one character overlap mostly sideways; neighbours only touch.
                 return shared.width > 0.5 * min(other.box.width, candidate.box.width) && shared.height > 0.5 * min(other.box.height, candidate.box.height)
             }
-            if !clashes { kept.append(candidate) }
+            // A mark stretched across two characters is mostly covered by the surer marks on each of them.
+            let covered = kept.reduce(CGFloat(0)) { sum, other in
+                let shared = other.box.intersection(candidate.box)
+                return shared.isNull || shared.height < 0.5 * candidate.box.height ? sum : sum + shared.width
+            }
+            if !clashes, covered < 0.6 * candidate.box.width { kept.append(candidate) }
         }
         guard kept.count >= 2 else { return nil }
         let heights = kept.map(\.box.height).sorted(), middles = kept.map(\.box.midY).sorted()

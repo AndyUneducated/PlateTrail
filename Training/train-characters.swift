@@ -39,7 +39,7 @@ let metadata = MLModelMetadata(
     author: "PlateTrail",
     shortDescription: "Reads the letters and digits on a flattened vehicle plate. Trained with Create ML on made-up plates drawn by make-character-data.swift.",
     license: "MIT",
-    version: "0"
+    version: "1"
 )
 try detector.write(to: URL(fileURLWithPath: "Models/PlateCharacters.mlmodel"), metadata: metadata)
 print("wrote Models/PlateCharacters.mlmodel")

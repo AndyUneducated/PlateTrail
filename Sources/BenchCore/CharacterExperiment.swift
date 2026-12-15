@@ -34,9 +34,27 @@ public enum CharacterExperiment {
                 let region = Region(quad: Quad(rect: plateRect), confidence: 1)
                 var trial = Trial(file: item.file, truth: item.text, plateWidth: target, system: nil, characters: nil, charactersConfidence: 0)
                 trial.system = try await recognizer.recognize(region, in: frame)?.text
-                if let crop = PerspectiveCropper.crop(region.quad, from: buffer, outputHeight: 208), let reading = try await reader.read(crop) {
+                // The reader is given what the app would give it: the plate itself, flattened, with a small margin.
+                // A plate is about twice as wide as tall and its number spans about four fifths of it.
+                let frameAspect = StillExperiment.frameSize.width / StillExperiment.frameSize.height
+                let plateWidth = textRect.width / StillExperiment.textToPlateWidth * 1.08
+                let tight = CGRect(x: textRect.midX - plateWidth / 2, y: textRect.midY - plateWidth * frameAspect / 4, width: plateWidth, height: plateWidth * frameAspect / 2)
+                    .intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+                if let crop = PerspectiveCropper.crop(Quad(rect: tight), from: buffer, outputHeight: 208), let reading = try await reader.read(crop) {
                     trial.characters = reading.text
                     trial.charactersConfidence = reading.confidence
+                    if let dump = ProcessInfo.processInfo.environment["CHARS_DUMP"], target == 160 {
+                        // The crop as the reader saw it, with its marks drawn on.
+                        let w = crop.width, h = crop.height
+                        if let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) {
+                            ctx.draw(crop, in: CGRect(x: 0, y: 0, width: w, height: h))
+                            ctx.setStrokeColor(CGColor(srgbRed: 1, green: 0, blue: 1, alpha: 1)); ctx.setLineWidth(1)
+                            for c in reading.characters {
+                                ctx.stroke(CGRect(x: c.box.minX * CGFloat(w), y: (1 - c.box.maxY) * CGFloat(h), width: c.box.width * CGFloat(w), height: c.box.height * CGFloat(h)))
+                            }
+                            if let marked = ctx.makeImage() { StillExperiment.write(marked, to: URL(fileURLWithPath: dump).appendingPathComponent("\(item.file.dropLast(4))-\(reading.text).jpg")) }
+                        }
+                    }
                 }
                 trials.append(trial)
             }

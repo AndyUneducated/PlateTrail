@@ -173,6 +173,33 @@ case "chars":
         for t in trials where t.plateWidth == 160 { print(t.file, "truth", t.truth, "| system", t.system ?? "-", "| chars", t.characters ?? "-", t.charactersConfidence) }
     }
 
+case "cut-sheets":
+    // plate-bench cut-sheets <sheet-dir> --model <detector> --out <dir>      one folder of single plates per state
+    guard let sheets = arguments.first, let modelPath = option("--model"), let outPath = option("--out") else { fail(usage) }
+    let detector = try await ModelRegionDetector(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: 0.4, padding: 0.07)
+    let files = try FileManager.default.contentsOfDirectory(atPath: sheets).filter { $0.hasPrefix("US_") && $0.hasSuffix(".jpg") }.sorted()
+    var total = 0, dated = 0
+    for file in files {
+        let parts = file.dropLast(4).split(separator: "_")
+        guard parts.count >= 3, let sheet = StillExperiment.load(URL(fileURLWithPath: sheets).appendingPathComponent(file)) else { continue }
+        let state = String(parts[1].prefix(2)), kind = String(parts[2])
+        let folder = URL(fileURLWithPath: outPath).appendingPathComponent(state)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for (index, piece) in try await SheetCutter.cut(sheet, detector: detector).enumerated() {
+            StillExperiment.write(piece.image, to: folder.appendingPathComponent("\(kind)-\(index)-\(piece.year.map(String.init) ?? "none").jpg"))
+            total += 1; if piece.year != nil { dated += 1 }
+        }
+    }
+    print("\(files.count) sheets, \(total) plates, \(dated) with a year")
+
+case "states":
+    // plate-bench states <dir with one folder per state> --model <state model> --detector <plate detector> [--out <json>]
+    guard let photos = arguments.first, let modelPath = option("--model"), let detectorPath = option("--detector") else { fail(usage) }
+    let trials = try await StateExperiment.run(directory: URL(fileURLWithPath: photos), classifier: StateClassifier(modelURL: URL(fileURLWithPath: modelPath)),
+                                               detector: ModelRegionDetector(modelURL: URL(fileURLWithPath: detectorPath)))
+    if let out = option("--out") { try JSONEncoder().encode(trials).write(to: URL(fileURLWithPath: out)) }
+    print(StateExperiment.summarize(trials))
+
 case "export-sounds":
     guard let directory = arguments.first else { fail(usage) }
     do {

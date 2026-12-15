@@ -32,7 +32,8 @@ let faces: [String] = [
     "AvenirNext-Bold", "SFCompactDisplay-Bold", "SFCompactRounded-Bold", "HelveticaNeue-Bold", "ArialRoundedMTBold",
 ].filter { name in (CTFontCopyPostScriptName(CTFontCreateWithName(name as CFString, 40, nil)) as String) == name }
 let smallFaces = ["Helvetica-Bold", "Georgia-BoldItalic", "SnellRoundhand-Bold", "Arial-BoldMT", "TimesNewRomanPS-BoldMT", "Futura-Medium", "Zapfino"]
-let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ"), digits = Array("0123456789")
+// Thin and wide characters are the ones a reader drops or splits, so they come up more often.
+let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZIIWWMM"), digits = Array("012345678901234567891111")
 let words = ["STATE", "COUNTY", "EXPLORE", "RIVERS", "MOUNTAIN", "VALLEY", "HERITAGE", "FREEDOM", "LAKES", "PRAIRIE", "COAST", "NORTHERN",
              "CENTENNIAL", "GARDEN", "WILDLIFE", "HARBOR", "WWW.EXAMPLE.GOV", "SUNRISE", "FOREST", "PIONEER", "LIBERTY", "Evergreen", "Golden"]
 
@@ -78,13 +79,14 @@ func plate() -> (CGImage, [Mark]) {
     let (around, _) = randomColour(lightness: 0.0...1.0)
     ctx.setFillColor(around); ctx.fill(CGRect(origin: .zero, size: size))
 
-    let dark = chance(0.2)
+    let dark = chance(0.3)
     let (ground, groundLight) = randomColour(lightness: dark ? 0.02...0.3 : 0.6...1.0)
     var (ink, inkLight) = randomColour(lightness: dark ? 0.75...1.0 : 0.0...0.4)
     if abs(inkLight - groundLight) < 0.35 { ink = dark ? colour(1, 1, 1) : colour(0, 0, 0); inkLight = dark ? 1 : 0 }
 
     // The plate fills most of the picture, a little turned and sheared, as a flattened crop comes out.
-    let inset = CGSize(width: between(0, 0.09) * size.width, height: between(0, 0.12) * size.height)
+    let shrink = chance(0.35) ? between(0.1, 0.22) : between(0, 0.09)
+    let inset = CGSize(width: shrink * size.width, height: (shrink + between(0, 0.04)) * size.height)
     let body = CGRect(origin: .zero, size: size).insetBy(dx: inset.width, dy: inset.height)
         .offsetBy(dx: between(-6, 6), dy: between(-5, 5))
     var transform = CGAffineTransform(translationX: size.width / 2, y: size.height / 2)
@@ -127,7 +129,7 @@ func plate() -> (CGImage, [Mark]) {
     let room = CGRect(x: body.minX + body.width * between(0.03, 0.09), y: body.minY + (bottom ? band * 1.15 : body.height * between(0.08, 0.2)),
                       width: body.width * between(0.84, 0.94), height: 0)
     let ceiling = top ? body.maxY - band * 1.25 : body.maxY - body.height * between(0.08, 0.2)
-    let height = (ceiling - room.minY) * between(0.72, 1.0)
+    let height = (ceiling - room.minY) * between(0.55, 1.0)
     let probe = CTFontCreateWithName(face as CFString, 100, nil)
     let capHeight = CTFontGetCapHeight(probe) / 100
     let fontSize = height / capHeight

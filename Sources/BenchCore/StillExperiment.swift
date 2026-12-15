@@ -226,7 +226,7 @@ public enum StillExperiment {
         return (buffer!, rect)
     }
 
-    static func load(_ url: URL) -> CGImage? {
+    public static func load(_ url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
@@ -237,7 +237,7 @@ public enum StillExperiment {
         return CIContext().createCGImage(scaled, from: scaled.extent) ?? image
     }
 
-    static func write(_ image: CGImage, to url: URL) {
+    public static func write(_ image: CGImage, to url: URL) {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.9] as CFDictionary)
         CGImageDestinationFinalize(destination)
