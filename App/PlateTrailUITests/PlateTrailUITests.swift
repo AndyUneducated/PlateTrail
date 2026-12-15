@@ -93,7 +93,10 @@ final class PlateTrailUITests: XCTestCase {
         attach(app, "search")
         search.typeText("zzz")
         XCTAssertTrue(result.waitForNonExistence(timeout: 5))
-        app.buttons["Cancel"].firstMatch.tap()
+        // Leave the search: the button that does so is named differently across system versions, so fall back to emptying the field.
+        let leave = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close', 'Clear text'}")).firstMatch
+        if leave.exists { leave.tap() } else { search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6)) }
+        if app.keyboards.count > 0, app.keyboards.buttons["Search"].exists { app.keyboards.buttons["Search"].tap() }
         app.buttons["states"].tap()
         XCTAssertTrue(app.staticTexts["statesCount"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["state-CA"].exists && app.buttons["state-ME"].exists)
