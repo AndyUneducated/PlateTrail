@@ -1,65 +1,65 @@
-# 路测清单
+# Road Test Checklist
 
-在真机上逐项验证。每项填"通过 / 不通过 / 未测"和一句备注。行驶中不要操作手机：由乘客记录，或停车后回看行程。
+Verify each item on a real device. For each item fill in "pass / fail / not tested" and a one-sentence note. Do not operate the phone while driving: have a passenger take the notes, or look back at the trip after you have parked.
 
-## 出发前
+## Before setting off
 
-| # | 检查项 | 结果 | 备注 |
+| # | Check | Result | Notes |
 |---|---|---|---|
-| 1 | 首次启动依次出现相机和定位授权说明，文字能看懂 | | |
-| 2 | 手机固定在支架上，横屏，镜头无遮挡 | | |
-| 3 | 设置里选 2× 镜头 | | |
-| 4 | 点"开始行程"后 3 秒内出现相机画面 | | |
+| 1 | On first launch the camera and location permission explanations appear in turn, and the text is understandable | | |
+| 2 | The phone is fixed in the mount, in landscape, with the lens unobstructed | | |
+| 3 | The 2× lens is selected in Settings | | |
+| 4 | The camera picture appears within 3 seconds of tapping "Start trip" | | |
 
-## 识别（每种条件各跑至少 5 分钟）
+## Recognition (run each condition for at least 5 minutes)
 
-| # | 条件 | 记到的车牌数 | 人工核对：读对 | 读错 | 明显漏记 |
+| # | Condition | Plates recorded | Manual check: read correctly | Read wrongly | Clearly missed |
 |---|---|---|---|---|---|
-| 5 | 白天，市区，等灯和慢速跟车 | | | | |
-| 6 | 白天，高速，正常跟车距离 | | | | |
-| 7 | 黄昏或逆光 | | | | |
-| 8 | 夜间，有路灯 | | | | |
-| 9 | 雨天 | | | | |
-| 10 | 竖屏，白天市区 | | | | |
-| 11 | 1× 镜头，白天市区 | | | | |
-| 12 | 长焦镜头，白天高速 | | | | |
+| 5 | Daytime, city, waiting at lights and following at low speed | | | | |
+| 6 | Daytime, highway, normal following distance | | | | |
+| 7 | Dusk or backlit | | | | |
+| 8 | Night, with street lights | | | | |
+| 9 | Rain | | | | |
+| 10 | Portrait, daytime city | | | | |
+| 11 | 1× lens, daytime city | | | | |
+| 12 | Telephoto lens, daytime highway | | | | |
 
-核对方法：行程结束后在行程详情里逐条看车牌小图，图上的号码和记录的文字一致算读对。
+How to check: after the trip ends, look at the small plate images one by one in the trip detail; a record counts as read correctly when the number in the image matches the recorded text.
 
-**硬指标：读错的比例不超过 2%，路牌、广告、车身文字一条都不能被记成车牌。**
+**Hard target: the share read wrongly is no more than 2%, and not a single road sign, advertisement or piece of vehicle body lettering may be recorded as a plate.**
 
-## 画面与反馈
+## Picture and feedback
 
-| # | 检查项 | 结果 | 备注 |
+| # | Check | Result | Notes |
 |---|---|---|---|
-| 13 | 锁定中的角标贴着车牌四角移动，不明显滞后 | | |
-| 14 | 确认瞬间：车牌号高亮浮起并飞入列表，计数加一 | | |
-| 15 | 确认时有提示音和震动；静音开关打开时无声 | | |
-| 16 | 同一辆车再次出现时只有细框，没有再次确认 | | |
-| 17 | 车牌倾斜时，框跟着倾斜 | | |
-| 18 | 旋转手机，界面换布局，相机画面不跳 | | |
+| 13 | The corner marks during locking on move with the four corners of the plate, with no obvious lag | | |
+| 14 | Moment of confirmation: the plate number is highlighted, rises and flies into the list, and the count goes up by one | | |
+| 15 | On confirmation there is a sound and a vibration; with the silent switch on there is no sound | | |
+| 16 | When the same vehicle appears again there is only the thin frame, with no second confirmation | | |
+| 17 | When the plate is tilted, the frame tilts with it | | |
+| 18 | Rotate the phone: the interface changes layout and the camera picture does not jump | | |
 
-## 稳定性
+## Stability
 
-| # | 检查项 | 结果 | 备注 |
+| # | Check | Result | Notes |
 |---|---|---|---|
-| 19 | 连续运行 30 分钟不崩溃 | | |
-| 20 | 30 分钟后的电量消耗和机身温度可接受 | | 记下起止电量 |
-| 21 | 手机发热时出现"识别已降速"提示，仍在工作 | | |
-| 22 | 来电或切到别的 App 再回来，识别继续 | | |
-| 23 | 行程中强制退出 App，重开后已记录的车牌都在 | | |
-| 24 | 屏幕在行程中不自动熄灭 | | |
+| 19 | Runs continuously for 30 minutes without crashing | | |
+| 20 | Battery use and body temperature after 30 minutes are acceptable | | Note the starting and ending battery levels |
+| 21 | When the phone gets hot, the "recognition has slowed down" message appears and the app is still working | | |
+| 22 | After an incoming call, or after switching to another app and back, recognition continues | | |
+| 23 | Force-quit the app during a trip; after reopening, all recorded plates are there | | |
+| 24 | The screen does not turn off automatically during a trip | | |
 
-## 行程之后
+## After the trip
 
-| # | 检查项 | 结果 | 备注 |
+| # | Check | Result | Notes |
 |---|---|---|---|
-| 25 | 行程详情的地图上，每块车牌的位置和实际路线吻合 | | |
-| 26 | 点列表里的车牌，地图移到它首次出现的位置 | | |
-| 27 | 导出行程，用"文件"App 能看到 `.platetrail` 文件 | | |
-| 28 | 删除该行程后再导入，内容与原来一致 | | |
-| 29 | 在没有网络时，识别和记录照常 | | |
+| 25 | On the map in the trip detail, the position of each plate matches the actual route | | |
+| 26 | Tap a plate in the list and the map moves to where it first appeared | | |
+| 27 | Export the trip; the `.platetrail` file can be seen in the Files app | | |
+| 28 | Delete the trip and then import it; the contents are the same as before | | |
+| 29 | With no network, recognition and recording work as usual | | |
 
-## 请同时带回
+## Please also bring back
 
-- 用系统相机在同一支架、2× 下录几段 4K 视频（白天、夜间各一段）。这些视频只留在你的电脑上，用于评测和调参。
+- A few 4K videos recorded with the system camera in the same mount at 2× (one in daytime and one at night). These videos stay only on your computer and are used for evaluation and parameter tuning.

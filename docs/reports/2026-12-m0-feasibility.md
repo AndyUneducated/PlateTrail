@@ -1,40 +1,40 @@
-# M0 实测报告：方案 B（系统矩形检测 → 读字）是否可行
+# M0 Measurement Report: Is Approach B (System Rectangle Detection → Text Reading) Feasible?
 
-日期：2026-12-14 · 结论：**方案 B 和文字优先两条免训练的路线都未达到决策线；方案 C（训练的检测模型）第一版已越过决策线。**
+Date: 2026-12-14 · Conclusion: **Neither of the two training-free routes, approach B and text-first, reached the decision line; the first version of approach C (a trained detection model) has crossed the decision line.**
 
-本报告只含汇总数字，不含任何真实车牌文本。原始数据在本机 `TestData/private/`（不进仓库），来源见 `TestData/manifest.json`。
+This report contains only summary numbers and no real plate text. The raw data is on the local machine in `TestData/private/` (not in the repository); for the sources see `TestData/manifest.json`.
 
-## 1. 结论
+## 1. Conclusion
 
-| 问题 | 答案 |
+| Question | Answer |
 |---|---|
-| 方案 B 的读出率够吗？ | 不够。单帧读出率 32%–45%，决策线是 60%。 |
-| 瓶颈在哪？ | 在"找到车牌"这一步，不在"读字"。系统矩形检测只能框出约 40% 的车牌，放宽参数到 55%–68%，但误读随之上升。 |
-| 读字本身行吗？ | 行。把车牌的真实位置直接交给读字环节，车牌宽 ≥ 90 像素时读出 68%–77%。 |
-| 会不会错记？ | 在约 35 分钟、近 2000 帧没有可读车牌的真实行车画面上，没有产生任何"重复出现的读数"，即不会产生错误记录。单帧误读存在（约 5% 的照片），需要多帧投票消除。 |
-| 网上的行车视频能用来评测吗？ | 不能。见第 2 节。 |
+| Is the read rate of approach B high enough? | No. The single-frame read rate is 32%–45%, and the decision line is 60%. |
+| Where is the bottleneck? | In the "find the plate" step, not in "reading the text". The system rectangle detector can frame only about 40% of plates; relaxing the parameters gives 55%–68%, but misreads rise with it. |
+| Does text reading itself work? | Yes. When the true position of the plate is handed straight to the text reading step, 68%–77% are read when the plate is ≥ 90 pixels wide. |
+| Will it record wrongly? | On about 35 minutes, nearly 2000 frames, of real driving footage with no readable plates, it produced no "repeated reading" at all, which means it would produce no wrong records. Single-frame misreads exist (about 5% of photos) and need multi-frame voting to remove them. |
+| Can online driving videos be used for evaluation? | No. See section 2. |
 
-## 2. 网上的行车视频为什么不能用
+## 2. Why online driving videos cannot be used
 
-下载并检查了 8 段视频（白天高速 4 段含 3 段 4K、白天市区 2 段、夜间 1 段、雨天 1 段，共约 50 分钟）。用"整帧读字"逐秒扫描，再人工看画面核实：
+8 videos were downloaded and checked (4 daytime highway including 3 in 4K, 2 daytime city, 1 night, 1 rain, about 50 minutes in total). They were scanned second by second with "full-frame text reading", and the picture was then checked by eye:
 
-- 正常跟车距离（约 15 米）下，1080p 画面里的车牌宽度只有约 35 像素，字符高约 7 像素，**人眼暂停画面也读不出**。
-- 行车记录仪普遍是超广角镜头，4K 也无济于事。
-- 全部素材里，人能读出的车牌不超过 1 块，读出率的分母几乎为零。
+- At a normal following distance (about 15 metres), a plate in a 1080p picture is only about 35 pixels wide with characters about 7 pixels high, and **cannot be read by eye even with the picture paused**.
+- Dashcams generally have ultra-wide lenses, and 4K does not help either.
+- In all the material, no more than 1 plate can be read by a person, so the denominator of the read rate is almost zero.
 
-所以这些视频只用于两件事：测单帧耗时，以及验证"没有车牌时不乱记"。
+So these videos are used for only two things: measuring per-frame time, and verifying that "nothing is recorded at random when there is no plate".
 
-## 3. 改用的方法：车牌尺寸实验
+## 3. The method used instead: the plate size experiment
 
-从 Wikimedia Commons 取 22 张带车牌的真实车辆照片（加州、纽约、得州、新泽西；黑底黄字、蓝底黄字、白底、黄底等多种样式；含车牌框、倾斜、阴影）。每张照片缩放到车牌为指定像素宽度，贴到 3840×2160 的画面中央，跑完整的"检测 → 读字"。照片中的车牌文字由人工逐张核对。
+22 photos of real vehicles with plates were taken from Wikimedia Commons (California, New York, Texas, New Jersey; several styles including yellow on black, yellow on blue, white background and yellow background; including plate frames, tilt and shadows). Each photo was scaled so that the plate had a given pixel width, pasted into the centre of a 3840×2160 picture, and run through the full "detection → text reading". The plate text in the photos was checked by hand, photo by photo.
 
-同时测两个参照：
-- **完美检测**：把车牌的真实位置直接交给读字环节。这是任何检测器（包括方案 C）在当前读字规则下的上限。
-- **文字优先**：用系统的快速文字检测在分块画面上找文字框。这是"先找字、再验证周围是不是车牌"这条路线的检测上限。
+Two references were measured at the same time:
+- **Perfect detection**: the true position of the plate is handed straight to the text reading step. This is the upper limit for any detector (including approach C) under the current text reading rules.
+- **Text-first**: the system's fast text detection is used on a tiled picture to find text boxes. This is the detection upper limit for the route "find the text first, then verify whether what surrounds it is a plate".
 
-### 结果（单帧，22 张照片）
+### Results (single frame, 22 photos)
 
-| 车牌宽度 | B 找到 | B 读对 | B 放宽后找到 | B 放宽后读对 | B 放宽后读错 | 完美检测读对 | 文字优先找到 |
+| Plate width | B found | B read correctly | B relaxed found | B relaxed read correctly | B relaxed read wrongly | Perfect detection read correctly | Text-first found |
 |---|---|---|---|---|---|---|---|
 | 50 px | 5% | 5% | 55% | 14% | 14% | 36% | 5% |
 | 70 px | 36% | 18% | 64% | 36% | 9% | 55% | 18% |
@@ -44,52 +44,52 @@
 | 220 px | 36% | 32% | 64% | 45% | 9% | 68% | 86% |
 | 300 px | 43% | 33% | 48% | 33% | 0% | 76% | 86% |
 
-"B"是分块（640×360）检测加初始参数；整帧检测更差（车牌宽 120 像素以下一块都找不到，因为系统会先把整帧缩小）。"B 放宽"是长宽比 1.3–3.0、不设置信度下限、直角容差 45°。
+"B" is tiled (640×360) detection with the initial parameters; full-frame detection is worse (it finds not a single plate below 120 pixels wide, because the system first downscales the whole frame). "B relaxed" is an aspect ratio of 1.3–3.0, no lower limit on confidence, and a right-angle tolerance of 45°.
 
-### 读法
+### How to read this
 
-1. B 的检出率在 40% 左右封顶，与车牌大小基本无关。这是检测器本身的局限：车牌框、圆角、与保险杠对比度低时，它框不出矩形。
-2. 放宽参数能多找到一些，但单帧读错升到约 9%，得不偿失。
-3. 读字不是瓶颈。车牌宽 ≥ 90 像素即可读，120 像素以上稳定。
-4. 文字优先的检测上限（86%）明显高于矩形检测（43%–68%）。
+1. The detection rate of B tops out at around 40% and is basically unrelated to plate size. This is a limitation of the detector itself: with plate frames, rounded corners, or low contrast against the bumper, it cannot frame a rectangle.
+2. Relaxing the parameters finds a few more, but single-frame wrong readings rise to about 9%, so the loss outweighs the gain.
+3. Text reading is not the bottleneck. A plate ≥ 90 pixels wide can be read, and reading is stable above 120 pixels.
+4. The detection upper limit of text-first (86%) is clearly higher than that of rectangle detection (43%–68%).
 
-## 4. 由此得出的镜头结论
+## 4. The lens conclusion that follows
 
-车牌宽度需要 ≥ 90 像素（稳妥取 120）。车牌实宽约 30.5 厘米，按 iPhone 17 Pro Max 的 4K 视频估算（焦距为等效值，视场角为近似）：
+The plate width needs to be ≥ 90 pixels (120 to be safe). A plate is really about 30.5 centimetres wide. Estimated for 4K video on the iPhone 17 Pro Max (the focal lengths are equivalent values and the fields of view are approximate):
 
-| 镜头 | 10 米 | 15 米 | 20 米 | 30 米 | 能读的最远距离（≥ 90 px） |
+| Lens | 10 m | 15 m | 20 m | 30 m | Farthest readable distance (≥ 90 px) |
 |---|---|---|---|---|---|
-| 主摄 1×（24 mm） | 79 px | 52 px | 39 px | 26 px | 约 9 米 |
-| 主摄 2×（48 mm） | 159 px | 106 px | 79 px | 53 px | 约 18 米 |
-| 长焦 4×（100 mm） | 325 px | 217 px | 163 px | 108 px | 约 36 米 |
+| Main camera 1× (24 mm) | 79 px | 52 px | 39 px | 26 px | About 9 m |
+| Main camera 2× (48 mm) | 159 px | 106 px | 79 px | 53 px | About 18 m |
+| Telephoto 4× (100 mm) | 325 px | 217 px | 163 px | 108 px | About 36 m |
 
-**用 1× 主摄只能读到停车等灯时的前车。** 行驶中要读到前车，至少需要 2×。2× 兼顾本车道和相邻车道；4× 读得远但视野窄。这是原设计（"后置主摄"）需要修改的地方。
+**With the 1× main camera, only the vehicle in front while stopped at a light can be read.** To read the vehicle in front while moving, at least 2× is needed. 2× covers both your own lane and the adjacent lanes; 4× reads farther but has a narrow field of view. This is where the original design ("rear main camera") needs to change.
 
-## 5. 其他数据
+## 5. Other data
 
-- 单帧耗时（Mac，M5 Max，整帧矩形检测加读字）：1080p 和 4K 都约 24 毫秒。分块检测要乘以块数，手机上需要限制搜索区域。真机数据待 M2。
-- 误记：florida、kokomo、nv95-a 三段共 1991 帧，产生 4 次孤立的单帧读数，0 个"1 秒内重复 3 次"的候选。
+- Per-frame time (Mac, M5 Max, full-frame rectangle detection plus text reading): about 24 milliseconds for both 1080p and 4K. Tiled detection multiplies this by the number of tiles, so on the phone the search area needs to be limited. Real-device data awaits M2.
+- False records: the three clips florida, kokomo and nv95-a, 1991 frames in total, produced 4 isolated single-frame readings and 0 candidates that "repeat 3 times within 1 second".
 
-## 6. 测试中发现并已修正的问题
+## 6. Problems found during testing and already fixed
 
-1. 路牌 "EXIT 25" 中的 "25" 被矩形检测单独框成车牌形状。已加规则：号码须横向占满并居中、上下留边、至少 4 位。
-2. 车牌号中间的州徽、星形被文字识别读成任意符号（`~ ^ × + •`），原校验器会拒绝。已改为：任意单个符号都算分隔符，最多两个。
-3. 单帧文字识别会把 8 读成 B、1 读成 I、M 读成 H。这类错误只能靠多帧投票消除，印证了设计中"不做自动纠正、靠投票"的决定。
+1. The "25" in the road sign "EXIT 25" was framed on its own as a plate shape by the rectangle detector. A rule has been added: the number must fill the width and be centred, with margins above and below, and have at least 4 characters.
+2. A state emblem or star in the middle of a plate number is read by text recognition as an arbitrary symbol (`~ ^ × + •`), which the original validator would reject. Changed to: any single symbol counts as a separator, at most two.
+3. Single-frame text recognition reads 8 as B, 1 as I, and M as H. Errors of this kind can only be removed by multi-frame voting, which confirms the design decision of "no automatic correction; rely on voting".
 
-## 7. 本次测量的局限
+## 7. Limitations of this measurement
 
-- 样本只有 22 张照片，百分比的误差范围大（一张照片约等于 4.5 个百分点）。
-- 是静态照片缩放而来，没有运动模糊、压缩失真、夜间噪点。真实行车只会更差。
-- 是单帧结果。真实使用中一块车牌会出现几十帧，多帧能提高"至少读对若干次"的概率；但 B 的漏检多半是车牌样式造成的系统性漏检，同一块牌每一帧都找不到，多帧帮助有限。这一点没有视频无法证实。
-- 没有夜间和雨天的有效数据。找到的夜间、雨天素材里同样没有可读车牌。
+- The sample is only 22 photos, so the percentages have a wide margin of error (one photo is about 4.5 percentage points).
+- These are scaled static photos, with no motion blur, compression artefacts or night-time noise. Real driving can only be worse.
+- These are single-frame results. In real use a plate appears for dozens of frames, and multiple frames raise the probability of "reading it correctly at least several times"; but most of B's missed detections are systematic misses caused by the plate style, where the same plate is not found in any frame, so multiple frames help only a little. This cannot be confirmed without video.
+- There is no valid data for night or rain. The night and rain material that was found likewise contains no readable plates.
 
-## 8. 补充实验：文字优先（先找字，再验证底板）
+## 8. Supplementary experiment: text-first (find the text first, then verify the backing panel)
 
-你选择先试这条路。做法：分块用系统文字检测找到文字行，再从文字框向外生长一个矩形，只要像素保持底板的颜色就继续，以此判断文字是否位于一块有边界、形状像车牌的底板上（`TextFirstRegionDetector`、`PanelVerifier`）。
+You chose to try this route first. Method: on tiles, use the system text detection to find lines of text, then grow a rectangle outward from the text box, continuing as long as the pixels keep the colour of the backing panel, and use this to judge whether the text sits on a backing panel that has a boundary and is shaped like a plate (`TextFirstRegionDetector`, `PanelVerifier`).
 
-同一组 22 张照片上的单帧结果：
+Single-frame results on the same set of 22 photos:
 
-| 车牌宽度 | 找到 | 读对 | 读错 |
+| Plate width | Found | Read correctly | Read wrongly |
 |---|---|---|---|
 | 90 px | 32% | 18% | 9% |
 | 120 px | 41% | 32% | 9% |
@@ -97,24 +97,24 @@
 | 220 px | 55% | 45% | 9% |
 | 300 px | 52% | 43% | 10% |
 
-在真实市区画面（kokomo，27 分钟，每 0.5 秒取一帧）上：读出 96 次，其中绝大多数是招牌和路牌上的词，同一个词反复出现（EXPRESS、STOP、ALLWAY、SPEED、SCHOOL 各 4 到 7 次）。按真实帧率运行，这些都会被多帧投票确认并记成车牌。
+On real city footage (kokomo, 27 minutes, one frame every 0.5 seconds): 96 readings, the great majority of them words on shop signs and road signs, with the same word appearing again and again (EXPRESS, STOP, ALLWAY, SPEED, SCHOOL, 4 to 7 times each). Run at the real frame rate, all of these would be confirmed by multi-frame voting and recorded as plates.
 
-**结论：文字优先同样不可行。** 读出率与放宽后的方案 B 相当，仍低于 60%；而且它会系统性地把短路牌记成车牌，直接违反"不能错记"。原因有两个：
+**Conclusion: text-first is not feasible either.** Its read rate is about the same as relaxed approach B and still below 60%; and it would systematically record short road signs as plates, which directly violates "must not record wrongly". There are two reasons:
 
-1. 黑底车牌装在深色车身上时，底板颜色和车身分不开，找不到边界。
-2. 带车牌框的车牌，可见的底板比例从 1.5:1 到 3.5:1 都有。要接受它们就得放宽形状要求，放宽之后短路牌也符合。
+1. When a black-background plate is mounted on a dark vehicle body, the colour of the backing panel cannot be told apart from the body, and the boundary cannot be found.
+2. For plates with a plate frame, the proportions of the visible backing panel range all the way from 1.5:1 to 3.5:1. To accept them the shape requirement has to be relaxed, and once it is relaxed short road signs fit as well.
 
-手写规则区分不了"车牌"和"印着几个字的小牌子"，这正是需要训练模型的地方。
+Hand-written rules cannot tell a "plate" from "a small sign with a few characters printed on it", and this is exactly where a trained model is needed.
 
-顺带得到的校准：文字识别给出的文字框偏松，真实车牌上主号码占裁剪图高度的 50%–100%，所以"字高不超过 72%"这条规则对真实车牌不成立，方案 C 的读字环节不能用它。
+A calibration obtained along the way: the text boxes given by text recognition are on the loose side, and on real plates the main number takes up 50%–100% of the height of the cropped image, so the rule "character height no more than 72%" does not hold for real plates, and the text reading step of approach C cannot use it.
 
-## 9. 方案 C 第一版模型（2026-12-14）
+## 9. First-version model for approach C (2026-12-14)
 
-你同意后，用 Open Images 的"Vehicle registration plate"标注训练。先用其中 2039 张图训了一个短版本（Create ML，YOLO，1500 次迭代，50 分钟；验证集 mAP50 0.62）来跑通整条链路。正式版用全部 7363 张图、10327 个车牌框训练。
+After you agreed, training used the "Vehicle registration plate" annotations from Open Images. First a short version was trained on 2039 of the images (Create ML, YOLO, 1500 iterations, 50 minutes; validation set mAP50 0.62) to get the whole chain running. The final version is trained on all 7363 images and 10327 plate boxes.
 
-### 第一版在同一组 22 张照片上的结果（单帧）
+### Results of the first version on the same set of 22 photos (single frame)
 
-| 车牌宽度 | 找到 | 读对 | 读错 |
+| Plate width | Found | Read correctly | Read wrongly |
 |---|---|---|---|
 | 90 px | 82% | 23% | 0% |
 | 120 px | 91% | 50% | 5% |
@@ -122,159 +122,159 @@
 | 220 px | 100% | 82% | 0% |
 | 300 px | 100% | 48% | 0% |
 
-按车牌算（一辆车驶近时会经历各种尺寸）：22 块里有 18 块（82%）至少在一个尺寸上被正确读出，16 块在两个以上尺寸读对；只有 1 块出现过一次读错；4 块始终读不出。
+Counted per plate (a vehicle goes through every size as it approaches): 18 of the 22 (82%) were read correctly at one size at least, and 16 were read correctly at two or more sizes; only 1 had a single wrong reading; 4 could never be read.
 
-**这是第一个越过 60% 决策线的方案**，而且读错接近于零。
+**This is the first approach to cross the 60% decision line**, and wrong readings are close to zero.
 
-### 读对率为什么不是越大越高
+### Why the read-correctly rate does not rise with size
 
-为了压低读错，读字环节现在很保守，宁可这一帧不出结果：
+To push wrong readings down, the text reading step is now very conservative and would rather give no result for a frame:
 
-- 每个区域读两次（两种尺寸，第二次范围放大一圈），两次结果必须完全一致。文字识别会很自信地把 8 读成 B、0 读成 O，但很少在两种尺寸下犯同一个错。这把单帧读错从 5%–19% 压到 0%–5%，代价是读对率下降约 10–20 个百分点。
-- 检测框如果切掉了一个字符，放大一圈的那次会多读出一个字符，两次不一致，丢弃。
-- 贴着画面边缘的区域不读，避免只露一半的车牌被读成短号码。
-- 区域长宽比须在 1.3–3.0，4:1 的路牌进不来。
+- Each region is read twice (at two sizes, the second with the area enlarged by one ring), and the two results must be exactly the same. Text recognition will very confidently read 8 as B and 0 as O, but it rarely makes the same mistake at two sizes. This pushes single-frame wrong readings down from 5%–19% to 0%–5%, at the cost of the read-correctly rate falling by about 10–20 percentage points.
+- If the detection box cuts off a character, the read that is enlarged by one ring reads one more character, the two reads disagree, and the result is discarded.
+- Regions touching the edge of the picture are not read, to avoid a plate that is only half visible being read as a short number.
+- The aspect ratio of a region must be within 1.3–3.0, so 4:1 road signs cannot get in.
 
-真实行车时一块车牌会连续出现几十帧，只要其中 5 帧给出一致的读数就会被记录，所以单帧读对率 50% 已经够用；而一次错误的记录无法挽回。
+In real driving a plate appears for dozens of consecutive frames, and it is recorded as soon as 5 of them give the same reading, so a single-frame read-correctly rate of 50% is already enough; a wrong record, on the other hand, cannot be undone.
 
-### 带多帧投票的整条管线：车辆由远及近
+### The whole pipeline with multi-frame voting: a vehicle from far to near
 
-把每张照片做成一段连续画面：车牌从 60 像素宽逐渐变大到 320 像素，共 75 帧，画面带随机抖动，约三分之一的帧带轻微模糊。完整管线（检测、跟踪、读字、5 帧一致投票）在上面运行，看每块车牌最终的结果。
+Each photo was made into a continuous sequence: the plate grows gradually from 60 pixels wide to 320 pixels, 75 frames in all, with random jitter in the picture and slight blur on about one third of the frames. The full pipeline (detection, tracking, text reading, 5-frame agreement voting) runs on it, and the final result for each plate is examined.
 
-| 搜索方式 | 记对 | 记错 | 漏记 | 首次记录时的车牌宽度（中位数） |
+| Search method | Recorded correctly | Recorded wrongly | Missed | Plate width at first record (median) |
 |---|---|---|---|---|
-| 每帧扫全图 | 14 / 22（64%） | 0 | 8 | 129 px |
-| 先发现、再盯住（App 使用） | 15 / 22（68%） | 0 | 7 | 120 px |
+| Scan the whole picture every frame | 14 / 22 (64%) | 0 | 8 | 129 px |
+| Discover first, then watch (used by the app) | 15 / 22 (68%) | 0 | 7 | 120 px |
 
-这轮测试之前，"盯住"模式出现过 2 条错记：一条是车牌框的边缘被读成号码前多出来的 "1"，另一条是一张本身很糊的照片上 M 被稳定读成 H。为此加了第三次读取：把区域左右各收窄 6% 再读，三次必须一致。之后两种模式都是零错记。
+Before this round of testing, the "watch" mode had produced 2 wrong records: in one, the edge of a plate frame was read as an extra "1" in front of the number; in the other, M was read steadily as H on a photo that was itself very blurred. For this a third read was added: narrow the region by 6% on the left and on the right and read again, and all three reads must agree. After that both modes had zero wrong records.
 
-**要如实说明的是**：22 块里零错记，只能说明错记率"不高"，不能说明它低于 2%。按这个样本量，真实错记率的上限仍可能在百分之十几。2% 这条硬指标要靠真机路测的几百块车牌来验证。
+**What must be stated honestly**: zero wrong records in 22 plates only shows that the wrong-record rate is "not high"; it does not show that it is below 2%. At this sample size, the upper limit of the true wrong-record rate could still be in the teens of percent. The 2% hard target has to be verified with several hundred plates from the real-device road test.
 
-车牌要到约 120 像素宽才被记录，比单帧可读的 90 像素更大，因为需要 5 帧一致。按 M0 第 4 节的换算，2× 镜头下大约是 13 米以内。
+A plate has to be about 120 pixels wide before it is recorded, larger than the 90 pixels at which a single frame is readable, because 5 frames must agree. By the conversion in section 4 of M0, with the 2× lens this is within about 13 metres.
 
-### 始终读不出的 4 块
+### The 4 that could never be read
 
-都是文字识别本身在各个尺寸上稳定读错的（M 读成 H、8 读成 B、K 读成 R）。在之前的方案里它们会被记成错误的车牌，现在变成漏记。
+All of them are plates that text recognition itself reads wrongly and steadily at every size (M read as H, 8 read as B, K read as R). In the earlier approaches they would have been recorded as wrong plates; now they become missed plates.
 
-### 误记检查
+### False record check
 
-- 约 1800 帧没有可读车牌的真实行车画面：0 条记录。
-- 合成演示视频（两块车牌、两块路牌、货车车身文字）：恰好记录两块车牌。第一版模型曾把其中的 "EXIT 25" 路牌框成车牌，由上面的长宽比规则拦下。
+- About 1800 frames of real driving footage with no readable plates: 0 records.
+- Synthetic demo video (two plates, two road signs, lettering on a truck body): exactly the two plates were recorded. The first-version model had framed the "EXIT 25" road sign in it as a plate, and it was stopped by the aspect ratio rule above.
 
-### 速度
+### Speed
 
-每帧把整幅 4K 画面全部扫一遍要 198 毫秒（Mac）。改成"先发现、再盯住"后是 24 毫秒：已发现的车牌每帧就地跟踪，每隔几帧缩小看一眼全图，每帧再细扫两小块。真机上的速度待测。
+Scanning the entire 4K picture every frame takes 198 milliseconds (Mac). After changing to "discover first, then watch" it is 24 milliseconds: plates already discovered are tracked in place every frame, every few frames there is one look at the whole picture downscaled, and two small tiles are scanned in detail every frame. The speed on a real device is still to be measured.
 
-### 仍然不知道的
+### What is still not known
 
-- 样本还是那 22 张静态照片。没有运动模糊、夜间、雨天的数据。
-- "5 帧一致才记录"只在由照片合成的连续画面上测过（见上），没有在带可读车牌的真实行车视频上测过。
-- 模型把什么样的真实物体误认成车牌，要靠真机路测发现。
+- The sample is still those 22 static photos. There is no data for motion blur, night or rain.
+- "Record only when 5 frames agree" has been tested only on the continuous sequences made from photos (see above), and not on real driving video with readable plates.
+- Which kinds of real objects the model mistakes for plates has to be found out in the real-device road test.
 
-## 10. 正式版模型与三种记录方式（2026-12-14 晚）
+## 10. The final model and the three recording modes (evening of 2026-12-14)
 
-正式版模型用全部 7363 张图、10327 个车牌框训练，5000 次迭代，用时 2 小时 39 分。
+The final model was trained on all 7363 images and 10327 plate boxes, for 5000 iterations, taking 2 hours 39 minutes.
 
-| | 第一版 | 正式版 |
+| | First version | Final version |
 |---|---|---|
-| 验证集 mAP50 | 0.62 | 0.72 |
-| 验证集 mAP（更严格的重合标准） | 0.32 | 0.37 |
+| Validation set mAP50 | 0.62 | 0.72 |
+| Validation set mAP (stricter overlap standard) | 0.32 | 0.37 |
 
-测试集扩大到 71 块车牌：原来的 22 块，加上第二批 49 块（多为各州历年车牌的正面特写，比路上的车牌好读）。做法仍是把每张照片播放成"由远及近"的连续画面，跑完整管线。
+The test set was enlarged to 71 plates: the original 22, plus a second batch of 49 (mostly front-on close-ups of plates from various states over the years, easier to read than plates on the road). The method is still to play each photo as a continuous "far to near" sequence and run the full pipeline.
 
-### 稳妥档（每帧读三遍须一致，5 帧一致才记录）
+### Steady mode (three reads per frame must agree; recorded only when 5 frames agree)
 
-| 模型 | 记对 | 记错 | 漏记 |
+| Model | Recorded correctly | Recorded wrongly | Missed |
 |---|---|---|---|
-| 第一版 | 57（80%） | 2 | 12 |
-| 正式版 | 59（83%） | 3 | 9 |
+| First version | 57 (80%) | 2 | 12 |
+| Final version | 59 (83%) | 3 | 9 |
 
-### 尽量多记档（每帧读一遍，3 帧一致就记录）
+### As many as possible mode (one read per frame; recorded when 3 frames agree)
 
-| 模型 | 记对 | 记错 | 漏记 |
+| Model | Recorded correctly | Recorded wrongly | Missed |
 |---|---|---|---|
-| 第一版 | 59 | 6 | 6 |
-| 正式版 | 61（86%） | 6 | 4 |
+| First version | 59 | 6 | 6 |
+| Final version | 61 (86%) | 6 | 4 |
 
-### 读法
+### How to read this
 
-- 正式版多记对 2 块、少漏 3 块。稳妥档下多了 1 条记错，属于样本波动范围，三条记错都出在文字识别上，不是检测上。
-- **稳妥档的错记率约 5%（62 条记录里 3 条），尽量多记档约 9%（67 条里 6 条）。** 两者都没有达到 2% 的目标。
-- 记错的类型：易混字符（D 读成 0、M 读成 H）、漏掉一个小号字符、把车牌边框读成多出来的一位数字。稳妥档的三遍读取能挡住最后一类的大部分，尽量多记档挡不住。
-- 这些错在每一帧上都错得一样，多帧投票纠正不了。试过"文字识别自己拿不准时就不记"（看它给出的备选结果），没有效果：它对错误的结果很自信，备选里没有正确答案。根治需要专用的车牌文字识别模型，目前暂缓。
+- The final version recorded 2 more correctly and missed 3 fewer. In Steady mode there was 1 more recorded wrongly, which is within sample variation; all three wrong records came from text recognition, not from detection.
+- **The wrong-record rate of Steady mode is about 5% (3 of 62 records), and of As many as possible mode about 9% (6 of 67).** Neither reached the 2% target.
+- The kinds of wrong record: easily confused characters (D read as 0, M read as H), a small character left out, and the plate border read as an extra digit. The three reads in Steady mode stop most of the last kind; As many as possible mode cannot stop them.
+- These errors are wrong in the same way on every frame, so multi-frame voting cannot correct them. "Do not record when text recognition itself is unsure" (looking at the alternative results it gives) was tried and had no effect: it is very confident in the wrong result, and the correct answer is not among the alternatives. A real cure needs a dedicated plate text recognition model, which is on hold for now.
 
-### 误记检查（正式版，完整管线）
+### False record check (final version, full pipeline)
 
-| 画面 | 帧数 | 记录 |
+| Footage | Frames | Records |
 |---|---|---|
-| 佛罗里达市区车流 | 1540 | 0 |
-| 内华达高速 4K | 300 | 0 |
-| 印第安纳市区（27 分钟） | 16224 | 0 |
-| 合成演示（两块车牌、两块路牌、货车文字） | 420 | 恰好两块车牌 |
+| Florida city traffic | 1540 | 0 |
+| Nevada highway 4K | 300 | 0 |
+| Indiana city (27 minutes) | 16224 | 0 |
+| Synthetic demo (two plates, two road signs, truck lettering) | 420 | Exactly the two plates |
 
-这些真实画面里没有人眼可读的车牌，所以"0 条记录"说明的是不会把路牌、招牌、车身文字记成车牌。
+This real footage has no plates readable by eye, so what "0 records" shows is that road signs, shop signs and vehicle body lettering are not recorded as plates.
 
-### 真机数据（iPhone 17 Pro Max，第一版模型）
+### Real-device data (iPhone 17 Pro Max, first-version model)
 
-19 帧每秒；找车牌每帧 41 毫秒，读一块车牌（三遍并行）50 毫秒。
+19 frames per second; finding plates takes 41 milliseconds per frame, and reading one plate (three reads in parallel) takes 50 milliseconds.
 
-## 11. 摆正、提速与中国车牌（2026-12-14 夜）
+## 11. Flattening, speed-ups and Chinese plates (night of 2026-12-14)
 
-### 读之前先把车牌摆正
+### Flatten the plate before reading it
 
-模型给出的是横平竖直的方框。在方框里用系统矩形检测找出车牌的四个角，透视校正后再读。71 块车牌，稳妥档：
+The model gives an upright, axis-aligned box. Inside the box, the system rectangle detector is used to find the four corners of the plate, and the plate is read after perspective correction. 71 plates, Steady mode:
 
-| 条件 | 校正前记对 / 记错 | 校正后记对 / 记错 |
+| Condition | Before correction: recorded correctly / recorded wrongly | After correction: recorded correctly / recorded wrongly |
 |---|---|---|
-| 正对 | 59 / 3 | 61 / 3 |
-| 旋转 8 度 | 53 / 1 | 60 / 1 |
-| 旋转 15 度 | 50 / 1 | 56 / 1 |
-| 侧视 | 54 / 1 | 56 / 1 |
-| 旋转 12 度加侧视 | 52 / 1 | 51 / 2 |
+| Facing straight on | 59 / 3 | 61 / 3 |
+| Rotated 8 degrees | 53 / 1 | 60 / 1 |
+| Rotated 15 degrees | 50 / 1 | 56 / 1 |
+| Side view | 54 / 1 | 56 / 1 |
+| Rotated 12 degrees plus side view | 52 / 1 | 51 / 2 |
 
-旋转时改善明显，侧视时改善较小，两者同时出现的极端情况没有改善。已采用。
+The improvement is clear with rotation and smaller with a side view, and there is no improvement in the extreme case where both occur together. Adopted.
 
-### 两项提速
+### Two speed-ups
 
-| 设置 | 记对 | 记错 | 漏记 | 每帧耗时（Mac，演示视频） |
+| Setting | Recorded correctly | Recorded wrongly | Missed | Time per frame (Mac, demo video) |
 |---|---|---|---|---|
-| 原样 | 61 | 3 | 7 | 36.7 ms |
-| 三遍读取在相邻帧间轮流 | 64 | 2 | 5 | 35.2 ms |
-| 隔帧运行检测模型 | 61 | 1 | 9 | 29.4 ms |
-| 两项都开 | 64 | 2 | 5 | 22.5 ms |
+| As is | 61 | 3 | 7 | 36.7 ms |
+| The three reads take turns across adjacent frames | 64 | 2 | 5 | 35.2 ms |
+| Run the detection model every other frame | 61 | 1 | 9 | 29.4 ms |
+| Both on | 64 | 2 | 5 | 22.5 ms |
 
-两项都开时耗时减少约四成，记对还多 3 块、记错少 1 块。读取轮流做之所以更准，推测是每帧少了一道"三遍必须全一致"的关卡，一帧更容易成立，而两道检查在连续几帧里仍然都会做到。已全部启用。真机上的帧率待测。
+With both on, the time falls by about 40%, and 3 more are recorded correctly and 1 fewer recorded wrongly. The reason taking turns with the reads is more accurate is presumably that each frame has one fewer "all three reads must agree" gate, so a frame holds up more easily, while both checks are still carried out over a few consecutive frames. All enabled. The frame rate on a real device is still to be measured.
 
-### 两种记录方式的最终数字（当前完整流程）
+### Final numbers for the two recording modes (current full flow)
 
-正式版模型、摆正、两项提速全部启用后，71 块车牌：
+With the final model, flattening and both speed-ups all enabled, 71 plates:
 
-| 记录方式 | 记对 | 记错 | 漏记 | 号码准确 | 记到的车牌 |
+| Recording mode | Recorded correctly | Recorded wrongly | Missed | Numbers accurate | Plates recorded |
 |---|---|---|---|---|---|
-| 稳妥（5 帧，多遍读取） | 64 | 2 | 5 | 97% | 93% |
-| 尽量多记（3 帧，读一遍） | 63 | 4 | 4 | 94% | 94% |
+| Steady (5 frames, multiple reads) | 64 | 2 | 5 | 97% | 93% |
+| As many as possible (3 frames, one read) | 63 | 4 | 4 | 94% | 94% |
 
-"号码准确"是记下的号码里读对的比例，"记到的车牌"是全部车牌里被记下号码的比例。设置页显示的就是这两组数字。稳妥档的错记率约 3%，仍高于 2% 的目标；两档之间的差距比早先测的小了，因为摆正和更准的框让单遍读取也更可靠。
+"Numbers accurate" is the share of recorded numbers that were read correctly, and "Plates recorded" is the share of all plates for which a number was recorded. These two sets of numbers are what the settings screen shows. The wrong-record rate of Steady mode is about 3%, still above the 2% target; the gap between the two modes is smaller than measured earlier, because flattening and more accurate boxes make a single read more reliable too.
 
-### 中国车牌（只测量，未改 App）
+### Chinese plates (measured only; the app was not changed)
 
-用 CCPD 数据集的一个 MIT 许可子集，均匀抽取 397 张，文件名自带车牌位置和号码。
+An MIT-licensed subset of the CCPD dataset was used, with 397 photos sampled evenly; the file names carry the plate position and number.
 
-| 类别 | 张数 | 模型框到 | 给定真实位置时字母数字全对 | 省份汉字读对 |
+| Category | Photos | Framed by the model | All letters and digits correct given the true position | Province character read correctly |
 |---|---|---|---|---|
-| 普通 | 210 | 93% | 30% | 12% |
-| 新能源绿牌 | 12 | 83% | 67% | 50% |
-| 倾斜 | 29 | 59% | 3% | 7% |
-| 旋转 | 19 | 63% | 21% | 5% |
-| 模糊 | 28 | 25% | 0% | 0% |
-| 困难 | 51 | 78% | 0% | 0% |
-| 全部 | 397 | 78% | 21% | 9% |
+| Ordinary | 210 | 93% | 30% | 12% |
+| New-energy green plates | 12 | 83% | 67% | 50% |
+| Tilted | 29 | 59% | 3% | 7% |
+| Rotated | 19 | 63% | 21% | 5% |
+| Blurred | 28 | 25% | 0% | 0% |
+| Hard | 51 | 78% | 0% | 0% |
+| All | 397 | 78% | 21% | 9% |
 
-- **找车牌可以直接用**：没见过多少中国车牌的模型，普通场景也框到 93%。
-- **读字很差**，但主要原因是这个数据集本身：720×1160 的手机照片，压缩严重，车牌约 120 到 250 像素宽且块状失真，省份汉字人眼也难认。画质较好的绿牌子集读对率明显高（67%）。所以这组数字反映的是"低画质下系统文字识别读不了中国车牌"，不代表 iPhone 4K 实拍的表现，后者没有数据。
-- 字母数字和汉字要分两次读：同时请求中英文识别会让字母数字变差。
-- 结论：检测不用重做；读字不能指望系统文字识别，尤其是省份汉字，需要专用的车牌文字识别模型。CCPD 有 25 万张带答案的照片，正好可以用来训练和评测。
+- **Plate finding can be used directly**: a model that has not seen many Chinese plates still frames 93% in ordinary scenes.
+- **Text reading is very poor**, but the main cause is this dataset itself: 720×1160 phone photos, heavily compressed, with plates about 120 to 250 pixels wide and blocky artefacts, and the province character is hard to make out even by eye. The green-plate subset, which has better image quality, has a clearly higher read-correctly rate (67%). So this set of numbers reflects "system text recognition cannot read Chinese plates at low image quality" and does not represent performance on real iPhone 4K footage, for which there is no data.
+- Letters and digits and the Chinese character have to be read in two separate passes: requesting Chinese and English recognition at the same time makes the letters and digits worse.
+- Conclusion: detection does not need to be redone; text reading cannot count on system text recognition, especially for the province character, and needs a dedicated plate text recognition model. CCPD has 250,000 photos with answers, which is just right for training and evaluation.
 
-## 12. 接下来
+## 12. Next
 
-- 真机路测（清单见 `docs/testing/road-test-checklist.md`），并请用 2× 镜头录几段 4K 行车视频用于评测。
+- Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and please record a few 4K driving videos with the 2× lens for evaluation.

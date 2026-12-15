@@ -1,343 +1,343 @@
-# PlateTrail 设计文档
+# PlateTrail Design Document
 
-日期：2026-12-14 · 状态：待审批
+Date: 2026-12-14 · Status: awaiting approval
 
-标注约定：**【你定的】** 是对话中你明确说过的；**【我定的】** 是我替你做的决定，你可以否掉。
+Marking convention: **[Your decision]** is something you said explicitly in our conversation; **[My decision]** is a decision I made for you, and you can reject it.
 
 ---
 
-## 1. 意图
+## 1. Intent
 
-一个 iPhone App：开车时手机固定在支架上，摄像头实时识别前方车辆的车牌，把车牌文字连同时间、位置记录成一次"行程"，事后自己回看。
+An iPhone app: while you drive, the phone sits in a mount, the camera reads the plates of the vehicles ahead in real time, and the app records the plate text with the time and location as one "trip", for you to look back at later.
 
-最想要的是**读出车牌内容**。识别车牌属于哪个州是以后的事。
+What is wanted most is to **read what the plate says**. Recognizing which state a plate belongs to comes later.
 
-## 2. 目标、非目标、反目标
+## 2. Goals, non-goals, anti-goals
 
-### 目标（第一版）
-- 实时读出画面中车牌上的文字并记录。【你定的】
-- 记录的文字必须真的在一块车牌上，不能是路牌、广告、车身文字。【你定的】
-- 画面上有 AR 感的车牌追踪框，首次确认时有"文字高亮并收进记录"的动画，之后只留框。【你定的】
-- 每条记录保存：车牌文字、车牌裁剪小图、首次识别时间、首次出现的 GPS 位置、识别把握度。【你定的】
-- 每次开车是一个行程（session），保存在本机；可在内置地图上查看每块车牌首次出现的位置。【你定的】
-- 行程数据可导入、导出。【你定的】
-- 多套配色主题，每套有亮色和暗色，可跟随系统外观；默认"琥珀仪表"。【你定的】
-- 以横屏为主，也支持竖屏。【你定的】
-- 确认提示音可设置，有多个选项。【你定的】
-- 识别管线做成通用的实时识别管线，"找车牌"这一步可替换，为以后的自训练模型留位置。【你定的】
-- 零第三方依赖、零第三方 token、不联网；只用 iOS 27 系统能力。【你定的】
-- 公开在 GitHub，账号 AndyUneducated。【你定的】
+### Goals (first version)
+- Read the text on plates in the picture in real time and record it. [Your decision]
+- The recorded text must really be on a plate. It must not come from a road sign, an advertisement or lettering on a vehicle body. [Your decision]
+- The picture shows an AR-style tracking frame around each plate. On first confirmation there is an animation in which the text is highlighted and collected into the record; after that only the frame stays. [Your decision]
+- Each record stores: the plate text, a small cropped image of the plate, the time of first recognition, the GPS location where it first appeared, and the recognition confidence. [Your decision]
+- Each drive is one trip (session), stored on the device; the built-in map shows where each plate first appeared. [Your decision]
+- Trip data can be imported and exported. [Your decision]
+- Several colour themes, each with a light and a dark version, able to follow the system appearance; the default is "Amber Gauge". [Your decision]
+- Landscape is the main orientation; portrait is also supported. [Your decision]
+- The confirmation sound can be set, with several options. [Your decision]
+- The recognition pipeline is built as a general real-time recognition pipeline. The "find the plate" step can be replaced, which leaves room for a self-trained model later. [Your decision]
+- Zero third-party dependencies, zero third-party tokens, no network access; only iOS 27 system capabilities are used. [Your decision]
+- Public on GitHub, under the account AndyUneducated. [Your decision]
 
-### 非目标（第一版不做）
-- 识别车牌所属的州（路线图靠后）。
-- 自训练车牌检测模型（方案 C，路线图靠后，结构上留位置）。
-- 美国以外的车牌格式。
-- iPad、Mac、CarPlay、Apple Watch。
-- 云同步、账号、分享到社交平台。
-- 记录行驶轨迹线、车速、车型、车辆颜色。
-- 后台运行（系统不允许后台使用摄像头）。
+### Non-goals (not in the first version)
+- Recognizing the state a plate belongs to (late in the roadmap).
+- A self-trained plate detection model (approach C, late in the roadmap; the structure leaves room for it).
+- Plate formats from outside the United States.
+- iPad, Mac, CarPlay, Apple Watch.
+- Cloud sync, accounts, sharing to social platforms.
+- Recording the route line, speed, vehicle model or vehicle colour.
+- Running in the background (the system does not allow camera use in the background).
 
-### 反目标（出现就算失败）
-- **错记**：把不是车牌的文字记成车牌，或把车牌号读错还当成确定结果记下来。宁可漏记。
-- 任何数据离开手机（导出文件由你手动发起的除外）。
-- 开车时需要触碰或盯着屏幕才能正常工作。
-- 真实车牌数据或路测视频出现在公开仓库里。
+### Anti-goals (any of these counts as failure)
+- **Wrong records**: recording text that is not a plate as a plate, or misreading a plate number and still recording it as a certain result. Better to miss the plate.
+- Any data leaving the phone (except export files that you start by hand).
+- Needing to touch or watch the screen while driving for the app to work normally.
+- Real plate data or road test videos appearing in the public repository.
 
-## 3. 约束
+## 3. Constraints
 
-| 约束 | 说明 |
+| Constraint | Notes |
 |---|---|
-| 系统版本 | 仅 iOS 27，仅 iPhone。【我定的，你已同意】开发环境 Xcode 27.2、Swift 6.4。 |
-| 依赖 | 只用系统框架：SwiftUI、AVFoundation、Vision、Core Image、CoreLocation、MapKit、SwiftData、AVFAudio、CoreHaptics。无第三方包。 |
-| 前台运行 | 识别时 App 必须在前台且屏幕常亮，不能同时在这台手机上切到导航。来电等打断时自动暂停，回来自动继续。 |
-| 发热 | 手机过热时管线自动降低处理帧率和分辨率，不崩溃、不丢已有记录。 |
-| 系统无车牌检测器 | iOS 27 的 Vision 没有车牌或车辆检测能力（已查证），所以"找车牌"只能靠矩形检测或自训练模型。 |
-| 隐私 | 相机画面只在内存中处理，不录像、不存整帧。只保存车牌裁剪小图。 |
-| 唯一的联网行为 | 内置地图用的是苹果 MapKit，查看地图时系统会向苹果请求地图底图，苹果因此能知道你在看哪片区域（不含车牌数据）。【我定的】因为你明确要内置地图，这一项保留；除此之外 App 不发出任何网络请求。识别和记录过程完全离线。 |
+| System version | iOS 27 only, iPhone only. [My decision, you agreed] The development environment is Xcode 27.2 and Swift 6.4. |
+| Dependencies | System frameworks only: SwiftUI, AVFoundation, Vision, Core Image, CoreLocation, MapKit, SwiftData, AVFAudio, CoreHaptics. No third-party packages. |
+| Foreground operation | During recognition the app must be in the foreground with the screen kept on, and you cannot switch to navigation on the same phone at the same time. On interruptions such as an incoming call it pauses automatically, and resumes automatically when you return. |
+| Heat | When the phone overheats, the pipeline lowers its processing frame rate and resolution automatically. It does not crash and does not lose existing records. |
+| No system plate detector | Vision in iOS 27 has no plate or vehicle detection capability (verified), so "finding the plate" can only rely on rectangle detection or a self-trained model. |
+| Privacy | Camera frames are processed in memory only. No video is recorded and no full frames are stored. Only the small cropped plate images are saved. |
+| The only network activity | The built-in map uses Apple MapKit. When you view the map, the system requests map tiles from Apple, so Apple can tell which area you are looking at (plate data is not included). [My decision] Because you explicitly asked for a built-in map, this item stays; apart from it the app sends no network requests. Recognition and recording are fully offline. |
 
-## 4. 方案比较
+## 4. Comparison of approaches
 
-如何保证"文字在车牌上"，考虑过三种：
+Three ways of making sure "the text is on a plate" were considered:
 
-| | 做法 | 优点 | 缺点 |
+| | Method | Advantages | Disadvantages |
 |---|---|---|---|
-| A | 全画面读字，按"像不像车牌号"过滤 | 最简单 | 判断的是"像车牌号"而不是"在车牌上"，路牌编号、货车编号会混进来 |
-| **B** | 先用系统矩形检测找到车牌形状的四边形，只读四边形内部的字，再做规则校验和多帧投票 | 纯系统能力，无需训练；文字被限定在牌形区域内 | 远处、大斜角、夜间反光时可能找不到矩形，会漏记 |
-| C | 用 Create ML 训练专用车牌检测模型，本机运行 | 最准；以后认州可直接接上 | 需要数据集和训练，前期投入大 |
+| A | Read text across the whole picture and filter by "does it look like a plate number" | Simplest | It judges "looks like a plate number", not "is on a plate"; road sign numbers and truck numbers will get in |
+| **B** | First use the system rectangle detector to find plate-shaped quadrilaterals, read only the text inside each quadrilateral, then apply rule validation and multi-frame voting | System capabilities only, no training needed; the text is confined to a plate-shaped region | At long distance, at steep angles, or with night-time glare the rectangle may not be found, and plates will be missed |
+| C | Train a dedicated plate detection model with Create ML and run it on the device | Most accurate; state recognition can be attached to it directly later | Needs a dataset and training; high up-front cost |
 
-**最初选定：B，结构上为 C 留位置。**【你定的】你否掉 A 的原因是"太不稳定、有点假、不符合要求"。
+**Initial choice: B, with room left in the structure for C.** [Your decision] Your reason for rejecting A was that it is "too unstable, a bit fake, and does not meet the requirement".
 
-**2026-12-14 修订：改用 C。** M0 实测 B 的单帧读出率只有 32%–45%，低于 60% 的决策线；之后试的"文字优先"读出率相近，且会把路牌词反复读成车牌。你已同意用 Open Images 的车牌标注训练方案 C。详见 `docs/reports/2026-12-m0-feasibility.md`。B 和文字优先的实现保留在代码里，供对比。
+**Revised 2026-12-14: switch to C.** M0 measured the single-frame read rate of B at only 32%–45%, below the 60% decision line; "text-first", tried afterwards, had a similar read rate and repeatedly read road sign words as plates. You have agreed to train approach C with the plate annotations from Open Images. See `docs/reports/2026-12-m0-feasibility.md` for details. The implementations of B and text-first stay in the code for comparison.
 
-**B 的已知风险**【我的判断】：系统矩形检测是为文档、卡片设计的，对远处的小车牌效果未经验证。所以路线图第一个里程碑（M0）就是用真实行车视频测量 B 的实际表现，并设了明确的通过线。若 B 达不到通过线，就把 C 提前，其余设计不变。
+**Known risk of B** [My judgement]: the system rectangle detector was designed for documents and cards, and its performance on small, distant plates is unverified. So the first milestone of the roadmap (M0) is to measure how B actually performs on real driving video, with an explicit pass line. If B does not reach the pass line, C is moved forward and the rest of the design stays the same.
 
-## 5. 架构
+## 5. Architecture
 
-### 5.1 模块划分
+### 5.1 Modules
 
-一个 Xcode 工程加三个本地 Swift Package。前两个包不依赖 UIKit，可以在 Mac 上直接 `swift test`，这是能做自动化视频测试的前提。
+One Xcode project plus three local Swift Packages. The first two packages do not depend on UIKit and can be run with `swift test` directly on a Mac, which is the precondition for automated video testing.
 
-| 模块 | 职责 | 不知道什么 |
+| Module | Responsibility | What it does not know |
 |---|---|---|
-| `RecognitionPipeline` | 通用实时识别管线：各阶段的协议、调度、丢帧策略、跟踪、多帧投票框架 | 完全不知道"车牌"这个概念 |
-| `PlateKit` | 车牌这一套配置：矩形检测参数、文字读取、美国车牌规则校验、投票规则、去重 | 不知道界面和存储 |
-| `PlateStore` | 行程和车牌记录的存储（SwiftData）、导入导出 | 不知道识别怎么做 |
-| App | 界面、相机、定位、主题、声音、动画 | — |
+| `RecognitionPipeline` | General real-time recognition pipeline: the protocols for each stage, scheduling, the frame-dropping policy, tracking, the multi-frame voting framework | Knows nothing at all about the concept of a "plate" |
+| `PlateKit` | The plate-specific configuration: rectangle detection parameters, text reading, US plate rule validation, voting rules, deduplication | Does not know about the interface or storage |
+| `PlateStore` | Storage of trips and plate records (SwiftData), import and export | Does not know how recognition is done |
+| App | Interface, camera, location, themes, sound, animation | — |
 
-### 5.2 管线
+### 5.2 Pipeline
 
 ```
-画面来源 → 找区域 → 跨帧跟踪 → 读内容 → 规则校验 → 多帧投票 → 输出事件
+frame source → find regions → track across frames → read content → rule validation → multi-frame voting → output events
 ```
 
-每一段是一个协议，可独立替换和测试：
+Each stage is a protocol and can be replaced and tested independently:
 
-| 阶段 | 协议 | 第一版实现 | 以后 |
+| Stage | Protocol | First-version implementation | Later |
 |---|---|---|---|
-| 画面来源 | `FrameSource` | `CameraSource`（实时相机）、`VideoFileSource`（视频文件，测试和调试用） | — |
-| 找区域 | `RegionDetector` | `RectangleRegionDetector`（方案 B，`DetectRectanglesRequest`） | `ModelRegionDetector`（方案 C，`CoreMLRequest`） |
-| 跨帧跟踪 | `RegionTracker` | 基于 `TrackRectangleRequest`，给每块牌一个稳定的轨迹编号 | — |
-| 读内容 | `ContentRecognizer` | `PlateTextRecognizer`（把四边形透视校正成正面小图后用 `RecognizeTextRequest` 读） | 旁路增加州分类器 |
-| 规则校验 | `Validator` | `USPlateValidator` | 其他地区 |
-| 多帧投票 | `Aggregator` | `VotingAggregator` | — |
+| Frame source | `FrameSource` | `CameraSource` (live camera), `VideoFileSource` (video file, for testing and debugging) | — |
+| Find regions | `RegionDetector` | `RectangleRegionDetector` (approach B, `DetectRectanglesRequest`) | `ModelRegionDetector` (approach C, `CoreMLRequest`) |
+| Track across frames | `RegionTracker` | Based on `TrackRectangleRequest`; gives each plate a stable track ID | — |
+| Read content | `ContentRecognizer` | `PlateTextRecognizer` (perspective-corrects the quadrilateral into a small front-facing image, then reads it with `RecognizeTextRequest`) | Add a state classifier as a side path |
+| Rule validation | `Validator` | `USPlateValidator` | Other regions |
+| Multi-frame voting | `Aggregator` | `VotingAggregator` | — |
 
-管线对外只发出三种事件，界面据此驱动 AR 效果：
-- `tracking(轨迹编号, 四边形, 进度)`：锁定中，每帧更新。
-- `confirmed(轨迹编号, 四边形, 文字, 把握度, 裁剪图)`：确认，每条轨迹只发一次。
-- `lost(轨迹编号)`：离开画面。
+The pipeline emits only three kinds of event, and the interface drives the AR effects from them:
+- `tracking(track ID, quadrilateral, progress)`: locking on; updated every frame.
+- `confirmed(track ID, quadrilateral, text, confidence, cropped image)`: confirmed; sent only once per track.
+- `lost(track ID)`: left the picture.
 
-**丢帧策略**：只处理最新一帧，处理不过来就丢旧帧，绝不排队。画面上的框以屏幕刷新率跟随跟踪结果移动，读字可以比跟踪慢。
+**Frame-dropping policy**: only the latest frame is processed. If processing cannot keep up, old frames are dropped; frames are never queued. The plate outlines drawn on the picture follow the tracking results at the screen refresh rate; text reading may be slower than tracking.
 
-**镜头**（2026-12-14 修订）：M0 实测车牌至少要 90 像素宽才读得出。1× 主摄在 4K 下只能读到约 9 米，所以默认用主摄的 2×（约 18 米），设置里可切换 1× 和长焦。待你确认。
+**Lens** (revised 2026-12-14): M0 measured that a plate must be at least 90 pixels wide to be read. The 1× main camera at 4K can only read out to about 9 metres, so the default is the main camera's 2× (about 18 metres), and Settings can switch to 1× and telephoto. Awaiting your confirmation.
 
-**画质**【我定的】：4K 30 帧采集。找区域在缩小的画面上做（快），读字在原分辨率的裁剪图上做（清楚）。发热时降到 1080p 并降低处理帧率。
+**Image quality** [My decision]: capture at 4K, 30 frames per second. Region finding is done on a downscaled picture (fast); text reading is done on a crop at the original resolution (clear). When the phone is hot, drop to 1080p and lower the processing frame rate.
 
-### 5.3 "必须是车牌"的判定规则（方案 B 的具体内容）
+### 5.3 The rules for deciding "it must be a plate" (the specifics of approach B)
 
-一条记录要通过全部五关，任何一关不过就不记：
+A record must pass all five gates; if any gate fails, it is not recorded:
 
-1. **形状**：检测到的四边形，校正后的长宽比接近美国车牌的 2:1（允许透视误差，范围由 M0 实测后定，初值 1.6–2.4）；面积不小于一个下限（太小读不准）。
-2. **位置**：文字必须完全落在四边形内部。
-3. **主文字**：取四边形内最大的一行字，其字高需占牌高的相当比例（初值 ≥ 30%）。这一条用来排除牌上的州名、标语小字，也排除"恰好是长方形的路牌"里的小字。
-4. **格式**（M0 修订）：4–8 位，仅大写字母、数字；字符组之间最多两个分隔符，空格、连字符、州徽被读成的任意单个符号都算；记录时去掉分隔符。2–3 位的个性车牌会漏记。
-5. **多帧一致**：同一条轨迹上至少 N 帧读到结果（初值 N=5），逐字符投票，每个位置的多数票占比都要达到门槛（初值 80%）。达不到就继续等，直到车牌离开画面，仍达不到则丢弃。
+1. **Shape**: the detected quadrilateral, after correction, has an aspect ratio close to the 2:1 of US plates (perspective error is allowed; the range will be set after the M0 measurements, initial value 1.6–2.4); its area is not below a lower limit (too small cannot be read accurately).
+2. **Position**: the text must lie completely inside the quadrilateral.
+3. **Main text**: take the largest line of text inside the quadrilateral; its character height must be a substantial share of the plate height (initial value ≥ 30%). This rule excludes the state name and small slogan text on the plate, and also excludes small text in "a road sign that happens to be rectangular".
+4. **Format** (revised in M0): 4–8 characters, uppercase letters and digits only; at most two separators between character groups, where a space, a hyphen, or any single symbol that a state emblem was read as all count; separators are removed when recording. Vanity plates of 2–3 characters will be missed.
+5. **Multi-frame agreement**: at least N frames on the same track produce a reading (initial value N=5), voting character by character, and the majority share at every position must reach a threshold (initial value 80%). If it does not, keep waiting until the plate leaves the picture; if it still does not, discard it.
 
-**把握度**：投票一致程度与系统文字识别置信度的综合，0–100%。
-**不做的事**：不做 O/0、I/1 之类的自动纠正，读到什么记什么，靠投票决定。
+**Confidence**: a combination of the degree of voting agreement and the system text recognition confidence, 0–100%.
+**What is not done**: no automatic correction such as O/0 or I/1. What is read is what is recorded, and the vote decides.
 
-以上初值都集中在一个配置结构里，由 M0 的实测结果调定。
+All the initial values above are gathered in one configuration structure and will be tuned from the M0 measurements.
 
-**M0 之后的变化**：第 1 关"形状"由训练出来的车牌检测模型承担（方案 C），不再依赖系统矩形检测。第 3 关的字高比例在真实车牌上是 50%–100%，上限规则已取消。
+**Changes after M0**: gate 1, "shape", is now handled by the trained plate detection model (approach C) and no longer depends on the system rectangle detector. The character height ratio in gate 3 is 50%–100% on real plates, and the upper-limit rule has been removed.
 
-### 5.4 去重
+### 5.4 Deduplication
 
-同一行程内，文字完全相同的车牌只有一条记录。再次出现时只更新"出现次数"和"最后出现时间"，不改首次时间、首次位置和小图，也不再播放确认动画。
+Within one trip, plates with exactly the same text have only one record. When one appears again, only the "times seen" and "last seen time" are updated; the first time, first location and small image are not changed, and the confirmation animation is not played again.
 
-## 6. 数据
+## 6. Data
 
-### 6.1 记录内容
+### 6.1 Record contents
 
-**行程 Session**：编号、开始时间、结束时间、车牌数量、识别方式标识（如 `rectangle-v1`）。
+**Trip (Session)**: ID, start time, end time, number of plates, recognition method identifier (such as `rectangle-v1`).
 
-**车牌记录 PlateSighting**：
-| 字段 | 说明 |
+**Plate record (PlateSighting)**:
+| Field | Notes |
 |---|---|
-| 文字 | 去掉分隔符的车牌号 |
-| 裁剪小图 | 透视校正后的车牌正面图，JPEG，长边约 320 像素 |
-| 首次识别时间 | |
-| 首次位置 | 纬度、经度、水平精度。这是**你的手机**当时的位置。未授权定位或无信号时为空，记录照常保存 |
-| 把握度 | 0–100% |
-| 出现次数、最后出现时间 | 【我定的】用于去重后仍能看出这辆车跟了多久 |
+| Text | The plate number with separators removed |
+| Small cropped image | The front-facing image of the plate after perspective correction, JPEG, long side about 320 pixels |
+| Time of first recognition | |
+| First location | Latitude, longitude, horizontal accuracy. This is the location of **your phone** at that moment. It is empty when location is not authorized or there is no signal, and the record is saved as usual |
+| Confidence | 0–100% |
+| Times seen, last seen time | [My decision] So that after deduplication you can still tell how long this vehicle was followed |
 
-"识别方式标识"【我定的】只记在行程上、不在界面显眼处展示，用途是以后换成方案 C 时能对比两种方式的结果。
+The "recognition method identifier" [My decision] is recorded only on the trip and is not shown prominently in the interface. Its purpose is to allow the results of the two methods to be compared later when switching to approach C.
 
-### 6.2 保存与删除
-- 存在 App 自己的沙盒里，不进相册、不进 iCloud 备份之外的任何地方。【我定的】同时把数据库标记为不参与 iCloud 备份，保证"不离开手机"。
-- 行程不自动过期，由你手动删除（单个或全部）。【我定的，你未反对】
-- 行程进行中每确认一条就立即落盘，App 被杀或崩溃不丢已确认的记录；下次启动时把未正常结束的行程标记为已结束。
+### 6.2 Saving and deleting
+- Data is stored in the app's own sandbox. It does not go into the photo library or anywhere else. [My decision] The database is also marked as excluded from iCloud backup, to guarantee that it "does not leave the phone".
+- Trips do not expire automatically; you delete them by hand (one at a time or all). [My decision, you did not object]
+- During a trip each record is written to disk as soon as it is confirmed, so confirmed records are not lost if the app is killed or crashes; on the next launch, trips that did not end normally are marked as ended.
 
-### 6.3 导入导出
-- 格式：单个 JSON 文件，扩展名 `.platetrail`，内含格式版本号、一个或多个行程、每条车牌记录，小图以 Base64 内嵌。【我定的】选单文件是因为系统没有公开的 zip 接口，而小图很小（每张十几 KB）。
-- 导出：单个行程或全部行程，通过系统分享面板和"文件"App。
-- 导入：从"文件"App 选择，或在别的 App 里对 `.platetrail` 文件点"用 PlateTrail 打开"。按行程编号合并，已存在的行程跳过，不覆盖。
-- 导入文件视为不可信输入：校验版本、字段、大小上限，格式不对给出明确提示，不崩溃。
+### 6.3 Import and export
+- Format: a single JSON file with the extension `.platetrail`, containing a format version number, one or more trips and every plate record, with the small images embedded as Base64. [My decision] A single file was chosen because the system has no public zip API, and the small images are very small (a dozen or so KB each).
+- Export: a single trip or all trips, through the system share sheet and the Files app.
+- Import: choose from the Files app, or in another app tap "Open with PlateTrail" on a `.platetrail` file. Merging is by trip ID; trips that already exist are skipped, not overwritten.
+- Import files are treated as untrusted input: the version, fields and size limits are validated; a wrong format gives a clear message and does not crash.
 
-## 7. 界面与交互
+## 7. Interface and interaction
 
-### 7.1 页面
+### 7.1 Screens
 
-| 页面 | 内容 |
+| Screen | Contents |
 |---|---|
-| 首页（行程列表） | 一个醒目的"开始行程"按钮；下方是历史行程（日期、时长、车牌数）；导入入口；设置入口 |
-| 识别页 | 全屏相机画面加 AR 叠加层；状态条（计时、车牌数、GPS 状态）；最近记录条；"结束行程" |
-| 行程详情 | 地图（每块车牌一个点）加车牌列表；点列表项，地图跳到该车牌首次出现的位置；导出、删除 |
-| 车牌详情 | 大字车牌号、裁剪小图、首次时间、地图上的首次位置、把握度、出现次数 |
-| 设置 | 主题、外观、提示音、震动、关于 |
+| Home (trip list) | A prominent "Start trip" button; below it the past trips (date, duration, number of plates); the import entry; the settings entry |
+| Recognition screen | Full-screen camera picture plus the AR overlay; status bar (timer, number of plates, GPS status); recent records strip; "End trip" |
+| Trip detail | Map (one point per plate) plus the plate list; tap a list item and the map jumps to where that plate first appeared; export, delete |
+| Plate detail | Plate number in large type, small cropped image, first time, first location on the map, confidence, times seen |
+| Settings | Theme, appearance, sound, vibration, about |
 
-第一次使用时依次请求相机权限和定位权限（使用期间），各配一句说明。拒绝相机则无法识别并给出去设置的入口；拒绝定位则照常识别，只是没有位置。
+On first use the app requests camera permission and location permission (while in use) in turn, each with one sentence of explanation. If the camera is refused, recognition is not possible and a link to Settings is given; if location is refused, recognition works as usual but without locations.
 
-### 7.2 识别页布局
-- **横屏（主）**：相机画面铺满全屏；右侧一条窄边栏放计时、车牌数、最近记录（竖向排列）和结束按钮。
-- **竖屏**：相机画面在上，底部面板放同样的内容（即之前效果图的布局）。
-- 两个横向（左、右）都支持。旋转时相机画面不旋转，只有界面元素重新排布，避免画面跳动。
-- 屏幕常亮。除"结束行程"外没有需要在行驶中操作的东西。
+### 7.2 Recognition screen layout
+- **Landscape (main)**: the camera picture fills the whole screen; a narrow sidebar on the right holds the timer, number of plates, recent records (arranged vertically) and the end button.
+- **Portrait**: the camera picture is on top, and a bottom panel holds the same contents (that is, the layout in the earlier mock-up).
+- Both landscape directions (left and right) are supported. On rotation the camera picture does not rotate; only the interface elements are rearranged, to avoid the picture jumping.
+- The screen stays on. Apart from "End trip" there is nothing that needs to be operated while driving.
 
-### 7.3 AR 交互（三个阶段）
+### 7.3 AR interaction (three phases)
 
-1. **锁定中**：四个角出现细角标，贴着车牌的四个角移动，随投票进度逐渐收紧。不显示文字。
-2. **确认瞬间**（每块牌每个行程只一次）：角标合拢成贴合车牌透视的四边形并闪亮；车牌号以高亮大字从牌面浮起，沿弧线飞入最近记录条，计数加一；同时震动一下并播放提示音。全程约 0.8 秒。
-3. **已记录**：只留一圈安静的细框跟随车牌，无文字、无动画。同一行程内再次出现的车牌直接进入此阶段。
+1. **Locking on**: thin corner marks appear at the four corners, move with the four corners of the plate, and tighten gradually as the vote progresses. No text is shown.
+2. **Moment of confirmation** (only once per plate per trip): the corner marks close into a quadrilateral that fits the plate's perspective and flash; the plate number rises from the plate face in large highlighted type, flies along an arc into the recent records strip, and the count goes up by one; at the same time there is one vibration and the sound plays. The whole thing takes about 0.8 seconds.
+3. **Recorded**: only a quiet thin frame is left following the plate, with no text and no animation. A plate that appears again within the same trip goes straight into this phase.
 
-框始终是按四个角画的四边形，随车牌倾斜而倾斜。开启系统"减少动态效果"时，第 2 阶段改为原地淡入淡出，不飞行。
+The frame is always a quadrilateral drawn through the four corners, and tilts as the plate tilts. When the system "Reduce Motion" setting is on, phase 2 changes to a fade in and out in place, with no flying.
 
-### 7.4 状态提示（识别页上，不打断）
-- GPS：正常、弱、未授权。
-- 镜头脏污（`DetectLensSmudgeRequest`）：提示"镜头可能脏了"。
-- 发热降速：提示"手机较热，识别已降速"。
-- 光线过暗：提示"光线不足，可能漏记"。
+### 7.4 Status messages (on the recognition screen, not interrupting)
+- GPS: normal, weak, not authorized.
+- Dirty lens (`DetectLensSmudgeRequest`): shows "The lens may be dirty".
+- Slowed by heat: shows "The phone is warm; recognition has slowed down".
+- Too dark: shows "Low light; plates may be missed".
 
-### 7.5 主题
+### 7.5 Themes
 
-主题 = 配色 × 外观。
+Theme = colour scheme × appearance.
 
-- **外观**：跟随系统（默认）/ 始终亮色 / 始终暗色。【你定的】
-- **配色**：每套都有亮色版和暗色版。【你定的】
+- **Appearance**: follow system (default) / always light / always dark. [Your decision]
+- **Colour scheme**: each one has a light version and a dark version. [Your decision]
 
-| 配色 | 气质 | 强调色（暗 / 亮） |
+| Colour scheme | Character | Accent colour (dark / light) |
 |---|---|---|
-| 琥珀仪表（默认） | 夜间仪表盘，暖 | 琥珀 `#FFB000` / 深琥珀 `#9A6200` |
-| 信号青 | 科技感，冷 | 青 `#3DF5C6` / 深青 `#00735C` |
-| 白牌 | 像真车牌，干净 | 亮蓝 `#6F9BFF` / 车牌蓝 `#1F4FD8` |
-| 夜红【我加的】 | 夜间最不刺眼，保护暗视力 | 红 `#FF5A4D` / 深红 `#A3241A` |
-| 石墨【我加的】 | 无彩色，最克制 | 白 `#F2F2F2` / 黑 `#1A1A1A` |
+| Amber Gauge (default) | Night-time instrument panel, warm | Amber `#FFB000` / dark amber `#9A6200` |
+| Signal Cyan | Technical feel, cool | Cyan `#3DF5C6` / dark cyan `#00735C` |
+| White Plate | Like a real plate, clean | Bright blue `#6F9BFF` / plate blue `#1F4FD8` |
+| Night Red [added by me] | Least glaring at night, protects night vision | Red `#FF5A4D` / dark red `#A3241A` |
+| Graphite [added by me] | No colour, most restrained | White `#F2F2F2` / black `#1A1A1A` |
 
-每套配色定义同一组语义色（背景、面板、主文字、次文字、强调、强调上的文字、AR 框、警示），界面只引用语义色。AR 框在相机画面上需要在各种路面背景下都看得清，所以框带一道深色细描边。所有文字与背景的对比度不低于 4.5:1，由自动化测试校验。车牌号统一用等宽字体。面板使用 iOS 27 的系统材质。
+Each colour scheme defines the same set of semantic colours (background, panel, primary text, secondary text, accent, text on accent, AR frame, warning), and the interface refers only to semantic colours. The AR frame must be clearly visible on the camera picture against every kind of road background, so the frame has a thin dark outline. The contrast between all text and its background is no lower than 4.5:1, checked by automated tests. Plate numbers always use a monospaced font. Panels use the iOS 27 system materials.
 
-### 7.6 声音与震动
-- 提示音选项：关闭 / 滴答 / 叮 / 雷达 / 快门，默认"滴答"。【你定的：可设置、多选项；具体四种是我定的】设置页可试听。
-- 提示音由 App 运行时合成，不打包任何外部音频素材，避免版权问题。【我定的】
-- 与其他 App 的声音（音乐、另一台设备的导航）混音播放，不打断它们。
-- 跟随静音开关，不另设开关：手机静音时不出声，关闭静音才出声。【你定的，2026-12-14】真机测试时曾短暂改成静音也响，经你确认后改回。设置页的说明文字写明这一点，避免"开了声音却不响"时找不到原因。
-- 设置里点任一声音立即试听，再点已选中的也会重播。
-- 震动单独一个开关，默认开。
+### 7.6 Sound and vibration
+- Sound options: Off / Tick / Ding / Radar / Shutter, default "Tick". [Your decision: settable, several options; the specific four are my decision] The settings screen can preview them.
+- The sounds are synthesized by the app at run time. No external audio assets are bundled, which avoids copyright problems. [My decision]
+- They play mixed with the sound of other apps (music, navigation on another device) and do not interrupt them.
+- They follow the silent switch, with no separate switch: when the phone is silenced there is no sound, and there is sound only when silent mode is off. [Your decision, 2026-12-14] During testing on the device this was briefly changed to sound even when silenced, and was changed back after you confirmed. The explanatory text on the settings screen states this, so that the cause can be found when "sound is on but nothing plays".
+- In Settings, tapping any sound previews it immediately, and tapping the one already selected replays it.
+- Vibration has its own switch, on by default.
 
-## 8. 测试
+## 8. Testing
 
-### 8.1 测试层次
+### 8.1 Test levels
 
-| 层 | 测什么 | 怎么跑 |
+| Level | What is tested | How it runs |
 |---|---|---|
-| 单元测试 | 规则校验（合法、非法、边界格式）；逐字符投票；去重；把握度计算；配置解析；导入导出往返一致；坏文件、超大文件、旧版本文件的处理；主题对比度 | Mac 上 `swift test`，秒级 |
-| 合成图像测试 | 用代码画出车牌（白底深字、各种长度）贴到随机背景上，加透视、模糊、噪点、亮度变化，再混入干扰物：长方形路牌、广告牌文字、车身文字。验证车牌被读出、干扰物一条都不进记录 | Mac 上 `swift test`；素材由代码生成，可提交到仓库，完全可复现 |
-| 视频回归测试 | 真实行车视频经 `VideoFileSource` 跑完整管线，结果与人工标注对比，输出准确率报告 | Mac 上命令行工具 `plate-bench`；视频不进仓库 |
-| 存储测试 | 行程中途被杀后数据完好；未结束行程的恢复；大量记录（1 万条）下列表和地图的性能 | 模拟器 |
-| 界面测试 | 用内置测试视频驱动识别页，走通"开始 → 确认若干车牌 → 结束 → 查看详情 → 导出 → 删除 → 导入"；五套配色 × 亮暗 × 横竖屏的截图对比；权限被拒的各条路径；动态字体、减少动态效果 | XCUITest，模拟器 |
-| 性能测试 | 单帧处理耗时、内存、持续 30 分钟的发热和耗电曲线、降速是否生效 | 真机 |
-| 路测 | 按清单在真实道路验证：白天、黄昏、夜间、雨天、高速、市区、横屏、竖屏 | 真机，由你执行（我提供清单和记录表） |
+| Unit tests | Rule validation (valid, invalid and boundary formats); character-by-character voting; deduplication; confidence calculation; configuration parsing; import/export round-trip consistency; handling of bad files, oversized files and old-version files; theme contrast | `swift test` on a Mac, takes seconds |
+| Synthetic image tests | Draw plates in code (dark characters on a white background, various lengths), paste them onto random backgrounds, add perspective, blur, noise and brightness changes, then mix in distractors: rectangular road signs, billboard text, vehicle body lettering. Verify that the plates are read and that not a single distractor enters the records | `swift test` on a Mac; the assets are generated by code, can be committed to the repository, and are fully reproducible |
+| Video regression tests | Real driving video runs through the full pipeline via `VideoFileSource`; the results are compared with manual annotations and an accuracy report is produced | The command-line tool `plate-bench` on a Mac; videos do not go into the repository |
+| Storage tests | Data is intact after the app is killed mid-trip; recovery of unfinished trips; list and map performance with a large number of records (10,000) | Simulator |
+| Interface tests | Drive the recognition screen with a built-in test video and go through "start → confirm several plates → end → view detail → export → delete → import"; screenshot comparison for five colour schemes × light and dark × landscape and portrait; every path where a permission is refused; Dynamic Type, Reduce Motion | XCUITest, simulator |
+| Performance tests | Per-frame processing time, memory, heat and power curves over a continuous 30 minutes, whether the slowdown takes effect | Real device |
+| Road test | Verify on real roads according to the checklist: daytime, dusk, night, rain, highway, city, landscape, portrait | Real device, carried out by you (I provide the checklist and the record sheet) |
 
-### 8.2 指标与通过线
+### 8.2 Metrics and pass lines
 
-以"车牌出现"为单位（同一块牌在一段视频里算一次）：
-- **错记率** = 记下的记录中，不是车牌或文字读错的比例。
-- **读出率** = 人工标注为"清晰可读"的车牌中，被正确记下的比例。
+The unit is a "plate appearance" (the same plate in one video counts once):
+- **Wrong-record rate** = among the records made, the share that are not a plate or whose text was misread.
+- **Read rate** = among the plates manually annotated as "clearly readable", the share that were recorded correctly.
 
-| 指标 | 通过线 | 说明 |
+| Metric | Pass line | Notes |
 |---|---|---|
-| 错记率 | ≤ 2% | 这是硬指标，对应反目标 |
-| 合成测试中干扰物进记录 | 0 条 | 硬指标 |
-| 读出率（白天，清晰可读） | ≥ 60% | M0 的决策线：达不到就把方案 C 提前 |
-| 读出率（夜间） | 只报告，不设线 | 第一版如实告知夜间较弱 |
-| 单帧端到端耗时 | 框的跟随 ≤ 33 毫秒；读字不限但不得阻塞跟踪 | |
+| Wrong-record rate | ≤ 2% | This is a hard target and corresponds to the anti-goal |
+| Distractors entering the records in the synthetic tests | 0 | Hard target |
+| Read rate (daytime, clearly readable) | ≥ 60% | The M0 decision line: if it is not reached, approach C is moved forward |
+| Read rate (night) | Reported only, no line set | The first version states honestly that it is weaker at night |
+| Per-frame end-to-end time | The plate outline following the plate ≤ 33 milliseconds; text reading has no limit but must not block tracking | |
 
-"清晰可读"的标注标准：人暂停视频后不放大就能读出全部字符。
+The annotation standard for "clearly readable": a person can read all the characters after pausing the video, without zooming in.
 
-### 8.3 测试视频【你定的：从网上找】
+### 8.3 Test videos [Your decision: find them online]
 
-**来源**：我在网上找过一轮，没有找到一个确认"美国道路、车牌清晰、许可宽松"的现成数据集。已知的候选及其问题：
+**Sources**: I did one round of searching online and did not find a ready-made dataset confirmed to have "US roads, clear plates, and a permissive licence". The known candidates and their problems:
 
-| 候选 | 情况 |
+| Candidate | Situation |
 |---|---|
-| BDD100K（伯克利） | 美国多城市 40 秒片段，量大；许可限个人和研究使用；车牌清晰度待确认 |
-| comma.ai 数据集 | 约 7 小时高速；CC BY-NC-SA 许可；分辨率较低，车牌可能读不清 |
-| CROWD | 来自 YouTube 的城市行车片段，CC BY 4.0；全球范围，需筛出美国部分 |
-| YouTube 上标注 Creative Commons 的 4K 美国行车视频 | 画质最好、最接近真实使用；需逐个确认许可 |
+| BDD100K (Berkeley) | 40-second clips from several US cities, large volume; the licence is limited to personal and research use; plate clarity to be confirmed |
+| comma.ai dataset | About 7 hours of highway; CC BY-NC-SA licence; fairly low resolution, plates may not be readable |
+| CROWD | City driving clips from YouTube, CC BY 4.0; worldwide, the US part has to be filtered out |
+| 4K US driving videos on YouTube marked Creative Commons | Best image quality and closest to real use; the licence has to be confirmed one by one |
 
-**做法**【我定的】：
-- M0 的第一件事就是筛选：下载候选片段，挑出约 10 段、每段 1–3 分钟，覆盖白天高速、白天市区、黄昏、夜间、雨天，要求原始分辨率不低于 1080p 且车牌未被打码。
-- 人工标注每段中每块清晰可读的车牌（出现时间段和文字），存为 JSON。
-- **视频文件和真实车牌的标注都不进公开仓库**（放在被忽略的本地目录）。仓库里只放一份清单：每段视频的来源链接、许可、校验和，以及下载脚本。其他人可以自己下载视频，但标注需自己做。合成图像测试则完全公开可复现。
-- 你自己路测时录的视频同样只留在本机，可以加入本地回归集。
+**Method** [My decision]:
+- The first thing in M0 is selection: download candidate clips and pick about 10 clips of 1–3 minutes each, covering daytime highway, daytime city, dusk, night and rain, requiring an original resolution of at least 1080p and plates that have not been blurred out.
+- Manually annotate every clearly readable plate in each clip (the time span in which it appears and its text), stored as JSON.
+- **Neither the video files nor the annotations of real plates go into the public repository** (they are kept in an ignored local directory). The repository holds only a manifest: the source link, licence and checksum of each video, plus a download script. Other people can download the videos themselves, but they have to do the annotation themselves. The synthetic image tests, in contrast, are fully public and reproducible.
+- Videos you record yourself during road tests likewise stay only on your machine, and can be added to the local regression set.
 
-## 9. 路线图
+## 9. Roadmap
 
-每个里程碑结束时都有可验证的产出，下一个里程碑依赖它。
+Every milestone ends with a verifiable output, and the next milestone depends on it.
 
-### M0 · 验证方案 B 是否可行（决策关口）
-- 建仓库 `AndyUneducated/PlateTrail`（公开，MIT），工程骨架，三个包的空壳。
-- 筛选并标注测试视频（见 8.3）。
-- 写最小的"矩形检测 → 读字"原型和 `plate-bench` 工具，在视频上出第一份报告。
-- **产出**：一份实测报告（读出率、错记率、单帧耗时），和一个决定：继续 B，或把 C 提前。
-- **测试**：`plate-bench` 能跑通并输出报告。
-- **决策规则**【我定的】：M0 的原型没有跟踪和投票，所以只用"白天读出率 ≥ 60%"作决策线；错记率在 M0 只报告、不卡关，它的硬线（≤ 2%）在 M1 管线完整后才考核。
-- **标注**【我定的】：由我来标注，按 8.2 的"清晰可读"标准；拿不准的片段标为"存疑"，不计入分子分母。
-- **视频画质的影响**：网上的视频多为压缩过的 1080p，而真机采集是 4K，网上视频可能低估 B 的表现。若你能提供几段自己支架上录的 4K 行车视频，决策以它们为准（待你确认，见文末）。
-- **若判定 B 不可行**【我定的】：停下来向你汇报，不自行开工 C。C 需要训练数据（来源、许可、工作量都要你点头），届时单独商量。
+### M0 · Verify whether approach B is feasible (decision gate)
+- Create the repository `AndyUneducated/PlateTrail` (public, MIT), the project skeleton, and empty shells of the three packages.
+- Select and annotate the test videos (see 8.3).
+- Write a minimal "rectangle detection → text reading" prototype and the `plate-bench` tool, and produce the first report on the videos.
+- **Output**: a measurement report (read rate, wrong-record rate, per-frame time), and a decision: continue with B, or move C forward.
+- **Test**: `plate-bench` runs through and outputs a report.
+- **Decision rule** [My decision]: the M0 prototype has no tracking and no voting, so only "daytime read rate ≥ 60%" is used as the decision line; the wrong-record rate is only reported in M0 and is not a gate. Its hard line (≤ 2%) is assessed only after the pipeline is complete in M1.
+- **Annotation** [My decision]: I do the annotation, by the "clearly readable" standard in 8.2; clips I am unsure about are marked "doubtful" and are not counted in the numerator or denominator.
+- **Effect of video quality**: online videos are mostly compressed 1080p, while capture on the device is 4K, so online videos may underestimate how B performs. If you can provide a few 4K driving videos recorded from your own mount, the decision will be based on them (awaiting your confirmation, see the end of the document).
+- **If B is judged not feasible** [My decision]: stop and report to you, and do not start on C on my own. C needs training data (the source, licence and workload all need your approval), which will be discussed separately at that point.
 
-### M1 · 管线与车牌识别（无界面）
-- `RecognitionPipeline` 全部协议与调度、丢帧、跟踪、投票。
-- `PlateKit`：五关判定规则、去重、把握度；参数按 M0 结果调定。
-- **产出**：给一段视频，输出确认事件序列。
-- **测试**：单元测试、合成图像测试全绿；视频回归达到 8.2 的通过线。
+### M1 · Pipeline and plate recognition (no interface)
+- `RecognitionPipeline`: all protocols and scheduling, frame dropping, tracking, voting.
+- `PlateKit`: the five-gate decision rules, deduplication, confidence; parameters tuned from the M0 results.
+- **Output**: given a video, output the sequence of confirmation events.
+- **Test**: unit tests and synthetic image tests all green; video regression reaches the pass lines in 8.2.
 
-### M2 · 实时相机与 AR 效果
-- `CameraSource`、识别页（横竖屏）、三阶段 AR 交互、确认动画、屏幕常亮、打断恢复。
-- 调试菜单里可切换为视频文件输入，方便在模拟器上看效果。
-- **产出**：真机上对着车牌能看到追踪框和确认动画（暂不保存）。
-- **测试**：界面测试用测试视频驱动，校验三个阶段依次出现；真机单帧耗时达标。
-- 需要你配合：真机调试要用你的 Apple 开发者账号签名。
+### M2 · Live camera and AR effects
+- `CameraSource`, the recognition screen (landscape and portrait), the three-phase AR interaction, the confirmation animation, keeping the screen on, recovery from interruptions.
+- The debug menu can switch to video file input, to make it easy to see the effect in the simulator.
+- **Output**: on a real device, pointing at a plate shows the tracking frame and the confirmation animation (not saved yet).
+- **Test**: interface tests driven by a test video check that the three phases appear in order; per-frame time on a real device meets the target.
+- Needs your cooperation: debugging on a real device requires signing with your Apple developer account.
 
-### M3 · 行程、定位、存储、地图
-- `PlateStore`、定位、行程生命周期、首页、行程详情（地图加列表）、车牌详情、删除。
-- **产出**：完整走一趟行程并回看。
-- **测试**：存储测试（中途被杀、恢复、1 万条性能）；界面测试走通主流程；定位被拒路径。
+### M3 · Trips, location, storage, map
+- `PlateStore`, location, the trip life cycle, home, trip detail (map plus list), plate detail, deletion.
+- **Output**: go through a complete trip and look back at it.
+- **Test**: storage tests (killed midway, recovery, performance with 10,000 records); interface tests go through the main flow; the path where location is refused.
 
-### M4 · 导入导出
-- `.platetrail` 格式、分享面板、文件 App、"用 PlateTrail 打开"、合并规则。
-- **测试**：往返一致；坏文件、超大文件、重复导入、旧版本格式。
+### M4 · Import and export
+- The `.platetrail` format, the share sheet, the Files app, "Open with PlateTrail", the merge rules.
+- **Test**: round-trip consistency; bad files, oversized files, repeated import, old-version formats.
 
-### M5 · 主题、声音、设置、打磨
-- 五套配色 × 亮暗、跟随系统、四种提示音加关闭、震动开关、状态提示（镜头脏污、发热、光线）、减少动态效果、动态字体。
-- **测试**：全部主题组合的截图对比和对比度校验；声音在静音开关和与音乐混音下的行为。
+### M5 · Themes, sound, settings, polish
+- Five colour schemes × light and dark, follow system, four sounds plus off, the vibration switch, status messages (dirty lens, heat, light), Reduce Motion, Dynamic Type.
+- **Test**: screenshot comparison and contrast checks for all theme combinations; sound behaviour with the silent switch and when mixed with music.
 
-### M6 · 加固与发布 1.0
-- **App 图标与名称**（2026-12-14 新增）：给出几套方案由你挑选；定稿后制作全尺寸图标（含深色和着色版本）、更新显示名称，并检查在主屏幕、设置、分享面板里的效果。
-- 发热自适应、30 分钟持续运行、路测清单、README（中英文）、隐私说明、GitHub 上的自动化测试（若 GitHub 提供 Xcode 27 运行环境，否则以本地脚本代替）。
-- **产出**：GitHub 上的 1.0 版本。
-- **测试**：真机性能测试；你完成路测清单；全部自动化测试通过。
+### M6 · Hardening and release 1.0
+- **App icon and name** (added 2026-12-14): offer several options for you to choose from; once final, produce the icon at all sizes (including the dark and tinted versions), update the display name, and check how it looks on the Home Screen, in Settings and in the share sheet.
+- Heat adaptation, 30 minutes of continuous running, the road test checklist, README (Chinese and English), privacy notes, automated tests on GitHub (if GitHub provides an Xcode 27 runtime environment; otherwise replaced by local scripts).
+- **Output**: version 1.0 on GitHub.
+- **Test**: performance tests on a real device; you complete the road test checklist; all automated tests pass.
 
-### 之后（不在第一版范围）
-- **M7 · 方案 C**：收集数据、用 Create ML 训练车牌检测模型，实现 `ModelRegionDetector`，用同一套 `plate-bench` 与 B 对比后决定是否替换。若 M0 判定 B 不可行，此项提前到 M1 之前。
-- **M8 · 识别州**：在读内容阶段旁路增加州识别（读州名小字，或图案分类模型）。
+### After that (outside the scope of the first version)
+- **M7 · Approach C**: collect data, train a plate detection model with Create ML, implement `ModelRegionDetector`, compare it with B using the same `plate-bench`, then decide whether to replace B. If M0 judges B not feasible, this item moves forward to before M1.
+- **M8 · State recognition**: add state recognition as a side path at the read-content stage (read the small state-name text, or a pattern classification model).
 
-## 10. 留给实现者决定的
+## 10. Left to the implementer to decide
 
-- 各阶段协议的具体签名、并发模型细节。
-- 5.3 中所有阈值的最终数值（由 M0、M1 的实测决定）。
-- SwiftData 的具体模型定义和索引。
-- 动画的具体曲线和时长微调。
-- 四种提示音的具体合成参数。
-- 截图对比测试的实现方式（系统自带能力，不引入第三方库）。
-- Bundle ID（建议 `com.andyuneducated.platetrail`）。
+- The specific signatures of each stage's protocol, and the details of the concurrency model.
+- The final values of all thresholds in 5.3 (decided by the M0 and M1 measurements).
+- The specific SwiftData model definitions and indexes.
+- Fine tuning of the specific animation curves and durations.
+- The specific synthesis parameters of the four sounds.
+- How the screenshot comparison tests are implemented (built-in system capabilities, no third-party library).
+- Bundle ID (suggested `com.andyuneducated.platetrail`).
 
-## 11. 已确认（2026-12-14）
+## 11. Confirmed (2026-12-14)
 
-1. **基准机型**：iPhone 17 Pro Max。【你定的】
-2. **真机步骤由你执行**：M2 起的真机运行、M6 的性能测试和路测用你的手机和 Apple 开发者账号签名；我准备构建和清单。【你定的】
-3. **M0 测试视频**：先只用网上的视频。【你定的】报告中会注明网上视频画质低于真机 4K，结果可能偏保守。
+1. **Reference device**: iPhone 17 Pro Max. [Your decision]
+2. **Real-device steps are carried out by you**: running on a real device from M2 onward, and the M6 performance tests and road test, use your phone and signing with your Apple developer account; I prepare the builds and the checklists. [Your decision]
+3. **M0 test videos**: use only online videos for now. [Your decision] The report will note that the image quality of online videos is lower than 4K on the device, so the results may be on the conservative side.
 
-**状态：设计已批准。**
+**Status: design approved.**
 
-## 12. 需要提醒的事
+## 12. Things to be reminded of
 
-- 各州对手机支架位置、行驶中操作手机的规定不同，请按当地法规安装和使用。App 的设计是行驶中零操作。
-- 夜间和雨天的识别效果第一版会明显弱于白天，会如实体现在测试报告里。
+- States have different rules on where a phone mount may be placed and on operating a phone while driving. Please install and use it according to local law. The app is designed for zero operation while driving.
+- In the first version, recognition at night and in rain will be clearly weaker than in daytime, and this will be shown honestly in the test report.
