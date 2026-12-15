@@ -76,7 +76,9 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["7ABC128"].waitForExistence(timeout: 5), "the corrected number is not in the trip")
         XCTAssertFalse(app.staticTexts["7ABC123"].exists)
         app.staticTexts["7ABC128"].tap()
-        XCTAssertTrue(app.staticTexts["Entered by you"].waitForExistence(timeout: 5))
+        // The row reads "Number: Entered by you"; the second part is exposed as the row's value.
+        let byHand = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Entered by you' OR value CONTAINS 'Entered by you'")).firstMatch
+        XCTAssertTrue(byHand.waitForExistence(timeout: 5), "a corrected number is not marked as entered by hand")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Back on the first screen: searching finds the plate across trips, and the states map opens.
