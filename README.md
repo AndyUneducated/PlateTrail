@@ -8,6 +8,26 @@ An iPhone app that reads licence plates from the live camera while you drive and
 ![Third-party dependencies](https://img.shields.io/badge/third--party%20dependencies-0-brightgreen)
 ![On device](https://img.shields.io/badge/recognition-100%25%20on%20device-brightgreen)
 
+**Tech stack**
+
+![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
+![Xcode](https://img.shields.io/badge/Xcode-27-147EFB?logo=xcode&logoColor=white)
+![iOS](https://img.shields.io/badge/iOS-27-000000?logo=apple&logoColor=white)
+![SwiftUI](https://img.shields.io/badge/SwiftUI-interface-0A84FF?logo=swift&logoColor=white)
+![SwiftData](https://img.shields.io/badge/SwiftData-storage-0A84FF)
+![Swift Concurrency](https://img.shields.io/badge/Swift%20Concurrency-actors%20%C2%B7%20task%20groups-F05138)
+![Vision](https://img.shields.io/badge/Vision-text%20%C2%B7%20rectangles%20%C2%B7%20Core%20ML%20requests-5E5CE6)
+![Core ML](https://img.shields.io/badge/Core%20ML-on--device%20inference-5E5CE6)
+![Create ML](https://img.shields.io/badge/Create%20ML-training-5E5CE6)
+![AVFoundation](https://img.shields.io/badge/AVFoundation-camera%20%C2%B7%20video%20%C2%B7%20audio-FF9F0A)
+![Core Image](https://img.shields.io/badge/Core%20Image-perspective%20correction-FF9F0A)
+![MapKit](https://img.shields.io/badge/MapKit-trip%20map-30D158)
+![Core Location](https://img.shields.io/badge/Core%20Location-where%20a%20plate%20was%20seen-30D158)
+![Swift Testing](https://img.shields.io/badge/Swift%20Testing-unit%20tests-8E8E93)
+![XCUITest](https://img.shields.io/badge/XCUITest-UI%20tests-8E8E93)
+![Swift Package Manager](https://img.shields.io/badge/SwiftPM-package-F05138?logo=swift&logoColor=white)
+![Mermaid](https://img.shields.io/badge/Mermaid-diagrams-FF3670?logo=mermaid&logoColor=white)
+
 > **Status: pre-release.** The app runs on a phone and its pipeline is measured on photographs, but it has not yet been through a full road test. See [Accuracy](#accuracy) for what has and has not been shown.
 
 ## What it does
@@ -197,26 +217,6 @@ Test photographs and video are not in this repository; `Scripts/fetch-test-data.
 - The plate detector is trained on [Open Images](https://storage.googleapis.com/openimages/web/index.html): annotations © Google LLC, CC BY 4.0; images CC BY 2.0.
 - The Chinese-plate measurement uses a subset of [CCPD](https://github.com/detectRecog/CCPD) (MIT).
 - State reference pictures come from [License Plates of the World](http://www.worldlicenseplates.com/) by Michael Kustermann and from Wikimedia Commons. They are used locally for training and testing and are not redistributed here.
-
-## Tech stack
-
-![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
-![Xcode](https://img.shields.io/badge/Xcode-27-147EFB?logo=xcode&logoColor=white)
-![iOS](https://img.shields.io/badge/iOS-27-000000?logo=apple&logoColor=white)
-![SwiftUI](https://img.shields.io/badge/SwiftUI-interface-0A84FF?logo=swift&logoColor=white)
-![SwiftData](https://img.shields.io/badge/SwiftData-storage-0A84FF)
-![Swift Concurrency](https://img.shields.io/badge/Swift%20Concurrency-actors%20%C2%B7%20task%20groups-F05138)
-![Vision](https://img.shields.io/badge/Vision-text%20%C2%B7%20rectangles%20%C2%B7%20Core%20ML%20requests-5E5CE6)
-![Core ML](https://img.shields.io/badge/Core%20ML-on--device%20inference-5E5CE6)
-![Create ML](https://img.shields.io/badge/Create%20ML-training-5E5CE6)
-![AVFoundation](https://img.shields.io/badge/AVFoundation-camera%20%C2%B7%20video%20%C2%B7%20audio-FF9F0A)
-![Core Image](https://img.shields.io/badge/Core%20Image-perspective%20correction-FF9F0A)
-![MapKit](https://img.shields.io/badge/MapKit-trip%20map-30D158)
-![Core Location](https://img.shields.io/badge/Core%20Location-where%20a%20plate%20was%20seen-30D158)
-![Swift Testing](https://img.shields.io/badge/Swift%20Testing-unit%20tests-8E8E93)
-![XCUITest](https://img.shields.io/badge/XCUITest-UI%20tests-8E8E93)
-![Swift Package Manager](https://img.shields.io/badge/SwiftPM-package-F05138?logo=swift&logoColor=white)
-![Mermaid](https://img.shields.io/badge/Mermaid-diagrams-FF3670?logo=mermaid&logoColor=white)
 
 ## License
 
