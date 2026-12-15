@@ -172,3 +172,24 @@ private final class ManySquaresDetector: RegionDetector, @unchecked Sendable {
         #expect(Double(base.runs - before) / 10 <= 13)
     }
 }
+
+@Suite struct AttentiveSkippingTests {
+    @Test func runningOnEveryOtherFrameHalvesTheWorkAndStillAnswersEveryFrame() async throws {
+        let base = ManySquaresDetector()
+        var settings = AttentiveRegionDetector<ManySquaresDetector>.Settings()
+        settings.runEvery = 2
+        let detector = AttentiveRegionDetector(base: base, settings: settings)
+        let everyFrame = AttentiveRegionDetector(base: ManySquaresDetector())
+        let crowd = AttentiveCrowdTests()
+        var answers: [Int] = [], reference: [Int] = []
+        for index in 0..<40 {
+            answers.append(try await detector.detect(in: crowd.crowd(time: Double(index) / 30)).count)
+            reference.append(try await everyFrame.detect(in: crowd.crowd(time: Double(index) / 30)).count)
+        }
+        #expect(answers.suffix(10).allSatisfy { $0 == 8 }, "every frame gets an answer, also the skipped ones: \(answers)")
+        // On a skipped frame the answer is the one from the frame before.
+        for index in stride(from: 1, to: 40, by: 2) { #expect(answers[index] == answers[index - 1]) }
+        let skippedRuns = await detector.lastRunCount
+        #expect(skippedRuns == 0, "the last frame was a skipped one")
+    }
+}

@@ -43,15 +43,23 @@ public struct PlateTextRecognizer: ContentRecognizer {
             return region.quad.scaled(width: 1 + 2 * padding, height: 1 + 2 * padding).clampedToImage
         }
         let trimmed: Quad? = config.trimmedOpinionInset.map { region.quad.scaled(width: 1 - 2 * $0, height: 1) }
-        let wideCrop = wide.flatMap { quad in config.secondOpinionHeight.flatMap { PerspectiveCropper.crop(quad, from: buffer, outputHeight: $0) } }
-        let trimmedCrop = trimmed.flatMap { PerspectiveCropper.crop($0, from: buffer, outputHeight: config.cropHeight) }
-        if wide != nil, wideCrop == nil { return nil }
-        if trimmed != nil, trimmedCrop == nil { return nil }
+        // Taking turns: which of the two extra readings this frame gets depends on when the frame was taken,
+        // so across consecutive frames a plate gets both.
+        var useWide = wide != nil, useTrimmed = trimmed != nil
+        if config.alternateOpinions == true, useWide, useTrimmed {
+            let turn = Int((frame.time * 25).rounded(.down)) % 2 == 0
+            useWide = turn
+            useTrimmed = !turn
+        }
+        let wideCrop = useWide ? wide.flatMap { quad in config.secondOpinionHeight.flatMap { PerspectiveCropper.crop(quad, from: buffer, outputHeight: $0) } } : nil
+        let trimmedCrop = useTrimmed ? trimmed.flatMap { PerspectiveCropper.crop($0, from: buffer, outputHeight: config.cropHeight) } : nil
+        if useWide, wideCrop == nil { return nil }
+        if useTrimmed, trimmedCrop == nil { return nil }
         async let wideText = wideCrop.asyncMap { try await self.read($0)?.text }
         async let trimmedText = trimmedCrop.asyncMap { try await self.read($0)?.text }
         let (second, third) = try await (wideText, trimmedText)
-        if wide != nil, second != first.text { return nil }
-        if trimmed != nil, third != first.text { return nil }
+        if useWide, second != first.text { return nil }
+        if useTrimmed, third != first.text { return nil }
         if config.secondOpinionFast == true {
             guard try await read(crop, level: .fast)?.text == first.text else { return nil }
         }

@@ -29,6 +29,10 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// When set, the region is read a third time with this fraction trimmed off its left and right. A plate's own
     /// border or frame, read as a stray "1" or "I" at one end, falls outside the trimmed crop and the readings differ.
     public var trimmedOpinionInset: Double?
+    /// When true, the wider and the trimmed readings take turns from frame to frame instead of both running on every
+    /// frame. Each frame then costs two readings instead of three, and over the frames needed to confirm a plate
+    /// both checks are still applied several times.
+    public var alternateOpinions: Bool?
     /// A region closer than this to the frame's edge (as a fraction of the frame) may be a plate that is only
     /// partly in view, whose visible part would read as a shorter, wrong number. Such regions are not read.
     public var frameEdgeMargin: Double?

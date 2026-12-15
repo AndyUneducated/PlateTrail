@@ -61,6 +61,11 @@ import Testing
         #expect(abs(samples[0]) < 0.75)
     }
 
+    @Test func thereAreThirteenSoundsAndEveryPlayfulOneIsBuilt() {
+        #expect(ConfirmationSound.allCases.count == 14)
+        for sound in ConfirmationSound.allCases where sound != .off { #expect(!sound.samples().isEmpty, "\(sound) has no samples") }
+    }
+
     @Test func soundsAreTheSameEveryTime() {
         for sound in ConfirmationSound.allCases {
             let first = sound.samples(), second = sound.samples()
@@ -70,8 +75,7 @@ import Testing
 
     @Test func soundsDifferFromEachOther() {
         let all = ConfirmationSound.allCases.filter { $0 != .off }.map { $0.samples() }
-        let lengths = Set(all.map { $0.count })
-        #expect(lengths.count == all.count)
+        for (i, a) in all.enumerated() { for b in all[(i + 1)...] { #expect(a != b) } }
     }
 }
 

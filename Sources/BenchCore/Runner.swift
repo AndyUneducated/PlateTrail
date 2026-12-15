@@ -28,7 +28,9 @@ public enum Runner {
         case "attentive":
             guard let model else { throw BenchError("--detector attentive needs --model <path>") }
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)
-            return (base.attentive(), ModelRegionDetector.identifier + "-attentive")
+            // PLATE_RUN_EVERY=2 tries running the detector on every other frame.
+            let every = Int(ProcessInfo.processInfo.environment["PLATE_RUN_EVERY"] ?? "1") ?? 1
+            return (base.attentive(runEvery: every), ModelRegionDetector.identifier + "-attentive")
         case "model":
             guard let model else { throw BenchError("--detector model needs --model <path>") }
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)

@@ -76,6 +76,9 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         public var maximumFollowed = 12
         /// A known region not found again this many frames in a row is forgotten.
         public var patience = 3
+        /// The detector runs on one frame in this many; on the others the last answer is repeated, which costs nothing.
+        /// 1 runs it on every frame. Anything that refines regions afterwards still sees every frame.
+        public var runEvery = 1
         /// Only this part of the frame is searched, normalized, top-left origin.
         public var regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         public init() {}
@@ -95,7 +98,15 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
     /// How many times the base detector ran on the last frame.
     public private(set) var lastRunCount = 0
 
+    private var lastAnswer: [Region] = []
+    private var calls = 0
+
     public func detect(in frame: Frame) async throws -> [Region] {
+        defer { calls += 1 }
+        if settings.runEvery > 1, calls % settings.runEvery != 0 {
+            lastRunCount = 0
+            return lastAnswer
+        }
         let size = frame.size
         let area = CGRect(x: settings.regionOfInterest.minX * size.width, y: settings.regionOfInterest.minY * size.height,
                           width: settings.regionOfInterest.width * size.width, height: settings.regionOfInterest.height * size.height).integral
@@ -171,11 +182,14 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         known = next.sorted { $0.region.quad.boundingBox.width > $1.region.quad.boundingBox.width }
         frameIndex += 1
         lastRunCount = runs
+        lastAnswer = found
         return found
     }
 
     public func reset() {
         known = []
+        lastAnswer = []
+        calls = 0
         frameIndex = 0
         cursor = 0
     }

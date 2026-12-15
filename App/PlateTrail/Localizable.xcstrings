@@ -171,6 +171,26 @@
     }
    }
   },
+  "Boing": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "弹簧"
+     }
+    }
+   }
+  },
+  "Bubble": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "气泡"
+     }
+    }
+   }
+  },
   "Camera": {
    "localizations": {
     "zh-Hans": {
@@ -197,6 +217,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "叮"
+     }
+    }
+   }
+  },
+  "Coin": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "金币"
      }
     }
    }
@@ -317,6 +347,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "完成"
+     }
+    }
+   }
+  },
+  "Drop": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "水滴"
      }
     }
    }
@@ -507,6 +547,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "已保存一张车牌图片"
+     }
+    }
+   }
+  },
+  "Laser": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "激光"
      }
     }
    }
@@ -717,6 +767,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "车牌在这台 iPhone 上识别，不会上传任何内容。查看地图时会向 Apple 请求该区域的地图。"
+     }
+    }
+   }
+  },
+  "Quack": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "鸭叫"
      }
     }
    }
@@ -1111,6 +1171,16 @@
     }
    }
   },
+  "Two-tone": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "双音"
+     }
+    }
+   }
+  },
   "Type what the plate in the picture says.": {
    "localizations": {
     "zh-Hans": {
@@ -1201,12 +1271,32 @@
     }
    }
   },
+  "Whistle": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "滑哨"
+     }
+    }
+   }
+  },
   "Width of view": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "视野宽度"
+     }
+    }
+   }
+  },
+  "Wood": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "木鱼"
      }
     }
    }

@@ -3,6 +3,7 @@ import Foundation
 /// The short sound played when a plate is confirmed. Each is synthesized here; no audio files are shipped.
 public enum ConfirmationSound: String, CaseIterable, Identifiable, Sendable, Codable {
     case off, tick, chime, radar, shutter
+    case drop, wood, twoTone, bubble, coin, boing, laser, whistle, quack
 
     public var id: String { rawValue }
 
@@ -13,6 +14,15 @@ public enum ConfirmationSound: String, CaseIterable, Identifiable, Sendable, Cod
         case .chime: "Chime"
         case .radar: "Radar"
         case .shutter: "Shutter"
+        case .drop: "Drop"
+        case .wood: "Wood"
+        case .twoTone: "Two-tone"
+        case .bubble: "Bubble"
+        case .coin: "Coin"
+        case .boing: "Boing"
+        case .laser: "Laser"
+        case .whistle: "Whistle"
+        case .quack: "Quack"
         }
     }
 
@@ -49,6 +59,9 @@ public enum ConfirmationSound: String, CaseIterable, Identifiable, Sendable, Cod
         let raw: [Float]
         switch self {
         case .off: return []
+        case .drop, .wood, .twoTone, .bubble, .coin, .boing, .laser, .whistle, .quack:
+            // The playful ones are built from gliding, wobbling voices: see SoundSketches.
+            return SoundSketches.all.first { $0.name == displayName }?.samples ?? []
         // Two partials and a slower fade: the first version was over in 20 ms and easy to miss in a car.
         case .tick: raw = mix(tone(1900, seconds: 0.11, decay: 32, gain: 0.7), tone(950, seconds: 0.11, decay: 40, gain: 0.35))
         case .chime: raw = mix(tone(880, seconds: 0.45, decay: 7, gain: 0.5), silence(0.09) + tone(1318.5, seconds: 0.4, decay: 7, gain: 0.5))

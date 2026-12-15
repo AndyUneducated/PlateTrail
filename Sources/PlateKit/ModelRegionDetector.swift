@@ -41,10 +41,11 @@ public struct ModelRegionDetector: RegionDetector {
 
 extension ModelRegionDetector {
     /// The real-time search the app uses: follow known plates, glance at the whole frame, scan a few tiles per frame.
-    public func attentive(_ regionOfInterest: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scanTilesPerFrame: Int = 2) -> AttentiveRegionDetector<ModelRegionDetector> {
+    public func attentive(_ regionOfInterest: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scanTilesPerFrame: Int = 2, runEvery: Int = 1) -> AttentiveRegionDetector<ModelRegionDetector> {
         var settings = AttentiveRegionDetector<ModelRegionDetector>.Settings()
         settings.regionOfInterest = regionOfInterest
         settings.scanTilesPerFrame = scanTilesPerFrame
+        settings.runEvery = max(1, runEvery)
         return AttentiveRegionDetector(base: self, settings: settings)
     }
 
