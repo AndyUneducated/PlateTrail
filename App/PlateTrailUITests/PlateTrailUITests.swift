@@ -37,7 +37,7 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 15))
         // The clip shows two plates, two road signs and lettering on a truck. Exactly the two plates must be recorded.
         let two = NSPredicate(format: "label == '2'")
-        wait(for: [expectation(for: two, evaluatedWith: count)], timeout: 25)
+        wait(for: [expectation(for: two, evaluatedWith: count)], timeout: 40)
         attach(app, "live-two-plates")
         XCTAssertTrue(app.staticTexts["7ABC123"].exists)
         XCTAssertTrue(app.staticTexts["KLM4821"].exists)

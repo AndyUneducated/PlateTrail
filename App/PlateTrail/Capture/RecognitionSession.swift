@@ -146,7 +146,12 @@ final class RecognitionSession {
                 if paced {
                     // A file plays at its own speed, like the camera would.
                     let due = began + .milliseconds(Int(frame.time * 1000))
-                    if due > .now { try await Task.sleep(until: due, clock: .continuous) }
+                    if due > .now {
+                        try await Task.sleep(until: due, clock: .continuous)
+                    } else if ContinuousClock.now - due > .milliseconds(120) {
+                        // Behind schedule: drop this frame, as the camera would, instead of falling further behind.
+                        continue
+                    }
                     previewImage = imageContext.createCGImage(CIImage(cvPixelBuffer: frame.pixelBuffer), from: CGRect(origin: .zero, size: frame.size))
                 }
                 frameSize = frame.size
@@ -225,7 +230,8 @@ final class RecognitionSession {
     private static func makeDetector() async -> (AnyRegionDetector, String, PlateConfig) {
         if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
-            let tiled = model.searching(CGRect(x: 0, y: 0.2, width: 1, height: 0.75))
+            // Vehicles are in the lower three quarters of the picture; the sky is not searched.
+            let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78))
             return (AnyRegionDetector(tiled), ModelRegionDetector.identifier, .forModel)
         }
         return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial)
