@@ -76,7 +76,10 @@ public enum StateNameMatcher {
 
     /// The state the lines agree on. Nil when none names a state or two lines name different ones.
     public static func state(inLines lines: [String]) -> USState? {
-        let states = Set(lines.compactMap(state(in:)))
+        var states = Set(lines.compactMap(state(in:)))
+        // A name split over two lines: "WEST" on one and "VIRGINIA" on the next is West Virginia.
+        let words = Set(lines.flatMap { $0.uppercased().split(whereSeparator: { !$0.isLetter }).map(String.init) })
+        if words.contains("WEST"), states == [USState.named("VA")!] { states = [USState.named("WV")!] }
         return states.count == 1 ? states.first : nil
     }
 

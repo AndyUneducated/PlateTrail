@@ -62,3 +62,10 @@ import TestSupport
         #expect(try await PlateTextRecognizer(config: .forModel).state(of: region, in: frame) == nil)
     }
 }
+
+@Suite struct SplitStateNameTests {
+    @Test func westAndVirginiaOnSeparateLinesIsWestVirginia() {
+        #expect(StateNameMatcher.state(inLines: ["WEST", "VIRGINIA", "4AB 123"])?.code == "WV")
+        #expect(StateNameMatcher.state(inLines: ["VIRGINIA", "4AB 123"])?.code == "VA")
+    }
+}

@@ -9,12 +9,14 @@ import CreateML
 import Foundation
 
 let iterations = CommandLine.arguments.count > 1 ? Int(CommandLine.arguments[1]) ?? 60 : 60
-let data = MLImageClassifier.DataSource.labeledDirectories(at: URL(fileURLWithPath: "TestData/private/states/dataset"))
+// The plates as cut from the sheets plus worn copies of each (see `plate-bench wear-states`).
+let data = MLImageClassifier.DataSource.labeledDirectories(at: URL(fileURLWithPath: "TestData/private/states/dataset-worn4"))
 let parameters = MLImageClassifier.ModelParameters(
     validation: .split(strategy: .automatic),
     maxIterations: iterations,
-    // A plate on the road is never framed, lit or focused the way a collector's photograph is.
-    augmentation: [.crop, .blur, .exposure, .noise, .rotation]
+    // The folder already holds worn copies of every plate, made to look like what the camera delivers,
+    // so Create ML's own augmentation is left off (with it, a set this size ran out of image buffers).
+    augmentation: []
 )
 let started = Date()
 let classifier = try MLImageClassifier(trainingData: data, parameters: parameters)
@@ -25,7 +27,7 @@ let metadata = MLModelMetadata(
     author: "PlateTrail",
     shortDescription: "Tells which US state issued a plate from its colours and layout. Trained with Create ML.",
     license: "MIT (model)",
-    version: "0"
+    version: "1"
 )
 try classifier.write(to: URL(fileURLWithPath: "Models/PlateStates.mlmodel"), metadata: metadata)
 print("wrote Models/PlateStates.mlmodel")

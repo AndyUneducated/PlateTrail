@@ -21,9 +21,12 @@ public struct PlateRead: Sendable, Equatable {
 public struct PlateTextRecognizer: ContentRecognizer {
     public typealias Content = PlateRead
     private let config: PlateConfig
+    /// A second, independently trained reader. When present, a reading counts only if it reads the same number.
+    private let characters: CharacterReader?
 
-    public init(config: PlateConfig = .initial) {
+    public init(config: PlateConfig = .initial, agreeingWith characters: CharacterReader? = nil) {
         self.config = config
+        self.characters = characters
     }
 
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
@@ -63,6 +66,12 @@ public struct PlateTextRecognizer: ContentRecognizer {
         if useTrimmed, third != first.text { return nil }
         if config.secondOpinionFast == true {
             guard try await read(crop, level: .fast)?.text == first.text else { return nil }
+        }
+        if let characters {
+            // The two readers make different mistakes; O and 0 are one shape on a plate, so they count as one.
+            guard let tight = PerspectiveCropper.crop(region.quad.scaled(width: 1.08, height: 1.08).clampedToImage, from: buffer, outputHeight: 208),
+                  let other = try await characters.read(tight),
+                  other.text.replacingOccurrences(of: "O", with: "0") == first.text.replacingOccurrences(of: "O", with: "0") else { return nil }
         }
         return PlateRead(text: first.text, confidence: first.confidence, quad: region.quad)
     }

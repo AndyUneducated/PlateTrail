@@ -134,7 +134,7 @@ xychart-beta
 
 | Mode | Recorded correctly | Recorded wrongly | Missed | Numbers right |
 |---|---|---|---|---|
-| Steady | 64 | 2 | 5 | 97% |
+| Steady | 64 | 3 | 4 | 96% |
 | As many as possible | 63 | 4 | 4 | 94% |
 
 Tilted plates, Steady mode, before and after flattening:
@@ -148,7 +148,7 @@ Tilted plates, Steady mode, before and after flattening:
 
 What these figures do not show:
 
-- **The 2% target is not met.** About 3% of recorded numbers are wrong, all from look-alike characters (8/B, D/0) that every frame misreads the same way.
+- **The 2% target is not met.** About 4% of recorded numbers are wrong, all from look-alike characters (8/B, D/0) that every frame misreads the same way.
 - **No real road footage with readable plates** was available; night and rain are unmeasured.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.
 
@@ -159,8 +159,8 @@ The full account, including the approaches that failed, is in [the measurement r
 | Model | Job | Trained on | Size | State |
 |---|---|---|---|---|
 | `PlateDetector` | Finds plates in a frame | Open Images "Vehicle registration plate", 7,363 images | 32 MB | Shipped in the app |
-| `PlateCharacters` | Reads a flattened plate character by character, as a second opinion | 16,000 made-up plates drawn by a script | 33 MB | Experimental |
-| `PlateStates` | Tells the state from a plate's look when its name can't be read | Collector reference sheets, cut into single plates | 0.3 MB | Experimental |
+| `PlateCharacters` | Reads a flattened plate character by character, as a second opinion | 16,000 made-up plates drawn by a script, plus 2,192 real plates | 33 MB | Experimental, not in the app: requiring it to agree removes every wrong record but misses 45 of 71 plates |
+| `PlateStates` | Tells the state from a plate's look when its name can't be read | Collector reference sheets, cut into single plates | 0.3 MB | Experimental, not in the app: 90% right on clean photographs, 38% on plates found on vehicles |
 
 All are trained with Create ML and run with Core ML through Vision. Training scripts are in [`Training/`](Training); training pictures are not in this repository.
 

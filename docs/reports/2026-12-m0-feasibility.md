@@ -252,6 +252,7 @@ With the final model, flattening and both speed-ups all enabled, 71 plates:
 | Recording mode | Recorded correctly | Recorded wrongly | Missed | Numbers accurate | Plates recorded |
 |---|---|---|---|---|---|
 | Steady (5 frames, multiple reads) | 64 | 2 | 5 | 97% | 93% |
+| Steady, after the code review fixes (section 12) | 64 | 3 | 4 | 96% | 94% |
 | As many as possible (3 frames, one read) | 63 | 4 | 4 | 94% | 94% |
 
 "Numbers accurate" is the share of recorded numbers that were read correctly, and "Plates recorded" is the share of all plates for which a number was recorded. These two sets of numbers are what the settings screen shows. The wrong-record rate of Steady mode is about 3%, still above the 2% target; the gap between the two modes is smaller than measured earlier, because flattening and more accurate boxes make a single read more reliable too.
@@ -275,6 +276,67 @@ An MIT-licensed subset of the CCPD dataset was used, with 397 photos sampled eve
 - Letters and digits and the Chinese character have to be read in two separate passes: requesting Chinese and English recognition at the same time makes the letters and digits worse.
 - Conclusion: detection does not need to be redone; text reading cannot count on system text recognition, especially for the province character, and needs a dedicated plate text recognition model. CCPD has 250,000 photos with answers, which is just right for training and evaluation.
 
-## 12. Next
+## 12. A second reader, state recognition and a code review (night of 2026-12-14 to 15)
 
+### Plate character reader (`PlateCharacters`)
+
+The remaining wrong records all come from the system's text recognition misreading a character the same way in every frame, so voting cannot repair them. A second reader was trained that does nothing but mark each letter and digit on a flattened plate (Create ML object detector, 36 classes); the marks read left to right are the number.
+
+| Version | Trained on | Alone: right of 416 | System alone | Both agree: right / wrong |
+|---|---|---|---|---|
+| v0 | 10,000 made-up plates | 88 | 267 right, 13 wrong | not measured |
+| v1 | 16,000 made-up plates, more 1/I/W/M, smaller and darker plates | 107 | 267 right, 13 wrong | 96 / 0 |
+| v2 | v1's data plus 2,192 real plates from collector sheets, each in 6 worn copies | 157 | 267 right, 13 wrong | 132 / 0 |
+
+(416 single-frame trials: the 71 photographs at up to six plate widths, the plate cut out at its true place.)
+
+- Real plates helped (107 to 157), but **alone the reader is far worse than the system's**: its own answer is wrong more often than right.
+- The real plates were labelled by the system's recognition (boxes from the v1 reader), so v2 is not fully independent of it. The 71 test plates are from a different source than the training plates.
+- **Whenever the two readers agreed, the number was right: 132 of 132.** All 13 of the system's wrong single-frame readings were disagreed with.
+- Softer rules, where the second reader only vetoes a near-miss (one or two characters different), throw away 63 to 99 right readings to remove 3 to 8 wrong ones. Not worth it.
+
+**In the whole pipeline the agreement rule costs far too much.** The plate reader can now be given the character reader and count a frame only when both read the same number (`PlateTextRecognizer(config:agreeingWith:)`, `plate-bench approach --characters`). On the 71 approaching plates, Steady mode:
+
+| | Recorded correctly | Recorded wrongly | Missed |
+|---|---|---|---|
+| System reader only (in the app) | 64 | 3 | 4 |
+| Both readers must agree | 26 | 0 | 45 |
+
+No wrong records, but only 37% of plates recorded. Five agreeing frames are needed, and on crops that come from the detector rather than from the true position the character reader is right too seldom for that. **The rule is not switched on in the app.** The reader has to become much better on its own first: more real plates, cut out by the detector as the app would cut them, and labels checked by hand rather than taken from the system's reader.
+
+### State recognition
+
+Tested on 166 photographs of recent plates from Wikimedia Commons, a different source from anything used for training.
+
+| Way | Answered | Right |
+|---|---|---|
+| Words on the plate (in the app) | 107 of 166 | 104 (97%) |
+| Looks, v0 (2,441 recent plates cut from collector sheets) | all 166 | 107 (64%) |
+| Looks, v0, only answers with confidence of 0.95 or more | 102 | 92 (90%) |
+| Looks, v1 (same plates, extra worn copies) | all 166 | 96 (58%), and 30% wrong at 0.95 or more |
+
+- Reading the words improved from 102/106 after two fixes: a state name split over two lines ("WEST" above "VIRGINIA"), and "Washington DC" no longer taken for Washington state.
+- The looks model is good on flat, clean photographs (70 of 71 at 0.95 or more) and poor on plates found on vehicles (28 of 74). Worn copies of the same 48 or so plates per state made it worse: it memorised those plates more firmly without seeing more kinds of real ones.
+- **It is not used by the app.** It needs a few hundred real road photographs per state, not more processing of the same sheets.
+
+### Code review
+
+An independent review of the whole code base found 24 issues. 17 were fixed, among them: a trip could keep running after the camera failed; GPS ran outside trips; an imported file could claim impossible counts or picture sizes; a plate met again was counted once per frame; the state lookup retried without limit; import blocked the main thread.
+
+After the fixes the pipeline on the 71 plates, Steady mode: **64 correct, 3 wrong, 4 missed** (before: 64 / 2 / 5). One more wrong and one fewer missed; within the noise of 71 plates, and not an improvement.
+
+Left as they are, knowingly:
+
+- A plate kept as a picture is read later with weaker checks than a live reading (one read, not three).
+- Exporting every trip at once builds the whole file in memory.
+- The outline can sit slightly off the plate while the phone's rotation lock holds the screen in portrait.
+- The store's actor is created on the main thread.
+- If the detector model cannot be loaded, the app falls back to rectangle detection without telling the person.
+- A file can be imported while a trip is running.
+- Correcting a number to the same number marks it as checked by hand; this is intended.
+
+## 13. Next
+
+- Improve the character reader alone before trying the agreement rule again.
+- Collect road photographs per state for the looks model.
 - Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and please record a few 4K driving videos with the 2× lens for evaluation.

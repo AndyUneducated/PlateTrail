@@ -60,6 +60,44 @@ public enum PlateLabeler {
         return (result, CGRect(x: frame.minX / w, y: frame.minY / h, width: frame.width / w, height: frame.height / h))
     }
 
+    /// Copies of each state's plates as the camera would deliver them: small, soft, off-colour, sometimes with a dealer's
+    /// frame over the top and bottom edges, where the state's name is. One folder per state, for the state recognizer.
+    public static func wearForLooks(from folders: URL, to output: URL, copies: Int) throws -> Int {
+        try? FileManager.default.removeItem(at: output)
+        var generator = SystemRandomNumberGenerator()
+        var written = 0
+        for state in try FileManager.default.contentsOfDirectory(atPath: folders.path).sorted() where state.count == 2 {
+            let target = output.appendingPathComponent(state)
+            try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+            for file in try FileManager.default.contentsOfDirectory(atPath: folders.appendingPathComponent(state).path).sorted() where file.hasSuffix(".jpg") {
+                guard let plate = StillExperiment.load(folders.appendingPathComponent(state).appendingPathComponent(file)) else { continue }
+                StillExperiment.write(plate, to: target.appendingPathComponent(file))
+                for copy in 0..<copies {
+                    guard let (picture, _) = worn(plate, using: &generator),
+                          let ctx = CGContext(data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { continue }
+                    let w = CGFloat(picture.width), h = CGFloat(picture.height)
+                    // A slight turn and shear: flattening is never exact.
+                    ctx.setFillColor(CGColor(gray: CGFloat.random(in: 0...1, using: &generator), alpha: 1)); ctx.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                    ctx.translateBy(x: w / 2, y: h / 2)
+                    ctx.rotate(by: CGFloat.random(in: -0.07...0.07, using: &generator))
+                    let scale = CGFloat.random(in: 0.86...1.08, using: &generator)
+                    ctx.scaleBy(x: scale, y: scale * CGFloat.random(in: 0.92...1.08, using: &generator))
+                    ctx.translateBy(x: -w / 2 + CGFloat.random(in: -10...10, using: &generator), y: -h / 2 + CGFloat.random(in: -8...8, using: &generator))
+                    ctx.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+                    if Double.random(in: 0..<1, using: &generator) < 0.35 {
+                        ctx.setFillColor(CGColor(gray: CGFloat.random(in: 0...0.5, using: &generator), alpha: 1))
+                        let top = h * CGFloat.random(in: 0.06...0.2, using: &generator), bottom = h * CGFloat.random(in: 0.06...0.2, using: &generator)
+                        if Bool.random(using: &generator) { ctx.fill(CGRect(x: -20, y: h - top, width: w + 40, height: top + 20)) }
+                        if Bool.random(using: &generator) { ctx.fill(CGRect(x: -20, y: -20, width: w + 40, height: bottom + 20)) }
+                    }
+                    if let result = ctx.makeImage() { StillExperiment.write(result, to: target.appendingPathComponent("\(file.dropLast(4))-w\(copy).jpg")); written += 1 }
+                }
+            }
+        }
+        return written
+    }
+
     /// Writes a Create ML object-detection dataset: `copies` worn versions of every plate that could be labelled.
     public static func build(from folders: URL, to output: URL, copies: Int, reader: CharacterReader) async throws -> (plates: Int, labelled: Int, pictures: Int) {
         try? FileManager.default.removeItem(at: output)

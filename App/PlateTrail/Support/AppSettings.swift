@@ -84,7 +84,7 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .steady: "Every plate is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
         case .confirmedOnly: "Every plate is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
-        case .most: "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about six in a hundred were, against three in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
+        case .most: "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about six in a hundred were, against four in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
         }
     }
 
@@ -109,7 +109,7 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     var speedLabel: LocalizedStringKey { self == .most ? "Quicker" : "Slower" }
 
     enum Measured {
-        static let steadyAccuracy = 97, steadyRecorded = 93
+        static let steadyAccuracy = 96, steadyRecorded = 94
         static let relaxedAccuracy = 94, relaxedRecorded = 94
         static let plates = 71
     }

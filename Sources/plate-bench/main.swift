@@ -132,13 +132,16 @@ case "approach":
     let confidence = Float(option("--confidence") ?? "0.3") ?? 0.3
     let readings = Int(option("--readings") ?? "") ?? PlateVoter.minimumReadings
     let tilt = Double(option("--tilt") ?? "0") ?? 0, yaw = Double(option("--yaw") ?? "0") ?? 0
+    let charactersPath = option("--characters")
     let rectify = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     guard let truthPath, let directory = arguments.first else { fail(usage) }
     do {
         let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" || detectorName == "attentive" ? .forModel : .initial)
         let model = modelPath.map { URL(fileURLWithPath: $0) }
-        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, minimumReadings: readings, tiltDegrees: tilt, yaw: yaw) {
+        // --characters <model>: a reading counts only when the plate character reader reads the same number.
+        let characters = try await charactersPath.asyncMapValue { try await CharacterReader(modelURL: URL(fileURLWithPath: $0)) }
+        let outcomes = try await ApproachExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, minimumReadings: readings, tiltDegrees: tilt, yaw: yaw, characters: characters) {
             try await Runner.detector(named: detectorName, config: config, tile: nil, model: model, confidence: confidence, rectify: rectify).0
         }
         if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
@@ -206,6 +209,11 @@ case "label-plates":
     let made = try await PlateLabeler.build(from: URL(fileURLWithPath: plates), to: URL(fileURLWithPath: outPath), copies: Int(option("--copies") ?? "") ?? 4,
                                             reader: CharacterReader(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: 0.3))
     print("\(made.plates) plates, \(made.labelled) labelled, \(made.pictures) pictures written")
+
+case "wear-states":
+    // plate-bench wear-states <dir with one folder of plates per state> --out <dir> [--copies N]
+    guard let plates = arguments.first, let outPath = option("--out") else { fail(usage) }
+    print(try PlateLabeler.wearForLooks(from: URL(fileURLWithPath: plates), to: URL(fileURLWithPath: outPath), copies: Int(option("--copies") ?? "") ?? 8), "worn copies written")
 
 case "export-sounds":
     guard let directory = arguments.first else { fail(usage) }
@@ -282,4 +290,11 @@ case "stills":
     } catch { fail(String(describing: error)) }
 default:
     fail(usage)
+}
+
+extension Optional {
+    func asyncMapValue<T>(_ transform: (Wrapped) async throws -> T) async rethrows -> T? {
+        guard let value = self else { return nil }
+        return try await transform(value)
+    }
 }
