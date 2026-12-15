@@ -20,12 +20,12 @@ final class Feedback {
         }
     }
 
-    /// The sound is something the person chose to hear while driving, so it plays even with the ring switch on silent;
-    /// choosing "Off" is how to silence it. It mixes with music and navigation from other apps instead of stopping them.
+    /// The sound follows the phone's silent switch, like any other alert: silent means silent.
+    /// It mixes with music and navigation from other apps instead of stopping them.
     private func prepareSession() {
         guard !sessionReady else { return }
         do {
-            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default, options: [.mixWithOthers])
             try AVAudioSession.sharedInstance().setActive(true)
             sessionReady = true
         } catch {

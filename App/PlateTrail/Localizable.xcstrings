@@ -621,12 +621,12 @@
     }
    }
   },
-  "Tap a sound to hear it. It plays alongside music, and also when the phone is on silent; choose Off for no sound.": {
+  "Tap a sound to hear it. It plays alongside music and follows the silent switch: when the phone is on silent you will hear nothing, here or while driving.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "点一下即可试听。提示音会与音乐同时播放，手机静音时也会响；不想要声音请选“关闭”。"
+      "value": "点一下即可试听。提示音会与音乐同时播放，并跟随静音开关：手机静音时，这里和行车中都不会出声。"
      }
     }
    }

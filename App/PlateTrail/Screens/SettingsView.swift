@@ -52,7 +52,7 @@ struct SettingsView: View {
                 }
                 Toggle("Vibrate", isOn: $settings.haptics)
             } header: { Text("When a plate is recorded") } footer: {
-                Text("Tap a sound to hear it. It plays alongside music, and also when the phone is on silent; choose Off for no sound.")
+                Text("Tap a sound to hear it. It plays alongside music and follows the silent switch: when the phone is on silent you will hear nothing, here or while driving.")
             }
             .listRowBackground(Color(theme.panel))
 
