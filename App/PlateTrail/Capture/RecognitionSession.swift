@@ -225,8 +225,7 @@ final class RecognitionSession {
     private static func makeDetector() async -> (AnyRegionDetector, String, PlateConfig) {
         if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
-            let tiled = TiledRegionDetector(base: model, tileSize: CGSize(width: 960, height: 960), overlap: 0.2,
-                                            regionOfInterest: CGRect(x: 0, y: 0.25, width: 1, height: 0.7))
+            let tiled = model.searching(CGRect(x: 0, y: 0.2, width: 1, height: 0.75))
             return (AnyRegionDetector(tiled), ModelRegionDetector.identifier, .forModel)
         }
         return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial)

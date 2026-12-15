@@ -71,3 +71,18 @@ func reads(in scene: SyntheticScene, config: PlateConfig = .initial) async throw
     }
 }
 
+
+@Suite struct SecondOpinionTests {
+    @Test func aClearPlateStillReadsWhenTwoReadingsMustAgree() async throws {
+        var config = PlateConfig.initial
+        config.secondOpinionHeight = 400
+        let scene = SyntheticScene(items: [.init(kind: .plate(text: "7ABC123", stateName: "CALIFORNIA"), quad: SyntheticScene.frontal(center: CGPoint(x: 0.5, y: 0.55), pixelWidth: 260))])
+        #expect(Set(try await reads(in: scene, config: config).map(\.text)) == ["7ABC123"])
+    }
+
+    @Test func modelSettingsAskForASecondOpinion() {
+        #expect(PlateConfig.forModel.secondOpinionHeight != nil)
+        #expect(PlateConfig.forModel.secondOpinionHeight != PlateConfig.forModel.cropHeight)
+        #expect(PlateConfig.initial.secondOpinionHeight == nil)
+    }
+}

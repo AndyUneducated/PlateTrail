@@ -24,7 +24,9 @@ public enum Runner {
         case "model":
             guard let model else { throw BenchError("--detector model needs --model <path>") }
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)
-            return (TiledRegionDetector(base: base, tileSize: tile ?? CGSize(width: 608, height: 608)), ModelRegionDetector.identifier)
+            // One tile size given: a single full-size pass. None given: the two-scale search the app uses.
+            if let tile { return (TiledRegionDetector(base: base, tileSize: tile), ModelRegionDetector.identifier) }
+            return (base.searching(), ModelRegionDetector.identifier)
         default:
             let base = RectangleRegionDetector(config: config)
             return (tile.map { TiledRegionDetector(base: base, tileSize: $0) } ?? base, RectangleRegionDetector.identifier)

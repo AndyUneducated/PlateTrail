@@ -145,7 +145,10 @@ public enum StillExperiment {
                     if onPlate { trial.regionFound = true }
                     guard let read = try await recognizer.recognize(region, in: frame) else { continue }
                     if onPlate {
-                        if read.text == item.text { trial.readCorrect = true } else { trial.readWrong = true }
+                        if read.text == item.text { trial.readCorrect = true } else {
+                            trial.readWrong = true
+                            if ProcessInfo.processInfo.environment["WRONG_DEBUG"] != nil { print("WRONG \(item.file) w\(target): read \(read.text) want \(item.text)") }
+                        }
                     } else if read.text != item.text {
                         trial.strayReads.append(read.text)
                     } else {

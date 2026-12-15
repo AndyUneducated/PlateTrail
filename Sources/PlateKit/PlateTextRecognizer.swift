@@ -27,10 +27,16 @@ public struct PlateTextRecognizer: ContentRecognizer {
     }
 
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
-        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else {
-            return nil
+        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight),
+              let first = try await read(crop) else { return nil }
+        if let height = config.secondOpinionHeight {
+            guard let other = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: height),
+                  try await read(other)?.text == first.text else { return nil }
         }
-        return try await read(crop).map { PlateRead(text: $0.text, confidence: $0.confidence, quad: region.quad) }
+        if config.secondOpinionFast == true {
+            guard try await read(crop, level: .fast)?.text == first.text else { return nil }
+        }
+        return PlateRead(text: first.text, confidence: first.confidence, quad: region.quad)
     }
 
     /// Everything text recognition sees in a rectified crop, for diagnosis: text, height, width and left edge as fractions of the crop.
@@ -45,9 +51,9 @@ public struct PlateTextRecognizer: ContentRecognizer {
     }
 
     /// Reads an already rectified plate image.
-    public func read(_ crop: CGImage) async throws -> (text: String, confidence: Float)? {
+    public func read(_ crop: CGImage, level: RecognizeTextRequest.RecognitionLevel = .accurate) async throws -> (text: String, confidence: Float)? {
         var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
+        request.recognitionLevel = level
         request.usesLanguageCorrection = false
         request.recognitionLanguages = [Locale.Language(identifier: "en-US")]
         request.minimumTextHeightFraction = Float(config.minimumTextHeightRatio) * 0.5

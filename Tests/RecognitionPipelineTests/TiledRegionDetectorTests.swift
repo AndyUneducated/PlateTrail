@@ -10,7 +10,48 @@ private struct CentreDetector: RegionDetector {
     }
 }
 
+/// Reports one region wherever the test says, in tile coordinates.
+private struct FixedDetector: RegionDetector {
+    let rect: CGRect
+    func detect(in frame: Frame) async throws -> [Region] { [Region(quad: Quad(rect: rect), confidence: 1)] }
+}
+
+/// Reports the size of what it is shown, as one region scaled to it.
+private struct SizeProbe: RegionDetector {
+    func detect(in frame: Frame) async throws -> [Region] {
+        [Region(quad: Quad(rect: CGRect(x: 0.4, y: 0.4, width: 0.2, height: 0.2)), confidence: Float(frame.size.width))]
+    }
+}
+
 @Suite struct TiledRegionDetectorTests {
+    @Test func aRegionCutOffByASeamIsDropped() async throws {
+        let buffer = VideoWriter.solid(width: 2560, height: 720, gray: 90)
+        // Touching the right edge of each tile: in the left tile that is a seam, in the right tile it is the frame's own edge.
+        let detector = TiledRegionDetector(base: FixedDetector(rect: CGRect(x: 0.8, y: 0.4, width: 0.2, height: 0.2)), tileSize: CGSize(width: 1280, height: 720), overlap: 0)
+        let regions = try await detector.detect(in: Frame(pixelBuffer: buffer, time: 0))
+        #expect(regions.count == 1)
+        #expect((regions.first?.quad.center.x ?? 0) > 0.9)
+    }
+
+    @Test func shrinkingShowsTheBaseASmallerPictureOfMoreOfTheFrame() async throws {
+        let buffer = VideoWriter.solid(width: 1920, height: 1080, gray: 90)
+        let detector = TiledRegionDetector(base: SizeProbe(), tileSize: CGSize(width: 640, height: 360), overlap: 0, shrink: 3)
+        #expect(detector.tiles(for: CGSize(width: 1920, height: 1080)) == [CGRect(x: 0, y: 0, width: 1920, height: 1080)])
+        let regions = try await detector.detect(in: Frame(pixelBuffer: buffer, time: 0))
+        #expect(regions.count == 1)
+        #expect(regions[0].confidence == 640)
+        #expect(abs(regions[0].quad.center.x - 0.5) < 0.001)
+    }
+
+    @Test func unionReportsTheSameThingOnce() async throws {
+        let buffer = VideoWriter.solid(width: 640, height: 360, gray: 90)
+        let a = FixedDetector(rect: CGRect(x: 0.40, y: 0.40, width: 0.20, height: 0.10))
+        let b = FixedDetector(rect: CGRect(x: 0.41, y: 0.41, width: 0.20, height: 0.10))
+        let c = FixedDetector(rect: CGRect(x: 0.05, y: 0.05, width: 0.10, height: 0.05))
+        let regions = try await UnionRegionDetector([a, b, c]).detect(in: Frame(pixelBuffer: buffer, time: 0))
+        #expect(regions.count == 2)
+    }
+
     @Test func tilesCoverTheFrameAndStayInside() {
         let detector = TiledRegionDetector(base: CentreDetector(), tileSize: CGSize(width: 1280, height: 720))
         let size = CGSize(width: 3840, height: 2160)

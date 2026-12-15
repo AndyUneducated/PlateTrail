@@ -50,7 +50,7 @@ case "run":
     do {
         // Load the annotation first: a bad one should stop the run before minutes of processing.
         let truth = try truthPath.map { try GroundTruth.load(URL(fileURLWithPath: $0)) }
-        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .initial
+        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" ? .forModel : .initial)
         let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence)
         if fullPipeline {
             let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name)
@@ -169,7 +169,7 @@ case "stills":
     guard let truthPath, let directory = arguments.first else { fail(usage) }
     do {
         let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
-        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .initial
+        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" ? .forModel : .initial)
         let (detector, _) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence)
         let trials = try await StillExperiment.run(directory: URL(fileURLWithPath: directory), truth: truth,
                                                    plateWidths: [50, 70, 90, 120, 160, 220, 300], config: config, detector: detector,

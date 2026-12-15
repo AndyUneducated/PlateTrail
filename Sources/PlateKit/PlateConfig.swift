@@ -20,6 +20,11 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     public var cropHeight: Int
     /// Minimum confidence of the text recognizer for a single-frame read.
     public var minimumTextConfidence: Float
+    /// When set, every crop is read a second time at this height and the two readings must be identical.
+    /// Text recognition makes confident mistakes (8 for B, 0 for O); it rarely makes the same one at two sizes.
+    public var secondOpinionHeight: Int?
+    /// When true, the second reading uses the fast recognizer, a different model, at `cropHeight`.
+    public var secondOpinionFast: Bool?
     /// Minimum confidence of the rectangle detector.
     public var minimumRectangleConfidence: Float
     /// How far, in degrees, a rectangle's corners may be from square.
@@ -59,6 +64,7 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         config.minimumTextHeightRatio = 0.2
         config.maximumTextHeightRatio = 1.01
         config.cropHeight = 240
+        config.secondOpinionHeight = 400
         return config
     }()
 
