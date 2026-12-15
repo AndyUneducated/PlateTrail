@@ -21,8 +21,8 @@ public enum ApproachExperiment {
     }
 
     public static func run(directory: URL, truth: [StillExperiment.Truth], config: PlateConfig,
-                           makeDetector: @Sendable () async throws -> any RegionDetector,
-                           minimumReadings: Int = PlateVoter.minimumReadings, frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7) async throws -> [Outcome] {
+                           minimumReadings: Int = PlateVoter.minimumReadings, frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7,
+                           makeDetector: @Sendable () async throws -> any RegionDetector) async throws -> [Outcome] {
         var outcomes: [Outcome] = []
         var generator = SplitMix(state: seed)
         for item in truth {

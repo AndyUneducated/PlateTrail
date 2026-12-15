@@ -6,40 +6,44 @@ import UIKit
 /// Plays the confirmation sound and the tap that goes with it.
 @Observable
 final class Feedback {
-    @ObservationIgnored private let engine = AVAudioEngine()
-    @ObservationIgnored private let player = AVAudioPlayerNode()
-    @ObservationIgnored private let format = AVAudioFormat(standardFormatWithSampleRate: ConfirmationSound.sampleRate, channels: 1)!
-    @ObservationIgnored private var buffers: [ConfirmationSound: AVAudioPCMBuffer] = [:]
+    @ObservationIgnored private var players: [ConfirmationSound: AVAudioPlayer] = [:]
     @ObservationIgnored private let haptic = UINotificationFeedbackGenerator()
+    @ObservationIgnored private var sessionReady = false
+    /// Why the last attempt to play made no sound, if it did not. Shown in Settings so a silent phone is not a mystery.
+    private(set) var lastProblem: String?
 
     init() {
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
-        for sound in ConfirmationSound.allCases where sound != .off {
-            let samples = sound.samples()
-            guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)) else { continue }
-            buffer.frameLength = AVAudioFrameCount(samples.count)
-            samples.withUnsafeBufferPointer { source in
-                buffer.floatChannelData![0].update(from: source.baseAddress!, count: samples.count)
-            }
-            buffers[sound] = buffer
+        for sound in ConfirmationSound.allCases {
+            guard let data = sound.wavData(), let player = try? AVAudioPlayer(data: data) else { continue }
+            player.prepareToPlay()
+            players[sound] = player
         }
     }
 
-    /// Mixes with music or navigation from other apps and stays quiet when the ring switch is off.
-    private func startIfNeeded() {
-        guard !engine.isRunning else { return }
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
-        try? engine.start()
+    /// The sound is something the person chose to hear while driving, so it plays even with the ring switch on silent;
+    /// choosing "Off" is how to silence it. It mixes with music and navigation from other apps instead of stopping them.
+    private func prepareSession() {
+        guard !sessionReady else { return }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+            sessionReady = true
+        } catch {
+            lastProblem = error.localizedDescription
+        }
     }
 
     func play(_ sound: ConfirmationSound) {
-        guard let buffer = buffers[sound] else { return }
-        startIfNeeded()
-        guard engine.isRunning else { return }
-        player.scheduleBuffer(buffer, at: nil, options: .interrupts)
-        player.play()
+        guard sound != .off else { lastProblem = nil; return }
+        guard let player = players[sound] else { lastProblem = "No sound data for \(sound.rawValue)"; return }
+        prepareSession()
+        player.currentTime = 0
+        if player.play() {
+            lastProblem = AVAudioSession.sharedInstance().outputVolume == 0 ? String(localized: "The volume is turned all the way down.") : nil
+        } else {
+            sessionReady = false
+            lastProblem = String(localized: "The sound could not be played.")
+        }
     }
 
     func confirm(sound: ConfirmationSound, haptics: Bool) {

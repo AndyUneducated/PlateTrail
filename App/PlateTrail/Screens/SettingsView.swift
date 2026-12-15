@@ -30,14 +30,29 @@ struct SettingsView: View {
             .listRowBackground(Color(theme.panel))
 
             Section {
-                Picker("Sound", selection: $settings.sound) {
-                    ForEach(ConfirmationSound.allCases) { Text(LocalizedStringKey($0.displayName)).tag($0) }
+                // Buttons rather than a picker, so tapping the sound already chosen plays it again.
+                ForEach(ConfirmationSound.allCases) { sound in
+                    Button {
+                        settings.sound = sound
+                        feedback.play(sound)
+                    } label: {
+                        HStack {
+                            Image(systemName: sound == .off ? "speaker.slash" : "speaker.wave.2")
+                                .frame(width: 26).foregroundStyle(Color(theme.secondaryText))
+                            Text(LocalizedStringKey(sound.displayName)).foregroundStyle(Color(theme.primaryText))
+                            Spacer()
+                            if settings.sound == sound { Image(systemName: "checkmark").foregroundStyle(Color(theme.accent)) }
+                        }
+                    }
+                    .accessibilityIdentifier("sound-\(sound.rawValue)")
+                    .accessibilityAddTraits(settings.sound == sound ? .isSelected : [])
                 }
-                .pickerStyle(.inline).labelsHidden()
-                .onChange(of: settings.sound) { _, sound in feedback.play(sound) }
+                if let problem = feedback.lastProblem {
+                    Label(problem, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color(theme.warning))
+                }
                 Toggle("Vibrate", isOn: $settings.haptics)
             } header: { Text("When a plate is recorded") } footer: {
-                Text("The sound plays alongside music and follows the silent switch.")
+                Text("Tap a sound to hear it. It plays alongside music, and also when the phone is on silent; choose Off for no sound.")
             }
             .listRowBackground(Color(theme.panel))
 

@@ -1,3 +1,5 @@
+import AVFAudio
+import Foundation
 import CoreGraphics
 import RecognitionPipeline
 import Testing
@@ -112,5 +114,34 @@ import Testing
         #expect(abs(step.topLeft.x - 0.1) < 1e-9)
         for _ in 0..<30 { _ = smoother.update(toward: b) }
         #expect(abs((smoother.value?.topLeft.x ?? 0) - 0.2) < 1e-6)
+    }
+}
+
+@Suite struct WavTests {
+    @Test func offHasNoFile() {
+        #expect(ConfirmationSound.off.wavData() == nil)
+    }
+
+    @Test(arguments: ConfirmationSound.allCases.filter { $0 != .off })
+    func theFileIsAWellFormedWav(sound: ConfirmationSound) throws {
+        let data = try #require(sound.wavData())
+        func text(_ range: Range<Int>) -> String { String(decoding: data[range], as: UTF8.self) }
+        func number(_ offset: Int, _ bytes: Int) -> Int { (0..<bytes).reduce(0) { $0 | Int(data[offset + $1]) << (8 * $1) } }
+        #expect(text(0..<4) == "RIFF" && text(8..<12) == "WAVE" && text(12..<16) == "fmt " && text(36..<40) == "data")
+        #expect(number(4, 4) == data.count - 8)
+        #expect(number(20, 2) == 1, "PCM")
+        #expect(number(22, 2) == 1, "mono")
+        #expect(number(24, 4) == 44_100)
+        #expect(number(34, 2) == 16)
+        #expect(number(40, 4) == data.count - 44)
+        #expect(data.count - 44 == (sound.samples().count + 2205) * 2)
+    }
+
+    @Test func aSystemPlayerAcceptsEveryFile() throws {
+        for sound in ConfirmationSound.allCases where sound != .off {
+            let player = try AVAudioPlayer(data: try #require(sound.wavData()))
+            #expect(player.duration > 0.05 && player.duration < 1)
+            #expect(player.numberOfChannels == 1)
+        }
     }
 }

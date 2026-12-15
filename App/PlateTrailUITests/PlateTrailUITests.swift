@@ -9,7 +9,7 @@ final class PlateTrailUITests: XCTestCase {
     private func launch(video: Bool = true, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Arguments of the form "-key value" override stored settings, so every test starts from the same look.
-        app.launchArguments = ["-inMemoryStore", "-noLocation", "-palette", "amber", "-appearance", "system"] + extra
+        app.launchArguments = ["-inMemoryStore", "-noLocation", "-videoEveryFrame", "-palette", "amber", "-appearance", "system"] + extra
         if video { app.launchEnvironment["PLATETRAIL_VIDEO"] = Self.video }
         app.launch()
         return app
@@ -37,7 +37,7 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 15))
         // The clip shows two plates, two road signs and lettering on a truck. Exactly the two plates must be recorded.
         let two = NSPredicate(format: "label == '2'")
-        wait(for: [expectation(for: two, evaluatedWith: count)], timeout: 40)
+        wait(for: [expectation(for: two, evaluatedWith: count)], timeout: 180)
         attach(app, "live-two-plates")
         XCTAssertTrue(app.staticTexts["7ABC123"].exists)
         XCTAssertTrue(app.staticTexts["KLM4821"].exists)
@@ -86,6 +86,20 @@ final class PlateTrailUITests: XCTestCase {
         XCUIDevice.shared.appearance = .light
     }
 
+    func testTappingASoundSelectsItAndTappingAgainKeepsIt() {
+        let app = launch(video: false)
+        app.buttons["settings"].tap()
+        for sound in ["chime", "radar", "shutter", "tick", "off"] {
+            let button = app.buttons["sound-\(sound)"]
+            if !button.isHittable { app.swipeUp() }
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            button.tap()
+            XCTAssertTrue(button.isSelected)
+            button.tap()
+            XCTAssertTrue(button.isSelected, "tapping the chosen sound again replays it and leaves it chosen")
+        }
+    }
+
     func testWithoutACameraStartingATripExplainsWhy() {
         let app = launch(video: false)
         app.buttons["startTrip"].tap()
@@ -105,7 +119,7 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["plateCount"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["endTrip"].isHittable)
         let one = NSPredicate(format: "label != '0'")
-        wait(for: [expectation(for: one, evaluatedWith: app.staticTexts["plateCount"])], timeout: 20)
+        wait(for: [expectation(for: one, evaluatedWith: app.staticTexts["plateCount"])], timeout: 120)
         attach(app, "live-landscape")
         // In landscape the picture is wider than tall and the panel sits at the side.
         let frame = app.windows.firstMatch.frame

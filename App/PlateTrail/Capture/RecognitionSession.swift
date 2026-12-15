@@ -153,13 +153,16 @@ final class RecognitionSession {
             state = .running
 
             let began = ContinuousClock.now
+            let everyFrame = ProcessInfo.processInfo.arguments.contains("-videoEveryFrame")
             var lastConditionCheck = -10.0
             for try await frame in source.frames() {
                 if Task.isCancelled { break }
                 if paced {
-                    // A file plays at its own speed, like the camera would.
+                    // A file plays at its own speed, like the camera would. Tests ask for every frame instead,
+                    // so their outcome does not depend on how fast the machine is.
                     let due = began + .milliseconds(Int(frame.time * 1000))
-                    if due > .now {
+                    if everyFrame {
+                    } else if due > .now {
                         try await Task.sleep(until: due, clock: .continuous)
                     } else if ContinuousClock.now - due > .milliseconds(120) {
                         // Behind schedule: drop this frame, as the camera would, instead of falling further behind.
