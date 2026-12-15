@@ -75,6 +75,8 @@ final class RecognitionSession {
     /// Plates kept as pictures whose number has not been read yet. Not counted in `plateCount`.
     private(set) var pictureCount = 0
     @ObservationIgnored private var watches: [TrackID: Watch] = [:]
+    /// Recorded plates whose state is still being looked for: votes so far, and whether a look is in progress.
+    @ObservationIgnored private var stateSearch: [TrackID: (text: String, votes: [String: Int], lastTry: TimeInterval, busy: Bool)] = [:]
     @ObservationIgnored private var mode: RecognitionMode = .steady
     @ObservationIgnored private var readingConfig: PlateConfig = .forModel
     private(set) var startedAt: Date?
@@ -127,7 +129,7 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
-        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; watches = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
+        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; watches = [:]; stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
         task = Task { await run() }
     }
 
@@ -271,8 +273,9 @@ final class RecognitionSession {
                 let smoothed = smooth(id, quad)
                 next.append(OverlayItem(id: id, quad: smoothed, phase: .locking(shown)))
                 if mode.collectsPictures { await watch(id, quad: quad, shown: smoothed, frame: frame, trip: trip) }
-            case let .recorded(id, quad, _):
+            case let .recorded(id, quad, plate):
                 next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .recorded))
+                lookForState(id, text: plate.text, quad: quad, frame: frame, trip: trip)
             case let .confirmed(id, quad, plate):
                 let shown = smooth(id, quad)
                 next.append(OverlayItem(id: id, quad: shown, phase: .recorded))
@@ -294,10 +297,43 @@ final class RecognitionSession {
             case let .lost(id):
                 smoothers[id] = nil
                 shownProgress[id] = nil
+                stateSearch[id] = nil
                 if let watch = watches.removeValue(forKey: id) { await finish(watch, trip: trip) }
             }
         }
         overlays = next
+    }
+
+    // MARK: Which state a recorded plate is from
+
+    /// The state's name is printed small, so it is usually readable only after the number is, when the car is closer.
+    /// A recorded plate is looked at again a few times a second, off the frame loop, until two looks name the same state.
+    private func lookForState(_ id: TrackID, text: String, quad: Quad, frame: Frame, trip: UUID) {
+        var search = stateSearch[id] ?? (text, [:], -10, false)
+        guard !search.busy, search.votes.values.max() ?? 0 < 2, frame.time - search.lastTry >= 0.3,
+              quad.boundingBox.width * frame.size.width >= 150 else { return }
+        search.busy = true
+        search.lastTry = frame.time
+        stateSearch[id] = search
+        let recognizer = PlateTextRecognizer(config: readingConfig)
+        let region = Region(quad: quad, confidence: 1)
+        Task { [weak self] in
+            let state = try? await recognizer.state(of: region, in: frame)
+            await self?.noteState(state ?? nil, for: id, trip: trip)
+        }
+    }
+
+    private func noteState(_ state: USState?, for id: TrackID, trip: UUID) async {
+        guard var search = stateSearch[id] else { return }
+        search.busy = false
+        if let state {
+            search.votes[state.code, default: 0] += 1
+            // Two looks agreeing, and no other state ever named: that is the state.
+            if search.votes[state.code] == 2, search.votes.count == 1 {
+                _ = try? await store.setState(state.code, forPlate: search.text, in: trip)
+            }
+        }
+        stateSearch[id] = search
     }
 
     private func push(_ item: TrayItem) {

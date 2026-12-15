@@ -7,18 +7,47 @@ import SwiftUI
 enum Lens: String, CaseIterable, Identifiable, Codable {
     case wide, wide2x, telephoto
     var id: String { rawValue }
-    var displayName: LocalizedStringKey {
+
+    /// The figure on the round button.
+    var factor: String {
         switch self {
-        case .wide: "1× — widest view, reads to about 9 m"
-        case .wide2x: "2× — reads to about 18 m"
-        case .telephoto: "Telephoto — reads farthest, narrow view"
+        case .wide: "1"
+        case .wide2x: "2"
+        case .telephoto: "4"
         }
     }
-    var shortName: String {
+
+    var title: LocalizedStringKey {
         switch self {
-        case .wide: "1×"
-        case .wide2x: "2×"
-        case .telephoto: "Tele"
+        case .wide: "1× Wide"
+        case .wide2x: "2× Standard"
+        case .telephoto: "4× Telephoto"
+        }
+    }
+
+    var hint: LocalizedStringKey {
+        switch self {
+        case .wide: "The widest view: sees the lanes beside you. Best in town and at lights."
+        case .wide2x: "Reads the car ahead at a normal following distance, and still sees the next lane."
+        case .telephoto: "Reads farthest. Best on the highway. Sees only straight ahead."
+        }
+    }
+
+    /// Roughly how far ahead a plate can be read, in metres, from the M0 measurements.
+    var reachMetres: Int {
+        switch self {
+        case .wide: 9
+        case .wide2x: 18
+        case .telephoto: 36
+        }
+    }
+
+    /// Roughly how many lanes fit in the picture at that distance.
+    var lanes: Int {
+        switch self {
+        case .wide: 3
+        case .wide2x: 2
+        case .telephoto: 1
         }
     }
 }

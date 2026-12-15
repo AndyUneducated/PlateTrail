@@ -65,6 +65,18 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["First seen"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Confidence"].exists)
         attach(app, "plate-detail")
+
+        // A reading can be wrong: the number can be corrected by hand, and nonsense is refused.
+        app.buttons["editNumber"].tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(XCUIKeyboardKey.delete.rawValue + "8")
+        app.alerts.buttons["Save"].tap()
+        XCTAssertTrue(app.staticTexts["7ABC128"].waitForExistence(timeout: 5), "the corrected number is not in the trip")
+        XCTAssertFalse(app.staticTexts["7ABC123"].exists)
+        app.staticTexts["7ABC128"].tap()
+        XCTAssertTrue(app.staticTexts["Entered by you"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         app.buttons["deleteTrip"].tap()
@@ -106,6 +118,17 @@ final class PlateTrailUITests: XCTestCase {
             app.buttons["Done"].tap()
             XCTAssertTrue(row.waitForExistence(timeout: 5))
         }
+        // The camera choice: three round buttons, one of them chosen, with what it trades shown underneath.
+        for lens in ["wide", "telephoto", "wide2x"] {
+            let button = app.buttons["lens-\(lens)"]
+            for _ in 0..<3 where !(button.exists && button.isHittable) { app.swipeUp() }
+            XCTAssertTrue(button.waitForExistence(timeout: 5))
+            button.tap()
+            XCTAssertTrue(button.isSelected)
+        }
+        XCTAssertTrue(app.staticTexts["Reading distance"].exists)
+        attach(app, "settings-lens")
+        for _ in 0..<3 where !app.buttons["mode-steady"].isHittable { app.swipeDown() }
         attach(app, "settings-top")
         // Recording mode is the first thing in Settings: it is on screen without scrolling, colours are not.
         XCTAssertTrue(app.buttons["mode-steady"].isHittable)

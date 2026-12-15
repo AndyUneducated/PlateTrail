@@ -36,6 +36,10 @@ public struct SightingSnapshot: Sendable, Equatable, Identifiable {
     public var confidence: Double
     public var coordinate: Coordinate?
     public var image: Data?
+    /// The number was typed or corrected by a person.
+    public var enteredByHand: Bool = false
+    /// Postal code of the state named on the plate, when it was read.
+    public var state: String?
 
     /// A picture of a plate whose number has not been read.
     public var isPictureOnly: Bool { text.isEmpty }
@@ -57,6 +61,8 @@ public enum StoreError: Error, Equatable {
     case tripAlreadyEnded(UUID)
     case noSuchSighting(UUID)
     case alreadyHasText(UUID)
+    /// The text is not something a plate could say: it must be 1 to 12 capital letters and digits.
+    case notAPlateNumber(String)
 }
 
 /// All reading and writing of trips. Every change is saved before the call returns,
@@ -160,6 +166,45 @@ public actor PlateStore {
         return .resolved
     }
 
+    /// Tidies what a person typed into a plate number: capitals, no spaces or dashes. Nil if nothing usable is left.
+    public static func plateNumber(fromTyped text: String) -> String? {
+        let cleaned = text.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        guard (1...12).contains(cleaned.count), cleaned.count == text.filter({ !" -·.".contains($0) }).count else { return nil }
+        return cleaned
+    }
+
+    /// A person corrects a number, or types the number for a picture nothing could read.
+    /// If the trip already holds that number, the two entries become one.
+    @discardableResult
+    public func correct(_ id: UUID, to typed: String) throws -> RecordOutcome {
+        guard let text = Self.plateNumber(fromTyped: typed) else { throw StoreError.notAPlateNumber(typed) }
+        var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
+        if let existing = sighting.trip?.sightings.first(where: { $0.text == text && $0.id != id }) {
+            existing.count += max(1, sighting.count)
+            existing.firstSeenAt = min(existing.firstSeenAt, sighting.firstSeenAt)
+            existing.lastSeenAt = max(existing.lastSeenAt, sighting.lastSeenAt)
+            let outcome = RecordOutcome.merged(into: existing.id, count: existing.count)
+            modelContext.delete(sighting)
+            try modelContext.save()
+            return outcome
+        }
+        sighting.text = text
+        sighting.enteredByHand = true
+        try modelContext.save()
+        return .resolved
+    }
+
+    /// Notes which state a plate in a trip is from, once the name on it has been read. Returns false if the trip has no such plate.
+    @discardableResult
+    public func setState(_ state: String, forPlate text: String, in tripID: UUID) throws -> Bool {
+        guard let sighting = try trip(tripID).sightings.first(where: { $0.text == text && !text.isEmpty }) else { return false }
+        sighting.state = state
+        try modelContext.save()
+        return true
+    }
+
     public func deleteSighting(_ id: UUID) throws {
         var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1
@@ -192,7 +237,7 @@ public actor PlateStore {
         try trip(tripID).sightings.sorted { ($0.firstSeenAt, $0.text) < ($1.firstSeenAt, $1.text) }.map {
             SightingSnapshot(id: $0.id, text: $0.text, firstSeenAt: $0.firstSeenAt, lastSeenAt: $0.lastSeenAt, count: $0.count,
                              confidence: $0.confidence,
-                             coordinate: Self.coordinate($0), image: includingImages ? $0.image : nil)
+                             coordinate: Self.coordinate($0), image: includingImages ? $0.image : nil, enteredByHand: $0.enteredByHand, state: $0.state)
         }
     }
 

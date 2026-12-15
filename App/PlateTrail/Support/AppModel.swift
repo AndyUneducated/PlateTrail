@@ -31,6 +31,19 @@ final class AppModel {
         await refresh()
     }
 
+    /// Returns whether the number was accepted.
+    func correct(_ id: UUID, to typed: String) async -> Bool {
+        do {
+            try await store.correct(id, to: typed)
+            await refresh()
+            return true
+        } catch {
+            notice = Notice(title: String(localized: "That isn't a plate number"),
+                            message: String(localized: "Use 1 to 12 letters and digits. Spaces and dashes are ignored."))
+            return false
+        }
+    }
+
     func deleteSighting(_ id: UUID) async {
         try? await store.deleteSighting(id)
         await refresh()

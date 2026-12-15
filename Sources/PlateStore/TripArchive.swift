@@ -30,6 +30,10 @@ public struct TripArchive: Codable, Sendable, Equatable {
         public var horizontalAccuracy: Double?
         /// JPEG; JSON coding stores it as Base64.
         public var image: Data?
+        /// True when a person typed or corrected the number. Absent in older files.
+        public var enteredByHand: Bool?
+        /// Postal code of the state named on the plate. Absent in older files and when not read.
+        public var state: String?
     }
 
     public var formatVersion: Int
@@ -103,6 +107,9 @@ public struct TripArchive: Codable, Sendable, Equatable {
                     guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { throw Failure.invalid("a location is off the map") }
                 }
                 if let accuracy = sighting.horizontalAccuracy, !(accuracy >= 0 && accuracy.isFinite) { throw Failure.invalid("a location accuracy is impossible") }
+                if let state = sighting.state {
+                    guard state.count == 2, state.allSatisfy({ $0.isASCII && $0.isUppercase }) else { throw Failure.invalid("a state code is not two capital letters") }
+                }
                 if let image = sighting.image {
                     guard image.count <= Self.maximumImageSize else { throw Failure.invalid("a plate picture is too large") }
                     guard image.starts(with: [0xFF, 0xD8]) else { throw Failure.invalid("a plate picture is not a JPEG") }
@@ -132,7 +139,7 @@ extension PlateStore {
                                      sightings: trip.sightings.sorted { ($0.firstSeenAt, $0.text) < ($1.firstSeenAt, $1.text) }.map {
                 TripArchive.ArchivedSighting(text: $0.text, firstSeenAt: $0.firstSeenAt, lastSeenAt: $0.lastSeenAt, count: $0.count,
                                              confidence: $0.confidence, latitude: $0.latitude, longitude: $0.longitude,
-                                             horizontalAccuracy: $0.horizontalAccuracy, image: $0.image)
+                                             horizontalAccuracy: $0.horizontalAccuracy, image: $0.image, enteredByHand: $0.enteredByHand ? true : nil, state: $0.state)
             })
         })
     }
@@ -153,6 +160,8 @@ extension PlateStore {
                 let sighting = Sighting(text: item.text, firstSeenAt: item.firstSeenAt, lastSeenAt: item.lastSeenAt, count: item.count,
                                         confidence: item.confidence, latitude: item.latitude, longitude: item.longitude,
                                         horizontalAccuracy: item.horizontalAccuracy, image: item.image)
+                sighting.enteredByHand = item.enteredByHand ?? false
+                sighting.state = item.state
                 modelContext.insert(sighting)
                 sighting.trip = trip
             }

@@ -35,6 +35,10 @@ public final class Sighting {
     public var latitude: Double?
     public var longitude: Double?
     public var horizontalAccuracy: Double?
+    /// Postal code of the US state named on the plate, e.g. "CA". Nil when it could not be read.
+    public var state: String?
+    /// True when a person typed or corrected the number, so it is theirs and not a reading.
+    public var enteredByHand: Bool = false
     /// Small JPEG of the rectified plate.
     @Attribute(.externalStorage) public var image: Data?
     public var trip: Trip?

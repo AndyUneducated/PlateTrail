@@ -58,6 +58,24 @@ public struct PlateTextRecognizer: ContentRecognizer {
         return PlateRead(text: first.text, confidence: first.confidence, quad: region.quad)
     }
 
+    /// The state named on the plate in this region, read from the smaller print around the number.
+    /// The print is small: this only works when the plate is large in the picture.
+    public func state(of region: Region, in frame: Frame) async throws -> USState? {
+        // A taller crop than for the number, because the state's name is a fraction of the number's height.
+        guard let crop = PerspectiveCropper.crop(region.quad.scaled(width: 1.08, height: 1.12).clampedToImage, from: frame.pixelBuffer, outputHeight: 420) else { return nil }
+        return try await state(in: crop)
+    }
+
+    /// The state named in an already rectified picture of a plate.
+    public func state(in crop: CGImage) async throws -> USState? {
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.minimumTextHeightFraction = 0.04
+        let lines = try await request.perform(on: crop).compactMap { $0.topCandidates(1).first?.string }
+        return StateNameMatcher.state(inLines: lines)
+    }
+
     /// Everything text recognition sees in a rectified crop, for diagnosis: text, height, width and left edge as fractions of the crop.
     public func describe(_ region: Region, in frame: Frame) async throws -> [String] {
         guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { return ["no crop"] }

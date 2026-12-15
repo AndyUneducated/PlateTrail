@@ -50,10 +50,8 @@ struct SettingsView: View {
 
             // 2. Which camera: changes between town and highway.
             Section {
-                Picker("Camera", selection: $settings.lens) {
-                    ForEach(Lens.allCases) { Text($0.displayName).tag($0) }
-                }
-                .pickerStyle(.inline).labelsHidden()
+                LensPicker(selection: $settings.lens)
+                    .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16))
             } header: { Text("Camera") } footer: {
                 Text("A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes.")
             }
@@ -131,6 +129,77 @@ struct SettingsView: View {
         .sheet(item: $explaining) { mode in
             ModeExplanation(mode: mode)
                 .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+/// Three round buttons, as in the Camera app, with what each choice trades away shown underneath.
+private struct LensPicker: View {
+    @Binding var selection: Lens
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 16) {
+                ForEach(Lens.allCases) { lens in
+                    let chosen = lens == selection
+                    Button {
+                        withAnimation(.snappy(duration: 0.25)) { selection = lens }
+                    } label: {
+                        Text(chosen ? "\(lens.factor)×" : lens.factor)
+                            .font(.system(size: chosen ? 19 : 15, weight: chosen ? .semibold : .regular, design: .monospaced))
+                            .foregroundStyle(Color(chosen ? theme.onAccent : theme.primaryText))
+                            .frame(width: chosen ? 62 : 46, height: chosen ? 62 : 46)
+                            .background(Color(chosen ? theme.accent : theme.background), in: Circle())
+                            .overlay(Circle().strokeBorder(Color(theme.secondaryText).opacity(chosen ? 0 : 0.35), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(lens.title))
+                    .accessibilityIdentifier("lens-\(lens.rawValue)")
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+            .frame(height: 64)
+
+            VStack(spacing: 4) {
+                Text(selection.title).font(.body.weight(.medium)).foregroundStyle(Color(theme.primaryText))
+                Text(selection.hint).font(.footnote).foregroundStyle(Color(theme.secondaryText))
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 34, alignment: .top)
+            }
+
+            // The trade made plain: more reach, less width.
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                GridRow {
+                    Text("Reading distance").font(.caption).foregroundStyle(Color(theme.secondaryText))
+                    Meter(fraction: Double(selection.reachMetres) / 36)
+                    Text("about \(selection.reachMetres) m").font(.system(.caption, design: .monospaced)).foregroundStyle(Color(theme.primaryText))
+                        .gridColumnAlignment(.trailing)
+                }
+                GridRow {
+                    Text("Width of view").font(.caption).foregroundStyle(Color(theme.secondaryText))
+                    Meter(fraction: [1: 0.3, 2: 0.62, 3: 1.0][selection.lanes] ?? 1)
+                    Text("\(selection.lanes) lanes").font(.system(.caption, design: .monospaced)).foregroundStyle(Color(theme.primaryText))
+                        .gridColumnAlignment(.trailing)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private struct Meter: View {
+        let fraction: Double
+        @Environment(\.theme) private var theme
+        var body: some View {
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(theme.background))
+                    Capsule().fill(Color(theme.accent)).frame(width: max(6, proxy.size.width * fraction))
+                }
+            }
+            .frame(height: 6)
+            .animation(.snappy(duration: 0.25), value: fraction)
         }
     }
 }

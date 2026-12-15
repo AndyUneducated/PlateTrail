@@ -1,5 +1,6 @@
 import AppCore
 import MapKit
+import PlateKit
 import PlateStore
 import SwiftUI
 
@@ -98,6 +99,13 @@ struct SightingRow: View {
             } else {
                 Text(sighting.text).font(.system(.title3, design: .monospaced).weight(.semibold)).foregroundStyle(Color(theme.primaryText))
             }
+            if let state = sighting.state {
+                Text(state).font(.system(.caption, design: .monospaced).weight(.semibold))
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(Color(theme.accent).opacity(0.18), in: RoundedRectangle(cornerRadius: 4))
+                    .foregroundStyle(Color(theme.accent))
+                    .accessibilityLabel(Text(USState.named(state)?.name ?? state))
+            }
             if sighting.count > 1 {
                 Text("×\(sighting.count)").font(.caption).foregroundStyle(Color(theme.secondaryText))
             }
@@ -124,6 +132,8 @@ struct SightingDetailView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
+    @State private var editing = false
+    @State private var typed = ""
 
     var body: some View {
         List {
@@ -155,9 +165,22 @@ struct SightingDetailView: View {
                     LabeledContent("Last seen") { Text(sighting.lastSeenAt, format: .dateTime.hour().minute().second()) }
                     LabeledContent("Times seen") { Text("\(sighting.count)") }
                 }
-                if !sighting.isPictureOnly {
+                if let state = sighting.state {
+                    LabeledContent("State") { Text(USState.named(state)?.name ?? state) }
+                }
+                if sighting.enteredByHand {
+                    LabeledContent("Number") { Text("Entered by you") }
+                } else if !sighting.isPictureOnly {
                     LabeledContent("Confidence") { Text(sighting.confidence, format: .percent.precision(.fractionLength(0))) }
                 }
+                // The picture is the evidence; the number is only a reading of it, and a reading can be wrong.
+                Button {
+                    typed = sighting.text
+                    editing = true
+                } label: {
+                    Label(sighting.isPictureOnly ? "Enter the number" : "Correct the number", systemImage: "pencil")
+                }
+                .accessibilityIdentifier("editNumber")
             }
             .listRowBackground(Color(theme.panel))
             if let coordinate = sighting.coordinate {
@@ -176,6 +199,17 @@ struct SightingDetailView: View {
         .background(Color(theme.background))
         .navigationTitle(sighting.isPictureOnly ? String(localized: "Unread plate") : sighting.text)
         .navigationBarTitleDisplayMode(.inline)
+        .alert(sighting.isPictureOnly ? "Enter the number" : "Correct the number", isPresented: $editing) {
+            TextField("7ABC123", text: $typed)
+                .textInputAutocapitalization(.characters).autocorrectionDisabled().font(.system(.body, design: .monospaced))
+            Button("Save") { Task { if await model.correct(sighting.id, to: typed) { dismiss() } } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Type what the plate in the picture says.")
+        }
+        .alert(model.notice?.title ?? "", isPresented: .constant(model.notice != nil), presenting: model.notice) { _ in
+            Button("OK") { model.notice = nil }
+        } message: { Text($0.message) }
         .toolbar {
             if sighting.isPictureOnly {
                 ToolbarItem(placement: .topBarTrailing) {
