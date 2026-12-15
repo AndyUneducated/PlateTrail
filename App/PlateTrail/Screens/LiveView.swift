@@ -66,6 +66,7 @@ private struct StatusPanel: View {
     let landscape: Bool
     @Environment(RecognitionSession.self) private var session
     @Environment(LocationProvider.self) private var location
+    @Environment(AppSettings.self) private var settings
     @Environment(\.theme) private var theme
 
     var body: some View {
@@ -83,6 +84,12 @@ private struct StatusPanel: View {
                 Text("\(session.plateCount)").font(.system(size: 40, weight: .semibold, design: .monospaced))
                     .foregroundStyle(Color(theme.accent)).contentTransition(.numericText()).accessibilityIdentifier("plateCount")
                 Text("plates").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+            }
+            if settings.showPerformance {
+                let p = session.performance
+                Text(String(format: "%.0f fps · find %.0f ms · read %.0f ms\n%d regions · %d reads · %@", p.framesPerSecond, p.detectMilliseconds, p.readMilliseconds, p.regions, p.reads, session.detectorName))
+                    .font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(theme.secondaryText))
+                    .accessibilityIdentifier("performance")
             }
             if session.thermalThrottled {
                 Label("Phone is warm, reading slower", systemImage: "thermometer.high").font(.caption).foregroundStyle(Color(theme.warning))

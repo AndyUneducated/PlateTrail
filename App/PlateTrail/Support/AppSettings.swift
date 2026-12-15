@@ -31,6 +31,8 @@ final class AppSettings {
     var sound: ConfirmationSound { didSet { defaults.set(sound.rawValue, forKey: "sound") } }
     var haptics: Bool { didSet { defaults.set(haptics, forKey: "haptics") } }
     var lens: Lens { didSet { defaults.set(lens.rawValue, forKey: "lens") } }
+    /// Shows frame rate and timings on the live screen, for tuning on a real phone.
+    var showPerformance: Bool { didSet { defaults.set(showPerformance, forKey: "showPerformance") } }
 
     @ObservationIgnored private let defaults: UserDefaults
 
@@ -41,6 +43,7 @@ final class AppSettings {
         sound = defaults.string(forKey: "sound").flatMap(ConfirmationSound.init) ?? .tick
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         lens = defaults.string(forKey: "lens").flatMap(Lens.init) ?? .wide2x
+        showPerformance = defaults.object(forKey: "showPerformance") as? Bool ?? true
     }
 
     var colorScheme: ColorScheme? {

@@ -36,12 +36,24 @@ where Votes.Reading == Recognizer.Content {
     private var seenKeys: Set<Key> = []
     /// Consecutive failed reads per track, and the frame count before the next attempt.
     private var misses: [TrackID: (count: Int, wait: Int)] = [:]
-    /// At most this many unsettled regions are read per frame, largest first, to bound the work.
-    public var maximumReadsPerFrame = 4
+    /// At most this many unsettled regions are read per frame, largest first, to bound the work. They are read at the same time.
+    public var maximumReadsPerFrame = 8
+    private let makeVotes: @Sendable () -> Votes
+
+    /// What the last frame cost.
+    public struct Stats: Sendable, Equatable {
+        public var regions = 0
+        public var reads = 0
+        public var detectMilliseconds = 0.0
+        public var readMilliseconds = 0.0
+    }
+    public private(set) var lastStats = Stats()
 
     /// - Parameter key: what makes two results the same thing, so the second sighting is not confirmed again.
     public init(detector: Detector, recognizer: Recognizer, votes: Votes.Type = Votes.self, tracker: RegionTracker = RegionTracker(),
+                makeVotes: @escaping @Sendable () -> Votes = { Votes() },
                 key: @escaping @Sendable (Votes.Result) -> Key) {
+        self.makeVotes = makeVotes
         self.detector = detector
         self.recognizer = recognizer
         self.tracker = tracker
@@ -58,29 +70,52 @@ where Votes.Reading == Recognizer.Content {
     }
 
     public func process(_ frame: Frame) async throws -> [PipelineEvent<Votes.Result>] {
+        let clock = ContinuousClock()
+        let started = clock.now
         let regions = try await detector.detect(in: frame)
+        let detected = clock.now
         let (matched, lost) = tracker.update(with: regions, at: frame.time)
-        var events: [PipelineEvent<Votes.Result>] = []
-        var reads = 0
+        let ordered = matched.sorted { $0.quad.boundingBox.width > $1.quad.boundingBox.width }
 
-        for track in matched.sorted(by: { $0.quad.boundingBox.width > $1.quad.boundingBox.width }) {
+        // Decide what to read this frame. Something that keeps yielding nothing readable is probably not what
+        // we are looking for: it is tried less and less often, so reading effort goes to the regions that pay off.
+        var toRead: [Track] = []
+        for track in ordered where settled[track.id] == nil {
+            let backoff = misses[track.id] ?? (0, 0)
+            if backoff.wait > 0 {
+                misses[track.id] = (backoff.count, backoff.wait - 1)
+            } else if toRead.count < maximumReadsPerFrame {
+                toRead.append(track)
+            }
+        }
+
+        // Read them all at once.
+        let recognizer = self.recognizer
+        var readings: [TrackID: Recognizer.Content?] = [:]
+        try await withThrowingTaskGroup(of: (TrackID, Recognizer.Content?).self) { group in
+            for track in toRead {
+                group.addTask {
+                    (track.id, try await recognizer.recognize(Region(quad: track.quad, confidence: track.confidence), in: frame))
+                }
+            }
+            for try await (id, reading) in group { readings[id] = reading }
+        }
+        lastStats = Stats(regions: regions.count, reads: toRead.count,
+                          detectMilliseconds: Self.milliseconds(detected - started), readMilliseconds: Self.milliseconds(clock.now - detected))
+
+        var events: [PipelineEvent<Votes.Result>] = []
+        for track in ordered {
             if let result = settled[track.id] {
                 events.append(.recorded(track.id, track.quad, result))
                 continue
             }
-            var aggregate = votes[track.id] ?? Votes()
-            // Something that keeps yielding nothing readable is probably not what we are looking for:
-            // try it less and less often, so reading effort goes to the regions that pay off.
-            let backoff = misses[track.id] ?? (0, 0)
-            if backoff.wait > 0 {
-                misses[track.id] = (backoff.count, backoff.wait - 1)
-            } else if reads < maximumReadsPerFrame {
-                reads += 1
-                if let reading = try await recognizer.recognize(Region(quad: track.quad, confidence: track.confidence), in: frame) {
+            var aggregate = votes[track.id] ?? makeVotes()
+            if let attempted = readings[track.id] {
+                if let reading = attempted {
                     aggregate.add(reading)
                     misses[track.id] = nil
                 } else {
-                    let count = backoff.count + 1
+                    let count = (misses[track.id]?.count ?? 0) + 1
                     misses[track.id] = (count, min(15, (1 << min(count, 4)) - 1))
                 }
             }
@@ -104,6 +139,10 @@ where Votes.Reading == Recognizer.Content {
             events.append(.lost(id))
         }
         return events
+    }
+
+    private static func milliseconds(_ duration: Duration) -> Double {
+        Double(duration.components.seconds) * 1000 + Double(duration.components.attoseconds) / 1e15
     }
 
     /// Forgets every track and every known result.

@@ -35,21 +35,23 @@ public struct PlateTextRecognizer: ContentRecognizer {
         }
         guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight),
               let first = try await read(crop) else { return nil }
-        if let height = config.secondOpinionHeight {
-            var wider = region.quad
-            if let padding = config.secondOpinionPadding {
-                let box = region.quad.boundingBox
-                wider = Quad(rect: box.insetBy(dx: -box.width * padding, dy: -box.height * padding).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)))
-            }
-            guard let other = PerspectiveCropper.crop(wider, from: frame.pixelBuffer, outputHeight: height),
-                  try await read(other)?.text == first.text else { return nil }
+        // The further readings are independent of each other, so they run at the same time.
+        let buffer = frame.pixelBuffer
+        let box = region.quad.boundingBox
+        let wide: Quad? = config.secondOpinionHeight.map { _ in
+            guard let padding = config.secondOpinionPadding else { return region.quad }
+            return Quad(rect: box.insetBy(dx: -box.width * padding, dy: -box.height * padding).intersection(CGRect(x: 0, y: 0, width: 1, height: 1)))
         }
-        if let inset = config.trimmedOpinionInset {
-            let box = region.quad.boundingBox
-            let trimmed = Quad(rect: box.insetBy(dx: box.width * inset, dy: 0))
-            guard let other = PerspectiveCropper.crop(trimmed, from: frame.pixelBuffer, outputHeight: config.cropHeight),
-                  try await read(other)?.text == first.text else { return nil }
-        }
+        let trimmed: Quad? = config.trimmedOpinionInset.map { Quad(rect: box.insetBy(dx: box.width * $0, dy: 0)) }
+        let wideCrop = wide.flatMap { quad in config.secondOpinionHeight.flatMap { PerspectiveCropper.crop(quad, from: buffer, outputHeight: $0) } }
+        let trimmedCrop = trimmed.flatMap { PerspectiveCropper.crop($0, from: buffer, outputHeight: config.cropHeight) }
+        if wide != nil, wideCrop == nil { return nil }
+        if trimmed != nil, trimmedCrop == nil { return nil }
+        async let wideText = wideCrop.asyncMap { try await self.read($0)?.text }
+        async let trimmedText = trimmedCrop.asyncMap { try await self.read($0)?.text }
+        let (second, third) = try await (wideText, trimmedText)
+        if wide != nil, second != first.text { return nil }
+        if trimmed != nil, third != first.text { return nil }
         if config.secondOpinionFast == true {
             guard try await read(crop, level: .fast)?.text == first.text else { return nil }
         }
@@ -88,5 +90,13 @@ public struct PlateTextRecognizer: ContentRecognizer {
               let text = USPlateValidator.normalize(candidate.string, config: config)
         else { return nil }
         return (text, candidate.confidence)
+    }
+}
+
+private extension Optional where Wrapped: Sendable {
+    /// Like `flatMap`, for a transform that awaits.
+    func asyncMap<T: Sendable>(_ transform: @Sendable (Wrapped) async throws -> T?) async rethrows -> T? {
+        guard let value = self else { return nil }
+        return try await transform(value)
     }
 }

@@ -52,6 +52,17 @@ final class RecognitionSession {
     private(set) var lensSmudged = false
     private(set) var detectorName = ""
 
+    /// Smoothed cost of recent frames, shown when the performance display is on.
+    struct Performance: Equatable {
+        var framesPerSecond = 0.0
+        var detectMilliseconds = 0.0
+        var readMilliseconds = 0.0
+        var regions = 0
+        var reads = 0
+    }
+    private(set) var performance = Performance()
+    @ObservationIgnored private var lastFrameInstant: ContinuousClock.Instant?
+
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var tripID: UUID?
     @ObservationIgnored private var smoothers: [TrackID: QuadSmoother] = [:]
@@ -79,7 +90,7 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
-        overlays = []; flights = []; recent = []; plateCount = 0; smoothers = [:]
+        overlays = []; flights = []; recent = []; plateCount = 0; smoothers = [:]; performance = Performance(); lastFrameInstant = nil
         task = Task { await run() }
     }
 
@@ -168,6 +179,19 @@ final class RecognitionSession {
                 }
                 let events = try await pipeline.process(frame)
                 await apply(events, frame: frame, trip: trip)
+                let stats = await pipeline.lastStats
+                let now = ContinuousClock.now
+                if let last = lastFrameInstant {
+                    let seconds = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
+                    let rate = seconds > 0 ? 1 / seconds : 0
+                    // Smoothed, so the numbers can be read.
+                    performance.framesPerSecond += (rate - performance.framesPerSecond) * 0.15
+                    performance.detectMilliseconds += (stats.detectMilliseconds - performance.detectMilliseconds) * 0.15
+                    performance.readMilliseconds += (stats.readMilliseconds - performance.readMilliseconds) * 0.15
+                }
+                performance.regions = stats.regions
+                performance.reads = stats.reads
+                lastFrameInstant = now
                 // When hot, leave gaps between frames so the phone can cool.
                 if hot { try await Task.sleep(for: .milliseconds(120)) }
             }

@@ -53,6 +53,7 @@ private func frame(squareAt origin: CGPoint?, size: CGSize = CGSize(width: 120, 
         var settings = AttentiveRegionDetector<BrightSquareDetector>.Settings()
         settings.glanceEvery = 1_000_000   // only the tile scan can find it
         settings.scanTilesPerFrame = 4
+        settings.runBudget = 4
         let detector = AttentiveRegionDetector(base: base, settings: settings)
         var firstSeen: Int?
         var seenAfter = 0, framesAfter = 0
@@ -71,7 +72,7 @@ private func frame(squareAt origin: CGPoint?, size: CGSize = CGSize(width: 120, 
         let detector = AttentiveRegionDetector(base: base)
         for index in 0..<30 { _ = try await detector.detect(in: frame(squareAt: CGPoint(x: 1800, y: 1200), time: Double(index) / 30)) }
         // Scanning every full-size tile of a 4K frame every frame would be about 50 runs per frame.
-        #expect(Double(base.runs) / 30 < 6)
+        #expect(Double(base.runs) / 30 <= 9)
     }
 
     @Test func aLargeThingIsFoundByTheGlanceAtOnce() async throws {
@@ -89,7 +90,7 @@ private func frame(squareAt origin: CGPoint?, size: CGSize = CGSize(width: 120, 
         for index in 12..<24 { last = try await detector.detect(in: frame(squareAt: nil, time: Double(index) / 30)) }
         #expect(last.isEmpty)
         let runs = await detector.lastRunCount
-        #expect(runs <= 3, "nothing is being followed any more")
+        #expect(runs <= 9, "nothing is being followed any more; only the budgeted scan remains")
     }
 
     @Test func theFollowedPositionTracksTheThing() async throws {
@@ -104,3 +105,70 @@ private func frame(squareAt origin: CGPoint?, size: CGSize = CGSize(width: 120, 
     }
 }
 
+
+/// Finds every bright rectangle on a dark frame and counts how often it is asked.
+private final class ManySquaresDetector: RegionDetector, @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var runs: Int { lock.withLock { count } }
+
+    func detect(in frame: Frame) async throws -> [Region] {
+        lock.withLock { count += 1 }
+        let buffer = frame.pixelBuffer
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer), stride = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+        func bright(_ x: Int, _ y: Int) -> Bool { x >= 0 && y >= 0 && x < width && y < height && bytes[y * stride + x * 4 + 1] > 200 }
+        var regions: [Region] = []
+        // A top-left corner is a bright pixel with dark above and to the left.
+        for y in 0..<height {
+            for x in 0..<width where bright(x, y) && !bright(x - 1, y) && !bright(x, y - 1) {
+                var right = x, bottom = y
+                while bright(right + 1, y) { right += 1 }
+                while bright(x, bottom + 1) { bottom += 1 }
+                regions.append(Region(quad: Quad(rect: CGRect(x: CGFloat(x) / CGFloat(width), y: CGFloat(y) / CGFloat(height),
+                                                              width: CGFloat(right - x + 1) / CGFloat(width), height: CGFloat(bottom - y + 1) / CGFloat(height))), confidence: 1))
+            }
+        }
+        return regions
+    }
+}
+
+@Suite struct AttentiveCrowdTests {
+    /// Eight rectangles in two rows, like plates on cars stopped at a light.
+    func crowd(time: Double) -> Frame {
+        let buffer = VideoWriter.solid(width: 3840, height: 2160, gray: 20)
+        CVPixelBufferLockBaseAddress(buffer, [])
+        let stride = CVPixelBufferGetBytesPerRow(buffer)
+        let bytes = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+        for row in 0..<2 {
+            for column in 0..<4 {
+                let ox = 700 + column * 640, oy = 1100 + row * 420
+                for y in oy..<(oy + 60) { for x in ox..<(ox + 120) { for c in 0..<3 { bytes[y * stride + x * 4 + c] = 255 } } }
+            }
+        }
+        CVPixelBufferUnlockBaseAddress(buffer, [])
+        return Frame(pixelBuffer: buffer, time: time)
+    }
+
+    @Test func aCrowdIsAllFoundAndThenAllFollowedEveryFrame() async throws {
+        let base = ManySquaresDetector()
+        let detector = AttentiveRegionDetector(base: base)
+        var counts: [Int] = []
+        for index in 0..<30 { counts.append(try await detector.detect(in: crowd(time: Double(index) / 30)).count) }
+        #expect(counts.last == 8)
+        #expect(counts.suffix(10).allSatisfy { $0 == 8 }, "all eight are seen in every later frame: \\(counts)")
+        #expect((counts.firstIndex(of: 8) ?? 99) < 20)
+    }
+
+    @Test func followingACrowdStaysWithinAFewRunsPerFrame() async throws {
+        let base = ManySquaresDetector()
+        let detector = AttentiveRegionDetector(base: base)
+        for index in 0..<30 { _ = try await detector.detect(in: crowd(time: Double(index) / 30)) }
+        let before = base.runs
+        for index in 30..<40 { _ = try await detector.detect(in: crowd(time: Double(index) / 30)) }
+        // Eight regions followed, a glance some frames, at least two scan tiles: about a dozen runs, never one per tile.
+        #expect(Double(base.runs - before) / 10 <= 13)
+    }
+}

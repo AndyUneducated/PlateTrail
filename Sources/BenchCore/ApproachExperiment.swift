@@ -22,14 +22,15 @@ public enum ApproachExperiment {
 
     public static func run(directory: URL, truth: [StillExperiment.Truth], config: PlateConfig,
                            makeDetector: @Sendable () async throws -> any RegionDetector,
-                           frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7) async throws -> [Outcome] {
+                           minimumReadings: Int = PlateVoter.minimumReadings, frames: Int = 75, from startWidth: Double = 60, to endWidth: Double = 320, seed: UInt64 = 7) async throws -> [Outcome] {
         var outcomes: [Outcome] = []
         var generator = SplitMix(state: seed)
         for item in truth {
             guard let image = StillExperiment.load(directory.appendingPathComponent(item.file)) else { continue }
             let nativePlateWidth = item.width / StillExperiment.textToPlateWidth
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-                detector: AnyRegionDetector(try await makeDetector()), recognizer: PlateTextRecognizer(config: config), key: \.text)
+                detector: AnyRegionDetector(try await makeDetector()), recognizer: PlateTextRecognizer(config: config),
+                makeVotes: { PlateVoter(minimumReadings: minimumReadings) }, key: \.text)
             var outcome = Outcome(file: item.file, confirmed: [], correct: false, wrong: false, widthAtConfirmation: nil, frames: 0)
             let text = CGRect(x: item.x, y: item.y, width: item.width, height: item.height)
             for index in 0..<frames {

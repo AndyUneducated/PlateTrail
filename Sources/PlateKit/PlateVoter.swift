@@ -16,8 +16,10 @@ public struct ConfirmedPlate: Sendable, Equatable {
 /// A single frame can read 8 as B or 1 as I. Nothing is corrected by rule; instead each position must be
 /// read the same way by a clear majority of frames before the plate counts.
 public struct PlateVoter: Aggregator {
-    /// Readings of the winning length needed before a decision.
+    /// Readings of the winning length needed before a decision, unless told otherwise.
     public static let minimumReadings = 5
+    /// Readings needed by this voter.
+    public let minimumReadings: Int
     /// Share of readings that must agree at every character position.
     public static let minimumAgreement = 0.8
     /// The winning length must account for at least this share of all readings.
@@ -27,7 +29,14 @@ public struct PlateVoter: Aggregator {
 
     private var readings: [PlateRead] = []
 
-    public init() {}
+    public init() {
+        minimumReadings = Self.minimumReadings
+    }
+
+    /// - Parameter minimumReadings: how many agreeing frames settle a plate. Fewer records sooner; more is safer.
+    public init(minimumReadings: Int) {
+        self.minimumReadings = max(1, minimumReadings)
+    }
 
     public mutating func add(_ reading: PlateRead) {
         readings.append(reading)
@@ -36,14 +45,14 @@ public struct PlateVoter: Aggregator {
 
     public var progress: Double {
         guard let tally = tally() else { return 0 }
-        let count = min(1, Double(tally.count) / Double(Self.minimumReadings))
+        let count = min(1, Double(tally.count) / Double(minimumReadings))
         let agreement = min(1, tally.weakest / Self.minimumAgreement)
         return count * agreement
     }
 
     public var result: ConfirmedPlate? {
         guard let tally = tally(), let last = readings.last,
-              tally.count >= Self.minimumReadings,
+              tally.count >= minimumReadings,
               tally.weakest >= Self.minimumAgreement,
               Double(tally.count) / Double(readings.count) >= Self.minimumLengthShare
         else { return nil }

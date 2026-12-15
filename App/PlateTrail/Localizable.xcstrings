@@ -541,6 +541,26 @@
     }
    }
   },
+  "Show performance": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "显示性能数据"
+     }
+    }
+   }
+  },
+  "Shows frame rate and timings on the live screen.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "在识别页显示帧率和各环节耗时。"
+     }
+    }
+   }
+  },
   "Shutter": {
    "localizations": {
     "zh-Hans": {

@@ -44,6 +44,13 @@ enum TileRunner {
     }
 }
 
+/// One look at part of the frame that serves one or more known regions.
+struct FollowWindow {
+    var rect: CGRect
+    var shrink: CGFloat
+    var members: [Int]
+}
+
 /// Searches a large frame in real time by not looking everywhere at once.
 ///
 /// Each frame it does three things with a base detector that works on small images:
@@ -56,14 +63,17 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
     public struct Settings: Sendable {
         /// Side of the square the base detector is shown, in pixels.
         public var tile: CGFloat = 608
-        /// Full-size tiles scanned per frame.
+        /// Full-size tiles scanned per frame, at least.
         public var scanTilesPerFrame = 2
+        /// Detector runs to aim for per frame. Whatever following and glancing leave unused goes to scanning,
+        /// so an empty road is searched faster than a busy one.
+        public var runBudget = 8
         /// The shrunk whole-frame glance happens every this many frames.
         public var glanceEvery = 3
         /// How much the frame is shrunk for the glance.
         public var glanceShrink: CGFloat = 3
         /// At most this many known regions are followed.
-        public var maximumFollowed = 6
+        public var maximumFollowed = 12
         /// A known region not found again this many frames in a row is forgotten.
         public var patience = 3
         /// Only this part of the frame is searched, normalized, top-left origin.
@@ -92,23 +102,36 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         var found: [Region] = []
         var runs = 0
 
-        // 1. Follow what is already known.
-        var stillKnown: [(region: Region, misses: Int)] = []
-        for item in known.prefix(settings.maximumFollowed) {
+        // 1. Follow what is already known. Regions near each other and of similar size share one window,
+        //    so a line of cars costs a few looks, not one per car.
+        var windows: [FollowWindow] = []
+        let followed = Array(known.prefix(settings.maximumFollowed))
+        for (index, item) in followed.enumerated() {
             let box = item.region.quad.boundingBox
             let pixels = CGRect(x: box.minX * size.width, y: box.minY * size.height, width: box.width * size.width, height: box.height * size.height)
             // A window in which the region takes up about a third of the width, so there is room for it to move.
             let shrink = max(1, (max(pixels.width, pixels.height * 2) * 3 / settings.tile).rounded(.up))
+            if let shared = windows.firstIndex(where: { $0.shrink == shrink && $0.rect.insetBy(dx: $0.rect.width * 0.12, dy: $0.rect.height * 0.12).contains(pixels) }) {
+                windows[shared].members.append(index)
+                continue
+            }
             let side = settings.tile * shrink
-            let window = CGRect(x: pixels.midX - side / 2, y: pixels.midY - side / 2, width: side, height: side)
+            windows.append(FollowWindow(rect: CGRect(x: pixels.midX - side / 2, y: pixels.midY - side / 2, width: side, height: side), shrink: shrink, members: [index]))
+        }
+        var stillKnown: [(region: Region, misses: Int)] = []
+        for window in windows {
             // A known region that now reaches the window's edge has outgrown the window; the glance will pick it up whole.
-            let seen = try await TileRunner.run(base, on: frame, tile: window, shrink: shrink, seams: area)
+            let seen = try await TileRunner.run(base, on: frame, tile: window.rect, shrink: window.shrink, seams: area)
             runs += 1
-            if let match = seen.max(by: { $0.quad.boundingBoxIoU(item.region.quad) < $1.quad.boundingBoxIoU(item.region.quad) }),
-               sameThing(match, item.region) || hypot(match.quad.center.x - item.region.quad.center.x, match.quad.center.y - item.region.quad.center.y) < box.width {
-                stillKnown.append((match, 0))
-            } else if item.misses + 1 < settings.patience {
-                stillKnown.append((item.region, item.misses + 1))
+            for member in window.members {
+                let item = followed[member]
+                let box = item.region.quad.boundingBox
+                if let match = seen.max(by: { $0.quad.boundingBoxIoU(item.region.quad) < $1.quad.boundingBoxIoU(item.region.quad) }),
+                   sameThing(match, item.region) || hypot(match.quad.center.x - item.region.quad.center.x, match.quad.center.y - item.region.quad.center.y) < box.width {
+                    stillKnown.append((match, 0))
+                } else if item.misses + 1 < settings.patience {
+                    stillKnown.append((item.region, item.misses + 1))
+                }
             }
             for region in seen { merge(region, into: &found) }
         }
@@ -129,7 +152,8 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         let grid = TiledRegionDetector(base: base, tileSize: CGSize(width: settings.tile, height: settings.tile), overlap: 0.3,
                                        regionOfInterest: settings.regionOfInterest).tiles(for: size)
         if !grid.isEmpty {
-            for _ in 0..<min(settings.scanTilesPerFrame, grid.count) {
+            let spare = settings.runBudget - runs
+            for _ in 0..<min(max(settings.scanTilesPerFrame, spare), grid.count) {
                 let tile = grid[cursor % grid.count]
                 cursor += 1
                 for region in try await TileRunner.run(base, on: frame, tile: tile, shrink: 1, seams: area) where !found.contains(where: { sameThing($0, region) }) {

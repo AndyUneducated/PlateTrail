@@ -52,6 +52,13 @@ struct SettingsView: View {
             .listRowBackground(Color(theme.panel))
 
             Section {
+                Toggle("Show performance", isOn: $settings.showPerformance)
+            } footer: {
+                Text("Shows frame rate and timings on the live screen.")
+            }
+            .listRowBackground(Color(theme.panel))
+
+            Section {
                 LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                 Text("Plates are read on this iPhone. Nothing is uploaded. Looking at a map asks Apple for map tiles of that area.")
                     .font(.footnote).foregroundStyle(Color(theme.secondaryText))
