@@ -19,6 +19,7 @@ let package = Package(
         .target(name: "TestSupport", dependencies: ["RecognitionPipeline"], path: "Tests/Support"),
         .testTarget(name: "RecognitionPipelineTests", dependencies: ["RecognitionPipeline", "TestSupport"]),
         .testTarget(name: "PlateKitTests", dependencies: ["PlateKit", "TestSupport"]),
+        .testTarget(name: "PlateStoreTests", dependencies: ["PlateStore"]),
         .testTarget(name: "BenchCoreTests", dependencies: ["BenchCore", "TestSupport"]),
     ],
     swiftLanguageModes: [.v6]

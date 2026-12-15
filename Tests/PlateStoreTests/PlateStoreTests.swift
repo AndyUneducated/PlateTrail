@@ -1,0 +1,244 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import PlateStore
+
+private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+private let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])
+private let here = Coordinate(latitude: 37.33, longitude: -122.01, horizontalAccuracy: 8)
+
+private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try PlateStore.container()) }
+
+@Suite struct PlateStoreTests {
+    @Test func aTripCollectsPlatesInOrder() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "model-v1", at: t0)
+        #expect(try await store.record(text: "7ABC123", confidence: 0.98, image: jpeg, coordinate: here, in: trip, at: t0 + 10) == .added)
+        #expect(try await store.record(text: "KLM4821", confidence: 0.91, image: nil, coordinate: nil, in: trip, at: t0 + 20) == .added)
+        try await store.endTrip(trip, at: t0 + 60)
+
+        let sightings = try await store.sightings(in: trip)
+        #expect(sightings.map(\.text) == ["7ABC123", "KLM4821"])
+        #expect(sightings[0].coordinate == here && sightings[0].image == jpeg && sightings[0].confidence == 0.98)
+        #expect(sightings[1].coordinate == nil && sightings[1].image == nil)
+        let summary = try #require(try await store.trips().first)
+        #expect(summary.plateCount == 2 && summary.endedAt == t0 + 60 && summary.detector == "model-v1")
+    }
+
+    @Test func seeingAPlateAgainOnlyUpdatesCountAndLastSeen() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "7ABC123", confidence: 0.9, image: jpeg, coordinate: here, in: trip, at: t0 + 5)
+        let other = Coordinate(latitude: 40, longitude: -100, horizontalAccuracy: 50)
+        #expect(try await store.record(text: "7ABC123", confidence: 0.5, image: Data([0xFF, 0xD8, 9]), coordinate: other, in: trip, at: t0 + 300) == .repeated(count: 2))
+        let only = try #require(try await store.sightings(in: trip).first)
+        #expect(only.count == 2 && only.firstSeenAt == t0 + 5 && only.lastSeenAt == t0 + 300)
+        #expect(only.coordinate == here && only.image == jpeg && only.confidence == 0.9)
+        #expect(try await store.texts(in: trip) == ["7ABC123"])
+    }
+
+    @Test func theSamePlateInTwoTripsIsTwoRecords() async throws {
+        let store = try makeStore()
+        let first = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "7ABC123", confidence: 1, image: nil, coordinate: nil, in: first, at: t0)
+        try await store.endTrip(first, at: t0 + 1)
+        let second = try await store.startTrip(detector: "d", at: t0 + 100)
+        #expect(try await store.record(text: "7ABC123", confidence: 1, image: nil, coordinate: nil, in: second, at: t0 + 101) == .added)
+        #expect(try await store.trips().map(\.id) == [second, first])
+    }
+
+    @Test func nothingCanBeRecordedIntoAnEndedOrMissingTrip() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.endTrip(trip, at: t0 + 1)
+        await #expect(throws: StoreError.tripAlreadyEnded(trip)) {
+            try await store.record(text: "7ABC123", confidence: 1, image: nil, coordinate: nil, in: trip, at: t0 + 2)
+        }
+        await #expect(throws: StoreError.tripAlreadyEnded(trip)) { try await store.endTrip(trip) }
+        let ghost = UUID()
+        await #expect(throws: StoreError.noSuchTrip(ghost)) { try await store.sightings(in: ghost) }
+    }
+
+    @Test func tripsLeftOpenByACrashAreClosedAtTheirLastSighting() async throws {
+        let store = try makeStore()
+        let withPlates = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "7ABC123", confidence: 1, image: nil, coordinate: nil, in: withPlates, at: t0 + 42)
+        let empty = try await store.startTrip(detector: "d", at: t0 + 100)
+        #expect(try await store.closeUnfinishedTrips() == 2)
+        let trips = try await store.trips()
+        #expect(trips.first { $0.id == withPlates }?.endedAt == t0 + 42)
+        #expect(trips.first { $0.id == empty }?.endedAt == t0 + 100)
+        #expect(try await store.closeUnfinishedTrips() == 0)
+    }
+
+    @Test func recordsSurviveReopeningTheStoreWithoutEndingTheTrip() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("platetrail-\(UUID().uuidString).store")
+        defer { for suffix in ["", "-shm", "-wal"] { try? FileManager.default.removeItem(atPath: url.path + suffix) } }
+        var trip = UUID()
+        do {
+            let store = PlateStore(modelContainer: try PlateStore.container(at: url))
+            trip = try await store.startTrip(detector: "d", at: t0)
+            try await store.record(text: "7ABC123", confidence: 1, image: jpeg, coordinate: here, in: trip, at: t0 + 3)
+            // No endTrip: the app is killed here.
+        }
+        let reopened = PlateStore(modelContainer: try PlateStore.container(at: url))
+        #expect(try await reopened.closeUnfinishedTrips() == 1)
+        let sightings = try await reopened.sightings(in: trip)
+        #expect(sightings.map(\.text) == ["7ABC123"] && sightings[0].image == jpeg)
+    }
+
+    @Test func deletingATripRemovesItsPlates() async throws {
+        let store = try makeStore()
+        let keep = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "KEEP123", confidence: 1, image: nil, coordinate: nil, in: keep, at: t0)
+        let drop = try await store.startTrip(detector: "d", at: t0 + 10)
+        try await store.record(text: "DROP123", confidence: 1, image: nil, coordinate: nil, in: drop, at: t0 + 11)
+        try await store.deleteTrip(drop)
+        #expect(try await store.trips().map(\.id) == [keep])
+        let context = ModelContext(store.modelContainer)
+        #expect(try context.fetch(FetchDescriptor<Sighting>()).map(\.text) == ["KEEP123"])
+        try await store.deleteEverything()
+        #expect(try await store.trips().isEmpty)
+    }
+
+    @Test func tenThousandPlatesStayFast() async throws {
+        let store = try makeStore()
+        var trips: [TripArchive.ArchivedTrip] = []
+        let sightings = (0..<10_000).map { index in
+            TripArchive.ArchivedSighting(text: String(format: "P%06d", index), firstSeenAt: t0 + Double(index), lastSeenAt: t0 + Double(index),
+                                         count: 1, confidence: 0.9, latitude: 37, longitude: -122, horizontalAccuracy: 5, image: nil)
+        }
+        trips.append(.init(id: UUID(), startedAt: t0, endedAt: t0 + 20_000, detector: "d", sightings: sightings))
+        try await store.importArchive(TripArchive(formatVersion: 1, exportedAt: t0, trips: trips))
+        let clock = ContinuousClock()
+        let started = clock.now
+        let count = try await store.trips().first?.plateCount
+        let listed = try await store.sightings(in: trips[0].id).count
+        #expect(count == 10_000 && listed == 10_000)
+        #expect(clock.now - started < .seconds(3))
+    }
+}
+
+@Suite struct TripArchiveTests {
+    func filledStore() async throws -> (PlateStore, UUID, UUID) {
+        let store = try makeStore()
+        let first = try await store.startTrip(detector: "model-v1", at: t0)
+        try await store.record(text: "7ABC123", confidence: 0.97, image: jpeg, coordinate: here, in: first, at: t0 + 10)
+        try await store.record(text: "7ABC123", confidence: 0.97, image: jpeg, coordinate: here, in: first, at: t0 + 90)
+        try await store.record(text: "KLM4821", confidence: 0.88, image: nil, coordinate: nil, in: first, at: t0 + 20)
+        try await store.endTrip(first, at: t0 + 100)
+        let second = try await store.startTrip(detector: "model-v1", at: t0 + 1000)
+        try await store.record(text: "ZZC31V", confidence: 0.8, image: jpeg, coordinate: here, in: second, at: t0 + 1001)
+        try await store.endTrip(second, at: t0 + 1100)
+        return (store, first, second)
+    }
+
+    @Test func exportThenImportIntoAnEmptyStoreGivesTheSameData() async throws {
+        let (store, first, second) = try await filledStore()
+        let data = try await store.export(at: t0 + 5000).encoded()
+        let other = try makeStore()
+        #expect(try await other.importArchive(TripArchive.decode(data)) == ImportSummary(imported: 2, skipped: 0))
+        let originalTrips = try await store.trips(), copiedTrips = try await other.trips()
+        #expect(originalTrips == copiedTrips)
+        for trip in [first, second] {
+            let original = try await store.sightings(in: trip).map { [$0.text, "\($0.count)", "\($0.firstSeenAt)", "\($0.lastSeenAt)", "\($0.confidence)", "\(String(describing: $0.coordinate))", "\(String(describing: $0.image))"] }
+            let copy = try await other.sightings(in: trip).map { [$0.text, "\($0.count)", "\($0.firstSeenAt)", "\($0.lastSeenAt)", "\($0.confidence)", "\(String(describing: $0.coordinate))", "\(String(describing: $0.image))"] }
+            #expect(original == copy)
+        }
+        // A second export of the copy is byte-for-byte the first.
+        #expect(try await other.export(at: t0 + 5000).encoded() == data)
+    }
+
+    @Test func importingTwiceSkipsWhatIsAlreadyThereAndChangesNothing() async throws {
+        let (store, first, _) = try await filledStore()
+        let archive = try await store.export()
+        try await store.deleteTrip(first)
+        #expect(try await store.importArchive(archive) == ImportSummary(imported: 1, skipped: 1))
+        #expect(try await store.importArchive(archive) == ImportSummary(imported: 0, skipped: 2))
+        #expect(try await store.trips().count == 2)
+    }
+
+    @Test func exportingOneTripLeavesTheOthersOut() async throws {
+        let (store, first, _) = try await filledStore()
+        let archive = try await store.export([first])
+        #expect(archive.trips.map(\.id) == [first])
+        let ghost = UUID()
+        await #expect(throws: StoreError.noSuchTrip(ghost)) { try await store.export([ghost]) }
+    }
+
+    @Test func anOpenTripIsClosedOnImport() async throws {
+        let id = UUID()
+        let archive = TripArchive(formatVersion: 1, exportedAt: t0, trips: [.init(id: id, startedAt: t0, endedAt: nil, detector: "d", sightings: [
+            .init(text: "7ABC123", firstSeenAt: t0 + 5, lastSeenAt: t0 + 50, count: 2, confidence: 1, latitude: nil, longitude: nil, horizontalAccuracy: nil, image: nil),
+        ])])
+        let store = try makeStore()
+        try await store.importArchive(archive)
+        #expect(try await store.trips().first?.endedAt == t0 + 50)
+    }
+
+    func json(_ sighting: String, version: Int = 1, end: String = "\"2027-01-15T08:10:00Z\"") -> Data {
+        Data("""
+        {"formatVersion":\(version),"exportedAt":"2027-01-15T09:00:00Z","trips":[{"id":"0E3F6B1C-7B0B-4E1B-9C7A-2D1B0E9A1F00",
+        "startedAt":"2027-01-15T08:00:00Z","endedAt":\(end),"detector":"model-v1","sightings":[\(sighting)]}]}
+        """.utf8)
+    }
+    let good = #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":2,"confidence":0.9}"#
+
+    @Test func aWellFormedFileDecodes() throws {
+        let archive = try TripArchive.decode(json(good))
+        #expect(archive.trips[0].sightings[0].text == "7ABC123")
+    }
+
+    @Test(arguments: [
+        #"{"text":"7abc123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
+        #"{"text":"<script>","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
+        #"{"text":"","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:03:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":0,"confidence":0.9}"#,
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":1.5}"#,
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"latitude":91,"longitude":0}"#,
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"latitude":10}"#,
+        #"{"text":"7ABC123","firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9,"image":"aGVsbG8="}"#,
+        #"{"text":"7ABC123","firstSeenAt":"yesterday","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
+        #"{"firstSeenAt":"2027-01-15T08:01:00Z","lastSeenAt":"2027-01-15T08:02:00Z","count":1,"confidence":0.9}"#,
+    ])
+    func aDamagedSightingIsRefused(sighting: String) {
+        #expect { _ = try TripArchive.decode(json(sighting)) } throws: { error in
+            if case .invalid = error as? TripArchive.Failure { return true }
+            return false
+        }
+    }
+
+    @Test func duplicatePlatesInOneTripAreRefused() {
+        #expect(throws: TripArchive.Failure.self) { _ = try TripArchive.decode(json(good + "," + good)) }
+    }
+
+    @Test func aTripEndingBeforeItStartsIsRefused() {
+        #expect(throws: TripArchive.Failure.self) { _ = try TripArchive.decode(json(good, end: "\"2027-01-15T07:00:00Z\"")) }
+    }
+
+    @Test func aFileFromANewerVersionSaysSo() {
+        #expect(throws: TripArchive.Failure.newerFormat(2)) { _ = try TripArchive.decode(json(good, version: 2)) }
+    }
+
+    @Test(arguments: ["", "not json", "[]", "{}", #"{"formatVersion":"one"}"#, #"{"formatVersion":0,"exportedAt":"2027-01-15T09:00:00Z","trips":[]}"#])
+    func somethingThatIsNotAnArchiveIsRefused(text: String) {
+        #expect(throws: TripArchive.Failure.self) { _ = try TripArchive.decode(Data(text.utf8)) }
+    }
+
+    @Test func anOversizedFileIsRefusedBeforeParsing() {
+        let data = Data(count: TripArchive.maximumFileSize + 1)
+        #expect(throws: TripArchive.Failure.tooLarge(bytes: data.count)) { _ = try TripArchive.decode(data) }
+    }
+
+    @Test func aRefusedImportLeavesTheStoreUntouched() async throws {
+        let store = try makeStore()
+        let bad = TripArchive(formatVersion: 1, exportedAt: t0, trips: [
+            .init(id: UUID(), startedAt: t0, endedAt: t0 + 1, detector: "d", sightings: []),
+            .init(id: UUID(), startedAt: t0, endedAt: t0 + 1, detector: "d", sightings: [
+                .init(text: "bad text", firstSeenAt: t0, lastSeenAt: t0, count: 1, confidence: 1, latitude: nil, longitude: nil, horizontalAccuracy: nil, image: nil)]),
+        ])
+        await #expect(throws: TripArchive.Failure.self) { try await store.importArchive(bad) }
+        #expect(try await store.trips().isEmpty)
+    }
+}

@@ -1,0 +1,157 @@
+import Foundation
+import SwiftData
+
+/// The `.platetrail` file: one JSON document holding one or more trips, plate pictures included.
+public struct TripArchive: Codable, Sendable, Equatable {
+    public static let currentFormatVersion = 1
+    public static let fileExtension = "platetrail"
+    /// Files larger than this are refused before being parsed.
+    public static let maximumFileSize = 200 * 1024 * 1024
+    public static let maximumSightingsPerTrip = 50_000
+    public static let maximumImageSize = 512 * 1024
+
+    public struct ArchivedTrip: Codable, Sendable, Equatable {
+        public var id: UUID
+        public var startedAt: Date
+        public var endedAt: Date?
+        public var detector: String
+        public var sightings: [ArchivedSighting]
+    }
+
+    public struct ArchivedSighting: Codable, Sendable, Equatable {
+        public var text: String
+        public var firstSeenAt: Date
+        public var lastSeenAt: Date
+        public var count: Int
+        public var confidence: Double
+        public var latitude: Double?
+        public var longitude: Double?
+        public var horizontalAccuracy: Double?
+        /// JPEG; JSON coding stores it as Base64.
+        public var image: Data?
+    }
+
+    public var formatVersion: Int
+    public var exportedAt: Date
+    public var trips: [ArchivedTrip]
+
+    public enum Failure: Error, Equatable, CustomStringConvertible {
+        case tooLarge(bytes: Int)
+        case notAnArchive
+        case newerFormat(Int)
+        case invalid(String)
+
+        public var description: String {
+            switch self {
+            case let .tooLarge(bytes): "The file is too large to import (\(bytes / 1_048_576) MB)."
+            case .notAnArchive: "This is not a PlateTrail file."
+            case let .newerFormat(version): "This file was made by a newer version of PlateTrail (format \(version))."
+            case let .invalid(reason): "The file is damaged: \(reason)."
+            }
+        }
+    }
+
+    public func encoded() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = [.sortedKeys]
+        return try encoder.encode(self)
+    }
+
+    /// Parses and checks an archive. A file from anywhere is untrusted: every field is validated.
+    public static func decode(_ data: Data) throws -> TripArchive {
+        guard data.count <= maximumFileSize else { throw Failure.tooLarge(bytes: data.count) }
+        struct Header: Decodable { var formatVersion: Int }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let header = try? decoder.decode(Header.self, from: data) else { throw Failure.notAnArchive }
+        guard header.formatVersion >= 1 else { throw Failure.invalid("format version \(header.formatVersion)") }
+        guard header.formatVersion <= currentFormatVersion else { throw Failure.newerFormat(header.formatVersion) }
+        let archive: TripArchive
+        do {
+            archive = try decoder.decode(TripArchive.self, from: data)
+        } catch {
+            throw Failure.invalid("a required field is missing or has the wrong type")
+        }
+        try archive.validate()
+        return archive
+    }
+
+    func validate() throws {
+        guard Set(trips.map(\.id)).count == trips.count else { throw Failure.invalid("two trips share an identifier") }
+        for trip in trips {
+            if let end = trip.endedAt, end < trip.startedAt { throw Failure.invalid("a trip ends before it starts") }
+            guard trip.detector.count <= 64 else { throw Failure.invalid("a detector name is too long") }
+            guard trip.sightings.count <= Self.maximumSightingsPerTrip else { throw Failure.invalid("a trip has too many plates") }
+            guard Set(trip.sightings.map(\.text)).count == trip.sightings.count else { throw Failure.invalid("a plate appears twice in one trip") }
+            for sighting in trip.sightings {
+                let text = sighting.text
+                guard (1...12).contains(text.count), text.allSatisfy({ $0.isASCII && ($0.isUppercase || $0.isNumber) }) else {
+                    throw Failure.invalid("a plate text is not letters and digits")
+                }
+                guard sighting.count >= 1, sighting.lastSeenAt >= sighting.firstSeenAt else { throw Failure.invalid("a plate's count or times are impossible") }
+                guard (0...1).contains(sighting.confidence) else { throw Failure.invalid("a confidence is outside 0 to 1") }
+                guard (sighting.latitude == nil) == (sighting.longitude == nil) else { throw Failure.invalid("a location has only one coordinate") }
+                if let latitude = sighting.latitude, let longitude = sighting.longitude {
+                    guard (-90...90).contains(latitude), (-180...180).contains(longitude) else { throw Failure.invalid("a location is off the map") }
+                }
+                if let accuracy = sighting.horizontalAccuracy, !(accuracy >= 0 && accuracy.isFinite) { throw Failure.invalid("a location accuracy is impossible") }
+                if let image = sighting.image {
+                    guard image.count <= Self.maximumImageSize else { throw Failure.invalid("a plate picture is too large") }
+                    guard image.starts(with: [0xFF, 0xD8]) else { throw Failure.invalid("a plate picture is not a JPEG") }
+                }
+            }
+        }
+    }
+}
+
+public struct ImportSummary: Sendable, Equatable {
+    public var imported: Int
+    /// Trips already present, left untouched.
+    public var skipped: Int
+}
+
+extension PlateStore {
+    /// Exports the given trips, or all of them.
+    public func export(_ ids: [UUID]? = nil, at date: Date = .now) throws -> TripArchive {
+        var trips = try modelContext.fetch(FetchDescriptor<Trip>(sortBy: [SortDescriptor(\.startedAt)]))
+        if let ids {
+            let wanted = Set(ids)
+            trips = trips.filter { wanted.contains($0.id) }
+            if let missing = wanted.subtracting(trips.map(\.id)).first { throw StoreError.noSuchTrip(missing) }
+        }
+        return TripArchive(formatVersion: TripArchive.currentFormatVersion, exportedAt: date, trips: trips.map { trip in
+            TripArchive.ArchivedTrip(id: trip.id, startedAt: trip.startedAt, endedAt: trip.endedAt, detector: trip.detector,
+                                     sightings: trip.sightings.sorted { ($0.firstSeenAt, $0.text) < ($1.firstSeenAt, $1.text) }.map {
+                TripArchive.ArchivedSighting(text: $0.text, firstSeenAt: $0.firstSeenAt, lastSeenAt: $0.lastSeenAt, count: $0.count,
+                                             confidence: $0.confidence, latitude: $0.latitude, longitude: $0.longitude,
+                                             horizontalAccuracy: $0.horizontalAccuracy, image: $0.image)
+            })
+        })
+    }
+
+    /// Adds the archive's trips. A trip whose identifier is already here is skipped, never overwritten.
+    /// An imported trip that was still open is closed, since nothing is recording into it.
+    @discardableResult
+    public func importArchive(_ archive: TripArchive) throws -> ImportSummary {
+        try archive.validate()
+        let existing = Set(try modelContext.fetch(FetchDescriptor<Trip>()).map(\.id))
+        var summary = ImportSummary(imported: 0, skipped: 0)
+        for archived in archive.trips {
+            guard !existing.contains(archived.id) else { summary.skipped += 1; continue }
+            let end = archived.endedAt ?? archived.sightings.map(\.lastSeenAt).max() ?? archived.startedAt
+            let trip = Trip(id: archived.id, startedAt: archived.startedAt, endedAt: end, detector: archived.detector)
+            modelContext.insert(trip)
+            for item in archived.sightings {
+                let sighting = Sighting(text: item.text, firstSeenAt: item.firstSeenAt, lastSeenAt: item.lastSeenAt, count: item.count,
+                                        confidence: item.confidence, latitude: item.latitude, longitude: item.longitude,
+                                        horizontalAccuracy: item.horizontalAccuracy, image: item.image)
+                modelContext.insert(sighting)
+                sighting.trip = trip
+            }
+            summary.imported += 1
+        }
+        try modelContext.save()
+        return summary
+    }
+}
