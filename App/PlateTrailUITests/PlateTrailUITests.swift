@@ -83,6 +83,11 @@ final class PlateTrailUITests: XCTestCase {
 
         // Back on the first screen: searching finds the plate across trips, and the states map opens.
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["states"].tap()
+        XCTAssertTrue(app.staticTexts["statesCount"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["state-CA"].exists && app.buttons["state-ME"].exists)
+        attach(app, "states")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -97,11 +102,6 @@ final class PlateTrailUITests: XCTestCase {
         let leave = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close', 'Clear text'}")).firstMatch
         if leave.exists { leave.tap() } else { search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6)) }
         if app.keyboards.count > 0, app.keyboards.buttons["Search"].exists { app.keyboards.buttons["Search"].tap() }
-        app.buttons["states"].tap()
-        XCTAssertTrue(app.staticTexts["statesCount"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["state-CA"].exists && app.buttons["state-ME"].exists)
-        attach(app, "states")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
         let again = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 5))
         again.tap()
