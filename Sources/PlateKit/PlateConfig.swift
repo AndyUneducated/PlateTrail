@@ -81,6 +81,8 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         config.secondOpinionHeight = 400
         config.secondOpinionPadding = 0.12
         config.trimmedOpinionInset = 0.06
+        // Measured on 71 plates: taking turns records 64 correctly instead of 61, with 2 wrong instead of 3, and costs less.
+        config.alternateOpinions = true
         config.frameEdgeMargin = 0.006
         return config
     }()

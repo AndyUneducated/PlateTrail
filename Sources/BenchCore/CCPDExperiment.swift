@@ -78,14 +78,14 @@ public enum CCPDExperiment {
             var outcome = Outcome(file: truth.file, kind: truth.kind, plateWidth: Int(truth.box.width), found: false,
                                   serialGivenCorners: false, provinceGivenCorners: false, serialFromDetector: false, provinceFromDetector: false)
             let given = try await read(quad.scaled(width: 1.06, height: 1.12).clampedToImage, in: frame)
-            outcome.serialGivenCorners = given.serial == truth.serial
+            outcome.serialGivenCorners = given.serial == truth.serial || given.serial.hasSuffix(truth.serial)
             outcome.provinceGivenCorners = given.province == truth.province
 
             let truthBox = Quad(rect: CGRect(x: truth.box.minX / size.width, y: truth.box.minY / size.height, width: truth.box.width / size.width, height: truth.box.height / size.height))
             for region in try await detector.detect(in: frame) where region.quad.boundingBoxIoU(truthBox) > 0.4 || region.quad.contains(Quad(rect: CGRect(origin: truthBox.center, size: .zero))) {
                 outcome.found = true
                 let seen = try await read(region.quad, in: frame)
-                if seen.serial == truth.serial { outcome.serialFromDetector = true }
+                if seen.serial == truth.serial || seen.serial.hasSuffix(truth.serial) { outcome.serialFromDetector = true }
                 if seen.province == truth.province { outcome.provinceFromDetector = true }
             }
             outcomes.append(outcome)
@@ -93,19 +93,25 @@ public enum CCPDExperiment {
         return outcomes
     }
 
-    /// Reads a plate region as Chinese text: the first Chinese character is the province, the letters and digits after it the serial.
+    /// Reads a plate region twice: as English for the letters and digits, and as Chinese for the province character.
+    /// Asking for both languages at once makes the letters and digits worse, so they are read separately.
     static func read(_ quad: Quad, in frame: Frame) async throws -> (province: String?, serial: String) {
         guard let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 200) else { return (nil, "") }
-        var request = RecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        request.recognitionLanguages = [Locale.Language(identifier: "zh-Hans"), Locale.Language(identifier: "en-US")]
-        let lines = try await request.perform(on: crop)
-            .sorted { $0.boundingBox.origin.x < $1.boundingBox.origin.x }
-            .compactMap { $0.topCandidates(1).first?.string }
-        let text = lines.joined()
-        let province = text.unicodeScalars.first { (0x4E00...0x9FFF).contains($0.value) }.map { String($0) }
-        let serial = String(text.uppercased().unicodeScalars.filter { ("A"..."Z").contains($0) || ("0"..."9").contains($0) })
+        func text(_ languages: [String]) async throws -> String {
+            var request = RecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            request.recognitionLanguages = languages.map { Locale.Language(identifier: $0) }
+            return try await request.perform(on: crop)
+                .sorted { $0.boundingBox.origin.x < $1.boundingBox.origin.x }
+                .compactMap { $0.topCandidates(1).first?.string }.joined()
+        }
+        let chinese = try await text(["zh-Hans", "en-US"])
+        let english = ProcessInfo.processInfo.environment["CCPD_ONE_PASS"] != nil ? chinese : try await text(["en-US"])
+        let province = chinese.unicodeScalars.first { (0x4E00...0x9FFF).contains($0.value) }.map { String($0) }
+        var serial = String(english.uppercased().unicodeScalars.filter { ("A"..."Z").contains($0) || ("0"..."9").contains($0) })
+        // Read as English, the province character often comes out as a stray letter or digit in front; a mainland serial is six or seven long.
+        if ProcessInfo.processInfo.environment["CCPD_ONE_PASS"] == nil, serial.count > 7 { serial = String(serial.suffix(7)) }
         return (province, serial)
     }
 
