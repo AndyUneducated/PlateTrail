@@ -110,7 +110,7 @@ private struct StatusPanel: View {
             layout {
                 ForEach(Array(session.recent.prefix(landscape ? 5 : 3).enumerated()), id: \.element.id) { index, item in
                     switch item {
-                    case let .text(text): PlateChip(text: text, emphasized: index == 0).transition(.opacity)
+                    case let .text(text): PlateChip(text: text, emphasized: index == 0, metBefore: session.metBefore.contains(text)).transition(.opacity)
                     case let .picture(_, image): PictureChip(image: image, emphasized: index == 0).transition(.opacity)
                     }
                 }
@@ -145,10 +145,18 @@ private struct StatusPanel: View {
 struct PlateChip: View {
     let text: String
     var emphasized = false
+    /// The same plate was recorded on an earlier drive.
+    var metBefore = false
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Text(text)
+        HStack(spacing: 4) {
+            if metBefore {
+                Image(systemName: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(Color(theme.accent))
+                    .accessibilityLabel(Text("Seen on an earlier trip"))
+            }
+            Text(text)
+        }
             .font(.system(.callout, design: .monospaced).weight(.semibold))
             .padding(.horizontal, 9).padding(.vertical, 5)
             .background(Color(theme.background).opacity(0.6), in: RoundedRectangle(cornerRadius: 6))

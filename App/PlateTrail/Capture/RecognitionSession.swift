@@ -72,6 +72,8 @@ final class RecognitionSession {
     /// Newest first.
     private(set) var recent: [TrayItem] = []
     private(set) var plateCount = 0
+    /// Plates recorded in this trip that were also recorded on an earlier drive.
+    private(set) var metBefore: Set<String> = []
     /// Plates kept as pictures whose number has not been read yet. Not counted in `plateCount`.
     private(set) var pictureCount = 0
     @ObservationIgnored private var watches: [TrackID: Watch] = [:]
@@ -129,7 +131,7 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
-        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; watches = [:]; stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
+        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
         task = Task { await run() }
     }
 
@@ -288,6 +290,7 @@ final class RecognitionSession {
                                                           coordinate: location.coordinate, in: trip)
                     if outcome == .added {
                         plateCount += 1
+                        if let earlier = try? await store.otherTrips(with: plate.text, excluding: trip), !earlier.isEmpty { metBefore.insert(plate.text) }
                         push(.text(plate.text))
                         flights.append(Flight(text: plate.text, image: nil, quad: shown))
                         feedback.confirm(sound: settings.sound, haptics: settings.haptics)

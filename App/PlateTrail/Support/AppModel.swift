@@ -22,6 +22,18 @@ final class AppModel {
         trips = (try? await store.trips()) ?? []
     }
 
+    func search(_ text: String) async -> [PlateMatch] {
+        (try? await store.search(text)) ?? []
+    }
+
+    func otherTrips(with text: String, excluding trip: UUID) async -> [TripSummary] {
+        (try? await store.otherTrips(with: text, excluding: trip)) ?? []
+    }
+
+    func statesCollected() async -> [String: Int] {
+        (try? await store.statesCollected()) ?? [:]
+    }
+
     func sightings(in trip: UUID) async -> [SightingSnapshot] {
         (try? await store.sightings(in: trip)) ?? []
     }

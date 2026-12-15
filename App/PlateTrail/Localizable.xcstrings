@@ -1,12 +1,42 @@
 {
  "sourceLanguage": "en",
  "strings": {
+  "%@, %lld plates": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@，%2$lld 块车牌"
+     }
+    }
+   }
+  },
+  "%@, not seen yet": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@，尚未见到"
+     }
+    }
+   }
+  },
   "%lld lanes": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "%lld 车道"
+     }
+    }
+   }
+  },
+  "%lld of 51": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%lld / 51"
      }
     }
    }
@@ -81,6 +111,16 @@
     }
    }
   },
+  "A state counts once its name, or a slogan only it uses, has been read on a recorded plate. The print is small, so this happens mostly with cars close ahead.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "在已记录的车牌上读到州名、或只有该州使用的标语，这个州才算收集到。这些字很小，所以多半只有离得近的车才读得到。"
+     }
+    }
+   }
+  },
   "About": {
    "localizations": {
     "zh-Hans": {
@@ -117,6 +157,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "这 %lld 个行程都已存在。"
+     }
+    }
+   }
+  },
+  "Also seen on": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "其他行程中也见过"
      }
     }
    }
@@ -621,12 +671,32 @@
     }
    }
   },
+  "No plate contains “%@”.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "没有包含“%@”的车牌。"
+     }
+    }
+   }
+  },
   "Not read yet": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "尚未读出"
+     }
+    }
+   }
+  },
+  "Not seen yet": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "尚未见到"
      }
     }
    }
@@ -771,6 +841,16 @@
     }
    }
   },
+  "Plates in all trips": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "所有行程中的车牌"
+     }
+    }
+   }
+  },
   "Quack": {
    "localizations": {
     "zh-Hans": {
@@ -861,6 +941,26 @@
     }
    }
   },
+  "Search plates": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "搜索车牌"
+     }
+    }
+   }
+  },
+  "Seen on an earlier trip": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "之前的行程中见过"
+     }
+    }
+   }
+  },
   "Settings": {
    "localizations": {
     "zh-Hans": {
@@ -947,6 +1047,26 @@
      "stringUnit": {
       "state": "translated",
       "value": "所属州"
+     }
+    }
+   }
+  },
+  "States": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "各州"
+     }
+    }
+   }
+  },
+  "States collected": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "已收集的州"
      }
     }
    }
@@ -1327,6 +1447,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "块车牌"
+     }
+    }
+   }
+  },
+  "states and DC seen on a plate": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "个州（含华盛顿特区）的车牌已见到"
      }
     }
    }

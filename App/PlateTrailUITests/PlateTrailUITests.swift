@@ -79,6 +79,28 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Entered by you"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
+        // Back on the first screen: searching finds the plate across trips, and the states map opens.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("klm")
+        let result = app.descendants(matching: .any).matching(identifier: "searchResult").firstMatch
+        XCTAssertTrue(result.waitForExistence(timeout: 5), "searching for part of a number found nothing")
+        XCTAssertTrue(app.staticTexts["KLM4821"].exists)
+        attach(app, "search")
+        search.typeText("zzz")
+        XCTAssertTrue(result.waitForNonExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.tap()
+        app.buttons["states"].tap()
+        XCTAssertTrue(app.staticTexts["statesCount"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["state-CA"].exists && app.buttons["state-ME"].exists)
+        attach(app, "states")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let again = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        again.tap()
+
         app.buttons["deleteTrip"].tap()
         // The confirmation's button, not the toolbar button that opened it.
         let confirm = app.buttons.matching(NSPredicate(format: "label == 'Delete trip' AND identifier != 'deleteTrip'")).firstMatch

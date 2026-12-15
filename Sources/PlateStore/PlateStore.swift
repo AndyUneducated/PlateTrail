@@ -45,6 +45,14 @@ public struct SightingSnapshot: Sendable, Equatable, Identifiable {
     public var isPictureOnly: Bool { text.isEmpty }
 }
 
+/// A plate found by searching across trips.
+public struct PlateMatch: Sendable, Equatable, Identifiable {
+    public var sighting: SightingSnapshot
+    public var tripID: UUID
+    public var tripStartedAt: Date
+    public var id: UUID { sighting.id }
+}
+
 public enum RecordOutcome: Sendable, Equatable {
     /// First time this plate was seen in the trip.
     case added
@@ -194,6 +202,42 @@ public actor PlateStore {
         sighting.enteredByHand = true
         try modelContext.save()
         return .resolved
+    }
+
+    /// Plates in any trip whose number contains what was typed, newest first. Spaces, dashes and case are ignored.
+    public func search(_ typed: String, limit: Int = 200) throws -> [PlateMatch] {
+        let query = typed.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        guard !query.isEmpty else { return [] }
+        var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.text.contains(query) },
+                                                   sortBy: [SortDescriptor(\.firstSeenAt, order: .reverse)])
+        descriptor.fetchLimit = limit
+        return try modelContext.fetch(descriptor).compactMap { sighting in
+            guard let trip = sighting.trip else { return nil }
+            return PlateMatch(sighting: SightingSnapshot(id: sighting.id, text: sighting.text, firstSeenAt: sighting.firstSeenAt, lastSeenAt: sighting.lastSeenAt,
+                                                         count: sighting.count, confidence: sighting.confidence, coordinate: Self.coordinate(sighting),
+                                                         image: nil, enteredByHand: sighting.enteredByHand, state: sighting.state),
+                              tripID: trip.id, tripStartedAt: trip.startedAt)
+        }
+    }
+
+    /// The other trips in which this exact plate was recorded, newest first. Empty for a plate met for the first time.
+    public func otherTrips(with text: String, excluding tripID: UUID) throws -> [TripSummary] {
+        guard !text.isEmpty else { return [] }
+        let matches = try modelContext.fetch(FetchDescriptor<Sighting>(predicate: #Predicate { $0.text == text }))
+        var seen: Set<UUID> = []
+        return matches.compactMap(\.trip).filter { $0.id != tripID && seen.insert($0.id).inserted }
+            .sorted { $0.startedAt > $1.startedAt }
+            .map { TripSummary(id: $0.id, startedAt: $0.startedAt, endedAt: $0.endedAt,
+                               plateCount: $0.sightings.filter { !$0.text.isEmpty }.count,
+                               pictureCount: $0.sightings.filter { $0.text.isEmpty }.count, detector: $0.detector) }
+    }
+
+    /// Every state named on a plate in any trip, with how many different plates carried it.
+    public func statesCollected() throws -> [String: Int] {
+        let sightings = try modelContext.fetch(FetchDescriptor<Sighting>(predicate: #Predicate { $0.state != nil }))
+        var plates: [String: Set<String>] = [:]
+        for sighting in sightings { if let state = sighting.state { plates[state, default: []].insert(sighting.text) } }
+        return plates.mapValues(\.count)
     }
 
     /// Notes which state a plate in a trip is from, once the name on it has been read. Returns false if the trip has no such plate.

@@ -305,6 +305,62 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
     }
 }
 
+@Suite struct SearchTests {
+    /// Three trips; 7ABC123 is in the first and the third.
+    func store() async throws -> (PlateStore, [UUID]) {
+        let store = try makeStore()
+        var trips: [UUID] = []
+        for (index, plates) in [["7ABC123", "KLM4821"], ["ZZC31V"], ["7ABC123", "ABC9999"]].enumerated() {
+            let trip = try await store.startTrip(detector: "d", at: t0 + Double(index) * 1000)
+            for (offset, plate) in plates.enumerated() {
+                try await store.record(text: plate, confidence: 1, image: jpeg, coordinate: nil, in: trip, at: t0 + Double(index) * 1000 + Double(offset))
+            }
+            try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0 + Double(index) * 1000 + 50)
+            try await store.endTrip(trip, at: t0 + Double(index) * 1000 + 100)
+            trips.append(trip)
+        }
+        return (store, trips)
+    }
+
+    @Test func searchFindsPartOfANumberInEveryTripNewestFirst() async throws {
+        let (store, trips) = try await store()
+        let found = try await store.search("abc")
+        #expect(found.map(\.sighting.text) == ["ABC9999", "7ABC123", "7ABC123"])
+        #expect(found.map(\.tripID) == [trips[2], trips[2], trips[0]])
+        #expect(try await store.search("7abc-123").count == 2)
+        #expect(try await store.search("31").map(\.sighting.text) == ["ZZC31V"])
+    }
+
+    @Test func searchingForNothingOrSomethingAbsentFindsNothing() async throws {
+        let (store, _) = try await store()
+        #expect(try await store.search("").isEmpty)
+        #expect(try await store.search("  - ").isEmpty)
+        #expect(try await store.search("QQQQ").isEmpty)
+    }
+
+    @Test func picturesWithoutANumberAreNeverSearchResults() async throws {
+        let (store, _) = try await store()
+        for query in ["A", "1", "7"] { #expect(try await store.search(query).allSatisfy { !$0.sighting.text.isEmpty }) }
+    }
+
+    @Test func aPlateMetBeforeIsRecognisedAsSuch() async throws {
+        let (store, trips) = try await store()
+        #expect(try await store.otherTrips(with: "7ABC123", excluding: trips[2]).map(\.id) == [trips[0]])
+        #expect(try await store.otherTrips(with: "7ABC123", excluding: trips[1]).map(\.id) == [trips[2], trips[0]])
+        #expect(try await store.otherTrips(with: "KLM4821", excluding: trips[0]).isEmpty)
+        #expect(try await store.otherTrips(with: "", excluding: trips[0]).isEmpty)
+    }
+
+    @Test func statesAreCountedByDistinctPlate() async throws {
+        let (store, trips) = try await store()
+        try await store.setState("CA", forPlate: "7ABC123", in: trips[0])
+        try await store.setState("CA", forPlate: "7ABC123", in: trips[2])
+        try await store.setState("CA", forPlate: "ABC9999", in: trips[2])
+        try await store.setState("NJ", forPlate: "ZZC31V", in: trips[1])
+        #expect(try await store.statesCollected() == ["CA": 2, "NJ": 1])
+    }
+}
+
 @Suite struct TripArchiveTests {
     func filledStore() async throws -> (PlateStore, UUID, UUID) {
         let store = try makeStore()

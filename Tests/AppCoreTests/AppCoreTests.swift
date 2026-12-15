@@ -173,3 +173,24 @@ import Testing
         }
     }
 }
+
+@Suite struct StateTileTests {
+    @Test func everyStateHasItsOwnTileInsideTheGrid() {
+        #expect(StateTiles.positions.count == 51)
+        let places = Set(StateTiles.positions.values.map { "\($0.column),\($0.row)" })
+        #expect(places.count == 51, "two states share a tile")
+        for (code, place) in StateTiles.positions {
+            #expect((0..<StateTiles.columns).contains(place.column) && (0..<StateTiles.rows).contains(place.row), "\(code) is off the grid")
+            #expect(code.count == 2)
+        }
+    }
+
+    @Test func theMapIsRoughlyTheRightWayRound() {
+        let p = StateTiles.positions
+        #expect(p["CA"]!.column < p["NY"]!.column)   // west of
+        #expect(p["WA"]!.row < p["CA"]!.row)         // north of
+        #expect(p["FL"]!.row > p["GA"]!.row)
+        #expect(p["TX"]!.row > p["OK"]!.row)
+        #expect(p["ME"]!.column == StateTiles.columns - 1)
+    }
+}

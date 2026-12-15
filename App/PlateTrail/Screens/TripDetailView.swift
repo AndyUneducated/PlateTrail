@@ -39,7 +39,7 @@ struct TripDetailView: View {
             }
             List(selection: $selection) {
                 ForEach(sightings) { sighting in
-                    NavigationLink { SightingDetailView(sighting: sighting) } label: { SightingRow(sighting: sighting) }
+                    NavigationLink { SightingDetailView(sighting: sighting, tripID: tripID) } label: { SightingRow(sighting: sighting) }
                         .listRowBackground(Color(selection == sighting.id ? theme.background : theme.panel))
                         .tag(sighting.id)
                         .swipeActions(edge: .leading) {
@@ -129,6 +129,8 @@ struct SightingRow: View {
 /// Everything kept about one plate.
 struct SightingDetailView: View {
     let sighting: SightingSnapshot
+    var tripID: UUID?
+    @State private var elsewhere: [TripSummary] = []
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.theme) private var theme
@@ -183,6 +185,15 @@ struct SightingDetailView: View {
                 .accessibilityIdentifier("editNumber")
             }
             .listRowBackground(Color(theme.panel))
+            if !elsewhere.isEmpty {
+                // The same plate, met on other drives.
+                Section("Also seen on") {
+                    ForEach(elsewhere) { trip in
+                        Text(trip.startedAt, format: .dateTime.weekday(.abbreviated).month().day().year().hour().minute())
+                    }
+                }
+                .listRowBackground(Color(theme.panel))
+            }
             if let coordinate = sighting.coordinate {
                 let place = CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude)
                 Section("Where it was first seen") {
@@ -197,6 +208,7 @@ struct SightingDetailView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Color(theme.background))
+        .task { if let tripID, !sighting.isPictureOnly { elsewhere = await model.otherTrips(with: sighting.text, excluding: tripID) } }
         .navigationTitle(sighting.isPictureOnly ? String(localized: "Unread plate") : sighting.text)
         .navigationBarTitleDisplayMode(.inline)
         .alert(sighting.isPictureOnly ? "Enter the number" : "Correct the number", isPresented: $editing) {

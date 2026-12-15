@@ -15,9 +15,79 @@ struct HomeView: View {
     @State private var importing = false
     @State private var shareURL: ShareItem?
     @State private var confirmDeleteAll = false
+    @State private var query = ""
+    @State private var matches: [PlateMatch] = []
 
     var body: some View {
         List {
+            if !query.isEmpty {
+                // Searching looks through every trip at once.
+                Section {
+                    if matches.isEmpty {
+                        Text("No plate contains “\(query)”.").foregroundStyle(Color(theme.secondaryText)).listRowBackground(Color(theme.panel))
+                    }
+                    ForEach(matches) { match in
+                        NavigationLink(value: match.tripID) {
+                            HStack {
+                                Text(match.sighting.text).font(.system(.title3, design: .monospaced).weight(.semibold)).foregroundStyle(Color(theme.primaryText))
+                                if let state = match.sighting.state {
+                                    Text(state).font(.system(.caption, design: .monospaced).weight(.semibold)).foregroundStyle(Color(theme.accent))
+                                }
+                                Spacer()
+                                Text(match.sighting.firstSeenAt, format: .dateTime.month().day().hour().minute())
+                                    .font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+                            }
+                        }
+                        .listRowBackground(Color(theme.panel))
+                        .accessibilityIdentifier("searchResult")
+                    }
+                } header: { Text("Plates in all trips") }
+            } else {
+                tripsAndStart
+            }
+        }
+        .searchable(text: $query, prompt: Text("Search plates"))
+        .textInputAutocapitalization(.characters)
+        .autocorrectionDisabled()
+        .task(id: query) { matches = await model.search(query) }
+        .scrollContentBackground(.hidden)
+        .background(Color(theme.background))
+        .navigationTitle("PlateTrail")
+        .navigationDestination(for: UUID.self) { TripDetailView(tripID: $0) }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
+                    .accessibilityLabel("Settings").accessibilityIdentifier("settings")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                NavigationLink { StatesView() } label: { Image(systemName: "map") }
+                    .accessibilityLabel("States collected").accessibilityIdentifier("states")
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { importing = true } label: { Label("Import trips", systemImage: "square.and.arrow.down") }
+                    Button { Task { shareURL = await model.exportFile(nil) } } label: { Label("Export all trips", systemImage: "square.and.arrow.up") }
+                        .disabled(model.trips.isEmpty)
+                    Button(role: .destructive) { confirmDeleteAll = true } label: { Label("Delete all trips", systemImage: "trash") }
+                        .disabled(model.trips.isEmpty)
+                } label: { Image(systemName: "ellipsis.circle") }
+                    .accessibilityLabel("More").accessibilityIdentifier("more")
+            }
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.plateTrailArchive, .json]) { result in
+            if case let .success(url) = result { Task { await model.importFile(url) } }
+        }
+        .sheet(item: $shareURL) { ShareSheet(url: $0.url) }
+        .confirmationDialog("Delete every trip?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
+            Button("Delete all trips", role: .destructive) { Task { await model.deleteAll() } }
+        } message: { Text("This removes all recorded plates from this iPhone. It can't be undone.") }
+        .alert(model.notice?.title ?? "", isPresented: .constant(model.notice != nil), presenting: model.notice) { _ in
+            Button("OK") { model.notice = nil }
+        } message: { Text($0.message) }
+        .task { await model.refresh() }
+    }
+
+    @ViewBuilder private var tripsAndStart: some View {
             Section {
                 Button { session.start() } label: {
                     HStack {
@@ -50,38 +120,6 @@ struct HomeView: View {
                     Task { await model.delete(ids) }
                 }
             }
-        }
-        .scrollContentBackground(.hidden)
-        .background(Color(theme.background))
-        .navigationTitle("PlateTrail")
-        .navigationDestination(for: UUID.self) { TripDetailView(tripID: $0) }
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                NavigationLink { SettingsView() } label: { Image(systemName: "gearshape") }
-                    .accessibilityLabel("Settings").accessibilityIdentifier("settings")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    Button { importing = true } label: { Label("Import trips", systemImage: "square.and.arrow.down") }
-                    Button { Task { shareURL = await model.exportFile(nil) } } label: { Label("Export all trips", systemImage: "square.and.arrow.up") }
-                        .disabled(model.trips.isEmpty)
-                    Button(role: .destructive) { confirmDeleteAll = true } label: { Label("Delete all trips", systemImage: "trash") }
-                        .disabled(model.trips.isEmpty)
-                } label: { Image(systemName: "ellipsis.circle") }
-                    .accessibilityLabel("More").accessibilityIdentifier("more")
-            }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.plateTrailArchive, .json]) { result in
-            if case let .success(url) = result { Task { await model.importFile(url) } }
-        }
-        .sheet(item: $shareURL) { ShareSheet(url: $0.url) }
-        .confirmationDialog("Delete every trip?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
-            Button("Delete all trips", role: .destructive) { Task { await model.deleteAll() } }
-        } message: { Text("This removes all recorded plates from this iPhone. It can't be undone.") }
-        .alert(model.notice?.title ?? "", isPresented: .constant(model.notice != nil), presenting: model.notice) { _ in
-            Button("OK") { model.notice = nil }
-        } message: { Text($0.message) }
-        .task { await model.refresh() }
     }
 }
 
