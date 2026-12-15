@@ -87,6 +87,12 @@ private struct StatusPanel: View {
             if session.thermalThrottled {
                 Label("Phone is warm, reading slower", systemImage: "thermometer.high").font(.caption).foregroundStyle(Color(theme.warning))
             }
+            if session.lensSmudged {
+                Label("The lens may be dirty", systemImage: "camera.badge.ellipsis").font(.caption).foregroundStyle(Color(theme.warning))
+            }
+            if session.tooDark {
+                Label("Too dark, plates may be missed", systemImage: "moon.fill").font(.caption).foregroundStyle(Color(theme.warning))
+            }
             let layout = landscape ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
             layout {
                 ForEach(Array(session.recent.prefix(landscape ? 5 : 3).enumerated()), id: \.element) { index, text in

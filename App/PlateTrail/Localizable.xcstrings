@@ -621,6 +621,16 @@
     }
    }
   },
+  "The lens may be dirty": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "镜头可能脏了"
+     }
+    }
+   }
+  },
   "The sound plays alongside music and follows the silent switch.": {
    "localizations": {
     "zh-Hans": {
@@ -687,6 +697,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "出现次数"
+     }
+    }
+   }
+  },
+  "Too dark, plates may be missed": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "光线不足，可能漏记"
      }
     }
    }

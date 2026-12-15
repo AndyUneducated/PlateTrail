@@ -48,6 +48,8 @@ final class RecognitionSession {
     private(set) var previewImage: CGImage?
     private(set) var cameraSession: AVCaptureSessionBox?
     private(set) var thermalThrottled = false
+    private(set) var tooDark = false
+    private(set) var lensSmudged = false
     private(set) var detectorName = ""
 
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -138,6 +140,7 @@ final class RecognitionSession {
             state = .running
 
             let began = ContinuousClock.now
+            var lastConditionCheck = -10.0
             for try await frame in source.frames() {
                 if Task.isCancelled { break }
                 if paced {
@@ -151,6 +154,12 @@ final class RecognitionSession {
                 if hot != thermalThrottled {
                     thermalThrottled = hot
                     await pipeline.setMaximumReadsPerFrame(hot ? 1 : 4)
+                }
+                if frame.time - lastConditionCheck >= 2 {
+                    lastConditionCheck = frame.time
+                    let conditions = await FrameConditions.measure(frame)
+                    tooDark = conditions.isDark
+                    lensSmudged = conditions.isSmudged
                 }
                 let events = try await pipeline.process(frame)
                 await apply(events, frame: frame, trip: trip)
