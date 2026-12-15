@@ -16,9 +16,23 @@ public struct RunResult: Codable, Sendable {
 }
 
 public enum Runner {
+    /// Builds the detector named on the command line: "rect", "text" or "model".
+    public static func detector(named name: String, config: PlateConfig, tile: CGSize?, model: URL?, confidence: Float) async throws -> (any RegionDetector, String) {
+        switch name {
+        case "text":
+            return (TextFirstRegionDetector(config: config, tileSize: tile ?? CGSize(width: 1280, height: 720)), TextFirstRegionDetector.identifier)
+        case "model":
+            guard let model else { throw BenchError("--detector model needs --model <path>") }
+            let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)
+            return (TiledRegionDetector(base: base, tileSize: tile ?? CGSize(width: 608, height: 608)), ModelRegionDetector.identifier)
+        default:
+            let base = RectangleRegionDetector(config: config)
+            return (tile.map { TiledRegionDetector(base: base, tileSize: $0) } ?? base, RectangleRegionDetector.identifier)
+        }
+    }
+
     /// Runs detection then reading on every `stride`-th frame. No tracking, no voting.
-    public static func run(video: URL, stride: Int, config: PlateConfig, textFirst: Bool = false) async throws -> RunResult {
-        let detector: any RegionDetector = textFirst ? TextFirstRegionDetector(config: config) : RectangleRegionDetector(config: config)
+    public static func run(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String) async throws -> RunResult {
         let recognizer = PlateTextRecognizer(config: config)
         var reads: [FrameRead] = []
         var frames = 0, regions = 0
@@ -42,7 +56,7 @@ public enum Runner {
         let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         return RunResult(
             video: video.lastPathComponent,
-            detector: textFirst ? TextFirstRegionDetector.identifier : RectangleRegionDetector.identifier,
+            detector: detectorName,
             stride: stride,
             reads: reads,
             framesProcessed: frames,
@@ -52,4 +66,9 @@ public enum Runner {
             frameHeight: Int(size.height)
         )
     }
+}
+
+public struct BenchError: Error, CustomStringConvertible {
+    public let description: String
+    public init(_ description: String) { self.description = description }
 }

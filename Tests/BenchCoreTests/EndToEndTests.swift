@@ -15,7 +15,7 @@ import TestSupport
         let url = try await VideoWriter.write(frames: Array(repeating: frame, count: 30))
         defer { try? FileManager.default.removeItem(at: url) }
 
-        let result = try await Runner.run(video: url, stride: 5, config: .initial)
+        let result = try await Runner.run(video: url, stride: 5, config: .initial, detector: RectangleRegionDetector(), detectorName: "rect")
         #expect(result.framesProcessed == 6)
         #expect(Set(result.reads.map(\.text)) == ["7ABC123"])
         #expect(result.frameWidth == 1280)

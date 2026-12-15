@@ -6,3 +6,4 @@ xcuserdata/
 .DS_Store
 # Real-world footage, real plate annotations and any output derived from them never enter the repo.
 TestData/private/
+Models/*.mlmodelc

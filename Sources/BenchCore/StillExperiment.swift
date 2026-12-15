@@ -98,10 +98,7 @@ public enum StillExperiment {
 
     // MARK: Experiment
 
-    public static func run(directory: URL, truth: [Truth], plateWidths: [Int], config: PlateConfig, tile: CGSize? = nil, textFirst: Bool = false, dumpTo dump: URL? = nil) async throws -> [Trial] {
-        let detector: any RegionDetector = textFirst
-            ? TextFirstRegionDetector(config: config, tileSize: tile ?? CGSize(width: 1280, height: 720))
-            : tile.map { TiledRegionDetector(base: RectangleRegionDetector(config: config), tileSize: $0) } ?? RectangleRegionDetector(config: config)
+    public static func run(directory: URL, truth: [Truth], plateWidths: [Int], config: PlateConfig, detector: any RegionDetector, dumpTo dump: URL? = nil) async throws -> [Trial] {
         let recognizer = PlateTextRecognizer(config: config)
         var trials: [Trial] = []
         if let dump { try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true) }
