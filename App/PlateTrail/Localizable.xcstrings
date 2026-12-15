@@ -101,6 +101,16 @@
     }
    }
   },
+  "A plate that can't be read": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "读不出的车牌"
+     }
+    }
+   }
+  },
   "A plate's outline closes in as frames agree on its number; the percentage says the same in figures and can drop back when frames disagree. Performance shows frame rate and timings.": {
    "localizations": {
     "zh-Hans": {
@@ -297,6 +307,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "把握度"
+     }
+    }
+   }
+  },
+  "Confirmed": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "只记确认的"
      }
     }
    }
@@ -501,6 +521,16 @@
     }
    }
   },
+  "Figures come from a test on %lld plates; real roads will differ. Takes effect on the next trip.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "数字来自 %lld 块车牌的测试，实际路况会有出入。下次行程开始时生效。"
+     }
+    }
+   }
+  },
   "Finding GPS": {
    "localizations": {
     "zh-Hans": {
@@ -641,6 +671,16 @@
     }
    }
   },
+  "Most": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "尽量多记"
+     }
+    }
+   }
+  },
   "Mount the phone before you set off. PlateTrail needs nothing from you while you drive.": {
    "localizations": {
     "zh-Hans": {
@@ -717,6 +757,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "出号码更快、记到的更多，但会有读错的。读不出的车牌存成图片。"
+     }
+    }
+   }
+  },
+  "Numbers right": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "号码准确"
      }
     }
    }
@@ -851,12 +901,32 @@
     }
    }
   },
+  "Plates recorded": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "记到的车牌"
+     }
+    }
+   }
+  },
   "Quack": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "鸭叫"
+     }
+    }
+   }
+  },
+  "Quicker": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "较快"
      }
     }
    }
@@ -1021,12 +1091,32 @@
     }
    }
   },
+  "Slower": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "较慢"
+     }
+    }
+   }
+  },
   "Sound": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "提示音"
+     }
+    }
+   }
+  },
+  "Speed": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "出号码速度"
      }
     }
    }
@@ -1077,16 +1167,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "稳妥"
-     }
-    }
-   }
-  },
-  "Takes effect on the next trip.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "下次行程开始时生效。"
      }
     }
    }
@@ -1437,6 +1517,36 @@
      "stringUnit": {
       "state": "translated",
       "value": "约 %lld 米"
+     }
+    }
+   }
+  },
+  "about %lld%%": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "约 %lld%%"
+     }
+    }
+   }
+  },
+  "is dropped": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "丢弃"
+     }
+    }
+   }
+  },
+  "is kept as a picture": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "存成图片"
      }
     }
    }

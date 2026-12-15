@@ -88,6 +88,32 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
         }
     }
 
+    /// The name on the selector, where space is tight.
+    var shortTitle: LocalizedStringKey {
+        switch self {
+        case .steady: "Steady"
+        case .confirmedOnly: "Confirmed"
+        case .most: "Most"
+        }
+    }
+
+    // The figures below come from playing 71 photographed plates as approaching vehicles through the whole pipeline
+    // (see docs/reports). They are re-measured whenever the pipeline changes, and are kept here, in one place.
+
+    /// Of the numbers recorded, the share that were right.
+    var accuracyPercent: Int { self == .most ? Measured.relaxedAccuracy : Measured.steadyAccuracy }
+    /// Of the plates that came into view, the share whose number was recorded.
+    var recordedPercent: Int { self == .most ? Measured.relaxedRecorded : Measured.steadyRecorded }
+    /// How soon a number appears once a plate is outlined, as a position on a bar: 0 slowest, 1 quickest.
+    var speed: Double { self == .most ? 0.85 : 0.45 }
+    var speedLabel: LocalizedStringKey { self == .most ? "Quicker" : "Slower" }
+
+    enum Measured {
+        static let steadyAccuracy = 97, steadyRecorded = 93
+        static let relaxedAccuracy = 91, relaxedRecorded = 94
+        static let plates = 71
+    }
+
     var collectsPictures: Bool { self != .confirmedOnly }
     var agreeingFrames: Int { self == .most ? 3 : 5 }
     var agreeingPictures: Int { self == .most ? 1 : 2 }

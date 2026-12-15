@@ -15,36 +15,10 @@ struct SettingsView: View {
         Form {
             // 1. How plates are recorded: the choice most likely to change from one drive to the next.
             Section {
-                ForEach(RecognitionMode.allCases) { mode in
-                    HStack(alignment: .top, spacing: 10) {
-                        Button { settings.mode = mode } label: {
-                            HStack(alignment: .top, spacing: 10) {
-                                Image(systemName: settings.mode == mode ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(Color(settings.mode == mode ? theme.accent : theme.secondaryText))
-                                    .padding(.top, 2)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(mode.title).font(.body.weight(.medium)).foregroundStyle(Color(theme.primaryText))
-                                    Text(mode.summary).font(.footnote).foregroundStyle(Color(theme.secondaryText))
-                                        .fixedSize(horizontal: false, vertical: true)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("mode-\(mode.rawValue)")
-                        .accessibilityAddTraits(settings.mode == mode ? .isSelected : [])
-                        Button { explaining = mode } label: {
-                            Image(systemName: "info.circle").font(.title3)
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("How this works"))
-                        .accessibilityIdentifier("info-\(mode.rawValue)")
-                    }
-                    .padding(.vertical, 2)
-                }
+                ModePicker(selection: $settings.mode) { explaining = settings.mode }
+                    .listRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
             } header: { Text("Recording plates") } footer: {
-                Text("Takes effect on the next trip.")
+                Text("Figures come from a test on \(RecognitionMode.Measured.plates) plates; real roads will differ. Takes effect on the next trip.")
             }
             .listRowBackground(Color(theme.panel))
 
@@ -129,6 +103,87 @@ struct SettingsView: View {
         .sheet(item: $explaining) { mode in
             ModeExplanation(mode: mode)
                 .presentationDetents([.medium, .large])
+        }
+    }
+}
+
+/// The three ways of recording, side by side, with what the chosen one gives and costs shown as bars underneath.
+private struct ModePicker: View {
+    @Binding var selection: RecognitionMode
+    let explain: () -> Void
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 4) {
+                ForEach(RecognitionMode.allCases) { mode in
+                    let chosen = mode == selection
+                    Button {
+                        withAnimation(.snappy(duration: 0.25)) { selection = mode }
+                    } label: {
+                        Text(mode.shortTitle)
+                            .font(.subheadline.weight(chosen ? .semibold : .regular))
+                            .lineLimit(1).minimumScaleFactor(0.7)
+                            .foregroundStyle(Color(chosen ? theme.onAccent : theme.primaryText))
+                            .frame(maxWidth: .infinity).padding(.vertical, 9)
+                            .background(Color(theme.accent).opacity(chosen ? 1 : 0), in: RoundedRectangle(cornerRadius: 9))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text(mode.title))
+                    .accessibilityIdentifier("mode-\(mode.rawValue)")
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+            .padding(4)
+            .background(Color(theme.background), in: RoundedRectangle(cornerRadius: 12))
+
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(selection.title).font(.body.weight(.medium)).foregroundStyle(Color(theme.primaryText))
+                    Text(selection.summary).font(.footnote).foregroundStyle(Color(theme.secondaryText))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Button(action: explain) { Image(systemName: "info.circle").font(.title3) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(Text("How this works"))
+                    .accessibilityIdentifier("info-\(selection.rawValue)")
+            }
+            .frame(minHeight: 74, alignment: .top)
+
+            // Every bar reads the same way: longer is better.
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
+                bar("Numbers right", fraction: Double(selection.accuracyPercent) / 100, value: Text("about \(selection.accuracyPercent)%"))
+                bar("Plates recorded", fraction: Double(selection.recordedPercent) / 100, value: Text("about \(selection.recordedPercent)%"))
+                bar("Speed", fraction: selection.speed, value: Text(selection.speedLabel))
+            }
+            .accessibilityElement(children: .combine)
+
+            Divider()
+            HStack(spacing: 8) {
+                Image(systemName: selection.collectsPictures ? "photo" : "trash").foregroundStyle(Color(theme.primaryText))
+                Text("A plate that can't be read").foregroundStyle(Color(theme.secondaryText))
+                Spacer()
+                Text(selection.collectsPictures ? "is kept as a picture" : "is dropped").foregroundStyle(Color(theme.primaryText))
+            }
+            .font(.caption)
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    private func bar(_ label: LocalizedStringKey, fraction: Double, value: Text) -> some View {
+        GridRow {
+            Text(label).font(.caption).foregroundStyle(Color(theme.secondaryText))
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(theme.background))
+                    Capsule().fill(Color(theme.accent)).frame(width: max(6, proxy.size.width * fraction))
+                }
+            }
+            .frame(height: 6)
+            .animation(.snappy(duration: 0.25), value: fraction)
+            value.font(.system(.caption, design: .monospaced)).foregroundStyle(Color(theme.primaryText)).gridColumnAlignment(.trailing)
         }
     }
 }
