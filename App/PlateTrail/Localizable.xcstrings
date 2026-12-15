@@ -471,12 +471,12 @@
     }
    }
   },
-  "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about one plate in ten was. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
+  "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about six in a hundred were, against three in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "每一帧里每块车牌只读一遍，而不是三遍；三帧一致就记录，而不是五帧。这样更快，记到的车牌也更多。\n\n代价是检查变少，个别字符会读错，比如把 8 记成 B。测试中大约每十块有一块。每条记录都留着车牌图片，方便你核对。仍读不出的车牌存成图片，一张图片读出号码就会换成文字。"
+      "value": "每一帧里每块车牌只读一遍，而不是三遍；三帧一致就记录，而不是五帧。这样更快，记到的车牌也更多。\n\n代价是检查变少，个别字符会读错，比如把 8 记成 B。测试中大约每一百块有六块读错，“稳妥”是三块。每条记录都留着车牌图片，方便你核对。仍读不出的车牌存成图片，一张图片读出号码就会换成文字。"
      }
     }
    }
