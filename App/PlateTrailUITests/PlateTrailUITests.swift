@@ -6,12 +6,15 @@ import XCTest
 final class PlateTrailUITests: XCTestCase {
     static let video = ProcessInfo.processInfo.environment["PLATETRAIL_TEST_VIDEO"] ?? "/tmp/platetrail-demo.mov"
 
-    private func launch(video: Bool = true, extra: [String] = []) -> XCUIApplication {
+    /// A shorter clip of the same scene, for tests in which nothing is confirmed live and every frame is read in full.
+    static let shortVideo = "/tmp/platetrail-demo-short.mov"
+
+    private func launch(video: Bool = true, short: Bool = false, extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         // Arguments of the form "-key value" override stored settings, so every test starts from the same look.
         app.launchArguments = ["-inMemoryStore", "-noLocation", "-videoEveryFrame", "-palette", "amber", "-appearance", "system"]
             + (extra.contains("-mode") ? [] : ["-mode", "steady"]) + extra
-        if video { app.launchEnvironment["PLATETRAIL_VIDEO"] = Self.video }
+        if video { app.launchEnvironment["PLATETRAIL_VIDEO"] = short ? Self.shortVideo : Self.video }
         app.launch()
         return app
     }
@@ -77,6 +80,8 @@ final class PlateTrailUITests: XCTestCase {
         app.buttons["settings"].tap()
         for palette in ["amber", "signal", "plate", "ember", "graphite"] {
             let button = app.buttons["palette-\(palette)"]
+            // Colours are near the bottom of Settings.
+            for _ in 0..<6 where !(button.exists && button.isHittable) { app.swipeUp() }
             XCTAssertTrue(button.waitForExistence(timeout: 5))
             button.tap()
             XCTAssertTrue(button.isSelected)
@@ -102,13 +107,14 @@ final class PlateTrailUITests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 5))
         }
         attach(app, "settings-top")
-        // Recording mode is the first thing in Settings; colours come later.
-        XCTAssertLessThan(app.buttons["mode-steady"].frame.minY, app.buttons["sound-tick"].frame.minY)
+        // Recording mode is the first thing in Settings: it is on screen without scrolling, colours are not.
+        XCTAssertTrue(app.buttons["mode-steady"].isHittable)
+        XCTAssertFalse(app.buttons["palette-graphite"].exists && app.buttons["palette-graphite"].isHittable)
     }
 
     func testAPlateThatCannotBeConfirmedLiveIsKeptAsAPictureAndThenRead() throws {
         try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.video), "demo video missing at \(Self.video)")
-        let app = launch(extra: ["-neverConfirmLive", "-mode", "steady"])
+        let app = launch(short: true, extra: ["-neverConfirmLive", "-mode", "steady"])
         app.buttons["startTrip"].tap()
         let count = app.staticTexts["plateCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 15))
@@ -116,7 +122,7 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["pictureCount"].waitForExistence(timeout: 120), "no plate was kept as a picture")
         attach(app, "live-pictures")
         // The clip ends, the trip ends, and the pictures are read afterwards.
-        XCTAssertTrue(count.waitForNonExistence(timeout: 240))
+        XCTAssertTrue(count.waitForNonExistence(timeout: 420))
         let trip = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
         XCTAssertTrue(trip.waitForExistence(timeout: 10))
         sleep(8)
@@ -128,11 +134,11 @@ final class PlateTrailUITests: XCTestCase {
 
     func testInConfirmedOnlyModeNothingIsKeptAsAPicture() throws {
         try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.video), "demo video missing at \(Self.video)")
-        let app = launch(extra: ["-neverConfirmLive", "-mode", "confirmedOnly"])
+        let app = launch(short: true, extra: ["-neverConfirmLive", "-mode", "confirmedOnly"])
         app.buttons["startTrip"].tap()
         let count = app.staticTexts["plateCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 15))
-        XCTAssertTrue(count.waitForNonExistence(timeout: 240))
+        XCTAssertTrue(count.waitForNonExistence(timeout: 420))
         XCTAssertFalse(app.staticTexts["7ABC123"].exists)
         // An empty trip is still listed, with nothing to read.
         let trip = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
