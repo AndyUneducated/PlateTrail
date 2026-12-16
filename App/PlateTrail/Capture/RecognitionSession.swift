@@ -213,16 +213,19 @@ final class RecognitionSession {
 
             let mode = settings.mode
             self.mode = mode
-            let (detector, name, config) = await Self.makeDetector(relaxed: mode == .most)
+            let (detector, found, config) = await Self.makeDetector(relaxed: mode == .most)
+            // The name says whether the second look is at work; it is shown with the performance figures and kept with the trip.
+            let verifier = found == RectangleRegionDetector.identifier ? nil : await Self.makeVerifier()
+            let name = verifier == nil ? found : found + "+verifier"
             // Ending the trip while it was still starting: stop here, before anything is opened.
             try Task.checkCancellation()
             detectorName = name
-            basicDetection = name == RectangleRegionDetector.identifier
+            basicDetection = found == RectangleRegionDetector.identifier
             readingConfig = config
             // A test hook: never confirm live, so every plate has to go the long way round, through its pictures.
             let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : mode.agreeingFrames
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-                detector: detector, recognizer: PlateTextRecognizer(config: config),
+                detector: detector, recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier),
                 makeVotes: { PlateVoter(minimumReadings: frames) }, key: \.text)
             let trip = try await store.startTrip(detector: name)
             if Task.isCancelled {
@@ -513,6 +516,20 @@ final class RecognitionSession {
         guard let destination = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: 0.8] as CFDictionary)
         return CGImageDestinationFinalize(destination) ? data as Data : nil
+    }
+
+    /// The second look at whatever reads as a plate number: is it a plate at all, or a bumper sticker, a badge, a sign?
+    /// On unseen photographs this refuses about four in five such things and about one real plate in forty.
+    /// Without the model, or where it cannot run, the app records as it did before it had one.
+    /// (`PlateVerifier` alone would mean the class Xcode generates for the model file.)
+    private static func makeVerifier() async -> PlateKit.PlateVerifier? {
+        guard let url = Bundle.main.url(forResource: "PlateVerifier", withExtension: "mlmodelc") else { return nil }
+        guard let verifier = try? await PlateKit.PlateVerifier(modelURL: url, minimumPlateConfidence: 0.7) else { return nil }
+        // Tried once on a blank picture: a model that loads and then cannot run would stop every reading.
+        guard let blank = CGContext(data: nil, width: 240, height: 160, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage(),
+              (try? await verifier.plateConfidence(blank)) != nil else { return nil }
+        return verifier
     }
 
     /// The trained plate detector when the app has one, searching the part of the picture where vehicles are.

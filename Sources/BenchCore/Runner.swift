@@ -100,9 +100,9 @@ public struct PipelineRunResult: Codable, Sendable {
 
 extension Runner {
     /// Runs the whole pipeline (detect, track, read, vote) the way the app does, and lists what it would record.
-    public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String) async throws -> PipelineRunResult {
+    public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil) async throws -> PipelineRunResult {
         let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-            detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config), key: \.text)
+            detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier), key: \.text)
         var confirmations: [Confirmation] = []
         var frames = 0, lost = 0, settledTracks = Set<TrackID>()
         let clock = ContinuousClock()

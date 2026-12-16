@@ -29,6 +29,8 @@ public struct SyntheticScene: Sendable {
     public var items: [Item]
     public var blurRadius: Double
     public var brightness: Double
+    /// A picture to draw the items on, in place of the plain road: the caller has drawn the road and the vehicles.
+    public var backdrop: CGImage?
 
     public init(size: CGSize = CGSize(width: 1920, height: 1080), items: [Item], blurRadius: Double = 0, brightness: Double = 0) {
         self.size = size
@@ -81,6 +83,7 @@ public struct SyntheticScene: Sendable {
     }
 
     private func background() -> CGImage {
+        if let backdrop { return backdrop }
         let ctx = Self.context(size)
         ctx.setFillColor(CGColor(red: 0.45, green: 0.5, blue: 0.56, alpha: 1))
         ctx.fill(CGRect(origin: .zero, size: size))

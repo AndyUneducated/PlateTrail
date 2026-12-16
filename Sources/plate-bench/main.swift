@@ -16,9 +16,9 @@ usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
   plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--from W] [--confidence C] [--verifier <mlmodel>] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
-  plate-bench false-finds <photo-dir> --boxes <csv> --model <mlmodel> [--limit N] [--dump <dir>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
+  plate-bench false-finds <photo-dir> (--boxes <csv> | --no-plates) --model <mlmodel> [--verifier <mlmodel>] [--lettering] [--limit N] [--dump <dir>] [--out <json>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
   plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
-  plate-bench demo-video --out <mov> [--seconds S]                        a made-up road scene for demos and UI tests
+  plate-bench demo-video --out <mov> [--seconds S] [--showcase]                      a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
   plate-bench crop <video> --at S --rect x,y,w,h --out <jpg>
@@ -51,14 +51,16 @@ case "run":
     let fullPipeline = arguments.firstIndex(of: "--pipeline").map { arguments.remove(at: $0) } != nil
     let rectifyRun = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     let stride = option("--stride").map { Int($0) ?? { fail("--stride must be a whole number") }() } ?? 1
+    let runVerifierPath = option("--verifier"), runVerifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
     guard let videoPath = arguments.first else { fail(usage) }
     do {
+        let verifier = try await runVerifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0), minimumPlateConfidence: runVerifierConfidence) }
         // Load the annotation first: a bad one should stop the run before minutes of processing.
         let truth = try truthPath.map { try GroundTruth.load(URL(fileURLWithPath: $0)) }
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" || detectorName == "attentive" ? .forModel : .initial)
         let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence, rectify: rectifyRun)
         if fullPipeline {
-            let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name)
+            let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name, verifier: verifier)
             if let outPath { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
             print("\(result.video): \(result.framesProcessed) frames, \(String(format: "%.1f", result.msPerFrame)) ms/frame, "
                 + "\(result.confirmations.count) confirmed, \(result.unsettledTracks) tracks never settled")
@@ -158,11 +160,17 @@ case "approach":
     } catch { fail(String(describing: error)) }
 case "false-finds":
     // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--verifier <model>] [--limit N] [--dump <dir>] [--out <json>]
-    guard let directory = arguments.first, let boxesPath = option("--boxes"), let modelPath = option("--model") else { fail(usage) }
+    // --no-plates stands in for --boxes when the photographs are known to have no plate in them: every mark is then a false one.
+    let noPlates = arguments.firstIndex(of: "--no-plates").map { arguments.remove(at: $0) } != nil
+    let boxesPath = option("--boxes")
+    guard let directory = arguments.first, let modelPath = option("--model"), noPlates != (boxesPath != nil) else { fail(usage) }
     let limit = Int(option("--limit") ?? "600") ?? 600
     do {
         var boxes: [String: [CGRect]] = [:]
-        for line in try String(contentsOfFile: boxesPath, encoding: .utf8).split(separator: "\n") {
+        if noPlates {
+            for file in try FileManager.default.contentsOfDirectory(atPath: directory) where file.hasSuffix(".jpg") { boxes[String(file.dropLast(4))] = [] }
+        }
+        for line in try boxesPath.map({ try String(contentsOfFile: $0, encoding: .utf8) })?.split(separator: "\n") ?? [] {
             let f = line.split(separator: ",", omittingEmptySubsequences: false)
             guard f.count >= 8, let x0 = Double(f[4]), let x1 = Double(f[5]), let y0 = Double(f[6]), let y1 = Double(f[7]) else { continue }
             boxes[String(f[0]), default: []].append(CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))
@@ -174,8 +182,14 @@ case "false-finds":
         let detector = RectifyingRegionDetector(base: AnyRegionDetector(model.searching(shrink: 2)))
         // --verifier <model>: also ask the verifier about every mark, and say how many of each kind it would refuse.
         let verifier = try await option("--verifier").asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0)) }
-        let result = try await FalseFindExperiment.run(directory: URL(fileURLWithPath: directory), boxes: boxes.filter { present.contains($0.key) },
+        // --lettering: also look for lettering the detector did not mark that reads as a plate number.
+        let lettering = arguments.firstIndex(of: "--lettering").map { arguments.remove(at: $0) } != nil
+        let chosen = boxes.filter { present.contains($0.key) }
+        var result = try await FalseFindExperiment.run(directory: URL(fileURLWithPath: directory), boxes: chosen,
                                                        detector: detector, config: .forModel, verifier: verifier, dump: dump)
+        if lettering {
+            result.lettering = try await FalseFindExperiment.lettering(directory: URL(fileURLWithPath: directory), boxes: chosen, config: .forModel, verifier: verifier, dump: dump)
+        }
         if let outPath = option("--out") { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
         for threshold: Float in verifier == nil ? [0.5] : [0.3, 0.5, 0.7] { print(FalseFindExperiment.summarize(result, verifierThreshold: threshold)) }
     } catch { fail(String(describing: error)) }
@@ -263,8 +277,11 @@ case "export-sounds":
 case "demo-video":
     guard let out = option("--out") else { fail(usage) }
     let seconds = Double(option("--seconds") ?? "14") ?? 14
-    let size = CGSize(width: 1920, height: 1080), fps = 30, count = Int(seconds * 30)
-    var frames: [CVPixelBuffer] = []
+    let size = CGSize(width: 1920, height: 1080), fps = 30
+    // --showcase: the drive at dusk the README's recording is made from; without it, the plain scene the UI tests check.
+    let showcase = arguments.firstIndex(of: "--showcase").map { arguments.remove(at: $0) } != nil
+    let count = showcase ? 0 : Int(seconds * 30)
+    var frames: [CVPixelBuffer] = showcase ? Showcase.frames(seconds: seconds, fps: fps) : []
     for index in 0..<count {
         let t = Double(index) / Double(count)
         var items: [SyntheticScene.Item] = [
@@ -291,7 +308,7 @@ case "demo-video":
         let target = URL(fileURLWithPath: out)
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.moveItem(at: url, to: target)
-        print("wrote \(out): \(count) frames")
+        print("wrote \(out): \(frames.count) frames")
     } catch { fail(String(describing: error)) }
 case "stills-aid":
     guard let out = option("--out"), let directory = arguments.first else { fail(usage) }

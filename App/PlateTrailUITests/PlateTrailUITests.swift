@@ -240,4 +240,46 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["plateCount"].waitForNonExistence(timeout: 10), "the live screen did not close after ending the trip")
         XCTAssertTrue(app.buttons["startTrip"].waitForExistence(timeout: 10))
     }
+
+    /// Not a test: plays the drive at dusk through the app for the README's recording and pictures.
+    /// Skipped unless the clip is there (`plate-bench demo-video --showcase --seconds 24 --out /tmp/platetrail-showcase.mov`).
+    /// Xcode keeps a test's screen recording only when the test fails, so it ends by failing on purpose; see
+    /// `Scripts/make-readme-media.sh`.
+    func testShowcaseForTheReadme() throws {
+        let clip = "/tmp/platetrail-showcase.mov"
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: clip), "no showcase clip at \(clip)")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        let app = XCUIApplication()
+        // Played at its own speed, as the camera would deliver it.
+        app.launchArguments = ["-inMemoryStore", "-noLocation", "-palette", "amber", "-appearance", "dark", "-mode", "steady", "-showPerformance", "NO"]
+        app.launchEnvironment["PLATETRAIL_VIDEO"] = clip
+        app.launch()
+        app.buttons["startTrip"].tap()
+        let count = app.staticTexts["plateCount"]
+        XCTAssertTrue(count.waitForExistence(timeout: 15))
+        for (index, wanted) in ["2", "3", "4", "5"].enumerated() {
+            wait(for: [expectation(for: NSPredicate(format: "label == %@", wanted), evaluatedWith: count)], timeout: 120)
+            attach(app, "showcase-live-\(index)")
+        }
+        // The clip ends and the trip with it.
+        XCTAssertTrue(app.buttons["startTrip"].waitForExistence(timeout: 60))
+        XCUIDevice.shared.orientation = .portrait
+        attach(app, "showcase-home")
+        app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["KLM4821"].waitForExistence(timeout: 5))
+        attach(app, "showcase-trip")
+        app.staticTexts["KLM4821"].tap()
+        XCTAssertTrue(app.staticTexts["First seen"].waitForExistence(timeout: 5))
+        attach(app, "showcase-plate")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["states"].tap()
+        XCTAssertTrue(app.staticTexts["statesCount"].waitForExistence(timeout: 5))
+        attach(app, "showcase-states")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["settings"].tap()
+        attach(app, "showcase-settings")
+        if ProcessInfo.processInfo.environment["PLATETRAIL_KEEP_RECORDING"] != nil { XCTFail("failing on purpose so that the screen recording is kept") }
+    }
 }

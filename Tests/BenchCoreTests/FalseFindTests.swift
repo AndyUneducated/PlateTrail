@@ -22,4 +22,14 @@ import Testing
         let summary = FalseFindExperiment.summarize(result)
         #expect(summary.contains("not labelled as a plate: 2") && summary.contains("read as a plate number: 1"))
     }
+
+    @Test func theSummaryCountsOtherLetteringTheVerifierRefuses() {
+        var result = FalseFindExperiment.Result()
+        result.plates = [.init(file: "a", confidence: 0.9, width: 120, text: "7ABC123", plateConfidence: 0.9)]
+        result.lettering = [.init(file: "b", confidence: 0.9, width: 120, text: "OPEN24", plateConfidence: 0.1), .init(file: "c", confidence: 0.9, width: 90, text: "ROUTE66", plateConfidence: 0.8)]
+        #expect(FalseFindExperiment.summarize(result).contains("1 of 2 pieces of other lettering"))
+        result.plates = []
+        for index in result.lettering.indices { result.lettering[index].plateConfidence = nil }
+        #expect(FalseFindExperiment.summarize(result).contains("other lettering that reads as a plate number: 2"))
+    }
 }

@@ -431,21 +431,70 @@ A larger count, on all 2,065 test photographs (`plate-bench false-finds --verifi
 
 What would improve it: several times as many "other" examples (all of the train split gives about a thousand; photographs of bumper stickers and dealer placards would give more), and a test set with enough non-plates in it to count them in tens, not ones.
 
+### The verifier with five times the "other" examples (v2), now in the app
+
+Photographs with plates give few false marks: about fourteen per hundred photographs, and two that read as a number. Two more sources were added (`plate-bench false-finds --lettering` and `--no-plates`):
+
+- **Lettering the detector did not mark.** Every line of text in a photograph that is nowhere near a labelled plate, boxed as the detector would box a plate around it, and kept when the reader accepts it as a plate number: POLICE on a van, TOYOTA on a boot lid, a bus's fleet number, a street sign.
+- **Photographs with no vehicle in them.** 11,335 Open Images photographs with posters, signs, shop fronts, book covers, team shirts or boats and no vehicle of any kind (`Training/fetch-other-photos.py`). Whatever the detector marks in these, and whatever lettering reads as a number, is not a plate. Photographs with vehicles were left out because an unlabelled plate would be taught as "not a plate". 8,071 are for training; the 3,264 test photographs whose id starts 8 to f are held back.
+
+| | v1 | v2 |
+|---|---|---|
+| "Other" examples | 681 | 3,375 |
+| Plate examples | 2,000 | 4,478 |
+| Feature extractor | Create ML's default | The same (scene print, revision 2) |
+
+Of 96 mined pieces of lettering looked at by eye, one was a real plate nobody had labelled. Create ML's image classifier failed with more than about 8,000 pictures on this machine ("Failed to create CVPixelBufferPool"), which is why 4,478 of the 7,464 plate cut-outs were used.
+
+The test is larger too. All counts are of things the reader accepts as a plate number, since only those can be recorded:
+
+| Unseen photographs | What | Count | v1 refuses at 0.5 | v1 at 0.7 | v2 at 0.5 | **v2 at 0.7** |
+|---|---|---|---|---|---|---|
+| 2,065 with plates | Detector's marks that are not on a labelled plate | 26 | 15 | 16 | 14 | **19** |
+| | Other lettering | 80 | 50 | 54 | 60 | **66** |
+| | Marks on labelled plates (refusing these is the cost) | 471 | 26 | 35 | 15 | **21** |
+| 3,264 with no vehicle | Detector's marks | 73 | 42 | 47 | 49 | **59** |
+| | Other lettering | 464 | 334 | 361 | 421 | **439** |
+
+- At 0.7, v2 refuses 78 of the 99 things the detector marked that read as a number and were not plates (79%), against 63 for v1, and 21 of 471 plates (4.5%), against 35.
+- Of those 21 "plates", about ten read LOWPRICE, AMERICAR, 1SERIES, C63AMG, PRIUS, ALLION, SLCLASS, SKLASSE, SPORT1, YARRA: by their text these are dealers' and show plates in the plate's place, which Open Images labels as plates and which are not registration numbers. (Judged from the text; the pictures were not looked at.) The loss of real registrations is nearer 2%.
+- What it still passes: 1121, 2226, YOKOHAMA, IZOD, ALVOLINE, HARTGEO, ZAA598.
+- With v2 at 0.7, 7 of the 457 marks left on the 2,065 photographs are not plates: **1.5%, from 5.2%.**
+
+Four classifier settings on the same data came within a point of each other on unseen cut-outs (logistic regression or a small network, scene print revision 1 or 2; revision 1 was clearly worse). The fixed feature extractor is the limit now, not the number of examples.
+
+The whole pipeline, on the road set:
+
+| | Recorded correctly | Recorded wrongly | Missed |
+|---|---|---|---|
+| North America, 53 plates, no verifier | 43 | 4 | 6 |
+| with v2 at 0.5 or at 0.7 | 43 | **3** | 7 |
+| Other countries, 97 plates, no verifier | 46 | 6 | 45 |
+| with v2 at 0.7 | 47 | **4** | 46 |
+| North America, "As many as possible", no verifier | 47 | 5 | 1 |
+| with v2 at 0.7 | 47 | **4** | 2 |
+
+- Both records in the 150 that were not plates at all (the RON PAUL bumper sticker, SUBARU on a boot lid) are gone. One plate read correctly before is no longer recorded (BUNCLE, a vanity plate), and one that was read wrongly is no longer recorded either (PK09 DUH).
+- **Every wrong record left on the road set is a misreading of a real plate**: a picture read as a character, O for 0, I for 1. The verifier cannot help with those.
+- On the demo video the same plates are confirmed with and without it, and the time per frame on the Mac is unchanged (34 against 35 ms).
+
+**v2 is in the app**, at 0.7, in every recording mode (`RecognitionSession.makeVerifier`). It adds 7 KB. Without the model file, or where the model cannot run, the app records as before, and the detector's name on the live screen and in the trip says which: it ends in `+verifier` when the second look is at work. **In the iOS simulator it cannot run** (Core ML fails with "Failed to create espresso context" on the system feature extractor the classifier is built on), so the UI tests exercise the app without it; whether it runs on the phone has not been checked yet. Not verified: its cost per frame on the phone, and plates read later from saved pictures, which are not shown to it (the saved picture has no surroundings).
+
 ### Where this leaves the 2% target
 
-On plates on vehicles, Steady mode records 43 of 53 correctly and 4 wrongly: **9% of what it records is wrong**, against 5% on the old set and a target of 2%. Of those four, one is a bumper sticker, two are a picture in the middle of the plate read as a letter, and one is a letter misread at 71 pixels wide. None of them is the look-alike pair (8 and B, D and 0) that section 12 took for the whole problem.
+On plates on vehicles, Steady mode without the verifier records 43 of 53 correctly and 4 wrongly: **9% of what it records is wrong**, against 5% on the old set and a target of 2%. With the verifier it is 43 and 3: **7%**. The three left are two pictures in the middle of a plate read as a letter and one letter misread at 71 pixels wide. None of them is the look-alike pair (8 and B, D and 0) that section 12 took for the whole problem.
 
-"As many as possible" mode on the same 53 plates records 47 correctly, 5 wrongly and misses 1: 10% wrong, against 9% for Steady, and 98% of plates recorded against 89%. On plates on vehicles the careful mode buys little accuracy for the plates it gives up; most of what goes wrong is not something more agreeing frames can fix. The figures on the settings screen now come from this set (Steady 91% right, 89% recorded; As many as possible 90%, 98%).
+"As many as possible" mode with the verifier records 47 correctly, 4 wrongly and misses 2: 8% wrong against 7%, and 96% of plates recorded against 87%. On plates on vehicles the careful mode buys little accuracy for the plates it gives up; most of what goes wrong is not something more agreeing frames can fix. The figures on the settings screen come from these runs (Steady 93% right, 87% recorded; As many as possible 92%, 96%).
 
 ### Also changed today
 
 - When the trained detector cannot be loaded, the live screen now says so ("Plate detector unavailable, most plates will be missed"). Before, the app fell back to the rectangle detector without a word; this was one of the review findings left open in section 12.
-- Xcode updated itself to 27.3 during the session and its simulator and device support stopped loading (it needs its first-launch components installed, which takes an administrator). The app compiles for a generic iPhone; **the UI tests were not run on these changes**, and nothing was installed on the phone. The 187 unit tests pass.
+- Xcode updated itself to 27.3 during the session and its simulator and device support stopped loading for some hours; they were working again by the evening. The 188 unit tests and the 8 UI tests pass with the verifier in the app.
 
 ## 14. Next
 
-- A larger road set with the non-plates counted in: every plate-shaped thing in a photograph, labelled plate or not.
-- The verifier with more "other" examples, or the detector retrained with "other" as a second class, measured on that set.
-- A picture in the middle of a plate (a tree, a snake, a star) is read as a character; the validator already allows a separator there, so the fix is to recognise the gap, not the letter.
+- A picture in the middle of a plate (a tree, a snake, a star) is read as a character; the validator already allows a separator there, so the fix is to recognise the gap, not the letter. With the non-plates dealt with, this and O for 0 are what is left of the wrong records.
+- The verifier is held back by its fixed feature extractor. The next step up is a classifier trained end to end, or the detector retrained with "other" as a second class, using the same 3,375 examples.
+- Show the verifier the plates that are read later from saved pictures (keep the surroundings with the picture).
 - Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and a few 4K driving videos with the 2× lens for evaluation.
 - Still open from section 12: the character reader, and road photographs per state for the looks model.

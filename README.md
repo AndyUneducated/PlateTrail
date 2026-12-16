@@ -51,7 +51,9 @@ flowchart LR
     E --> F{All three<br/>agree?}
     F -- no --> X[Frame ignored]
     F -- yes --> G[Plate rules<br/>4–8 characters, shape, margins]
-    G --> H[Vote per character<br/>over frames]
+    G --> V{Really a plate?<br/>second model looks at<br/>the plate and around it}
+    V -- no --> X
+    V -- yes --> H[Vote per character<br/>over frames]
     H --> I{5 frames<br/>agree?}
     I -- not yet --> C
     I -- yes --> J[(Recorded<br/>once per trip)]
@@ -151,6 +153,8 @@ Two sets of photographs, Steady mode unless said:
 | Close-ups and collector photographs, many of antique plates | 71 | 62 to 64 | 3 | 4 to 6 | 5% |
 | **Plates on vehicles in street photographs, North America** | 53 | 43 | 4 | 6 | **9%** |
 | The same, "As many as possible" mode | 53 | 47 | 5 | 1 | 10% |
+| **The same, with the plate verifier (what the app does now)** | 53 | 43 | 3 | 7 | **7%** |
+| "As many as possible" mode, with the verifier | 53 | 47 | 4 | 2 | 8% |
 
 The second set was added on 2026-12-15 and is the one to go by: photographs the detector never saw, each plate read by eye. It shows what the first set hid.
 
@@ -183,8 +187,8 @@ Tilted plates, Steady mode, before and after flattening:
 
 What these figures do not show, and what they do:
 
-- **The 2% target is not met, and is further off than the first set suggested.** On plates on vehicles, about 9% of recorded numbers are wrong.
-- **The detector marks some things that are not plates.** In 600 street photographs it marked 84 things nobody had labelled as a plate, and 9 of them (sponsor stickers, a police car's lettering, a house number, a dealer's placard) read as a plate number and would have been recorded. Its confidence does not tell them from plates. Over all 2,065 test photographs, 26 of the 497 marks that read as a plate number were not plates: about 5%.
+- **The 2% target is not met, and is further off than the first set suggested.** On plates on vehicles, about 7% of recorded numbers are wrong with the verifier, 9% without. Every wrong record left is a misreading of a real plate: a picture on the plate read as a character, O for 0, I for 1.
+- **The detector marks some things that are not plates, and a second model now refuses most of them.** Over 2,065 unseen street photographs, 26 of the 497 marks that read as a plate number were not plates (sponsor stickers, a police car's lettering, a dealer's placard): about 5%. The verifier refuses 19 of those 26 and 21 of the 471 plates, about half of which are dealers' show plates by their text. In 3,264 photographs with no vehicle it refuses 59 of the 73 marks that read as a number.
 - **No real road footage with readable plates** was available; night and rain are unmeasured.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.
 
@@ -197,7 +201,7 @@ The full account, including the approaches that failed, is in [the measurement r
 | `PlateDetector` | Finds plates in a frame | Open Images "Vehicle registration plate", 7,363 images | 32 MB | Shipped in the app |
 | `PlateCharacters` | Reads a flattened plate character by character, as a second opinion | 16,000 made-up plates drawn by a script, plus 2,192 real plates | 33 MB | Experimental, not in the app: requiring it to agree removes every wrong record but misses 45 of 71 plates |
 | `PlateStates` | Tells the state from a plate's look when its name can't be read | Collector reference sheets, cut into single plates | 0.3 MB | Experimental, not in the app: 90% right on clean photographs, 38% on plates found on vehicles |
-| `PlateVerifier` | A second look at each mark: a plate, or a sticker or placard? | The detector's own marks on Open Images photographs, 2,000 on plates and 681 not | 7 KB | Experimental, not in the app: on 2,065 unseen photographs it refuses 15 of the 26 non-plates that read as a number, and 26 of 471 real plates |
+| `PlateVerifier` | A second look at whatever reads as a plate number: a plate, or a sticker, a badge, a sign? | Cut-outs from Open Images photographs: 4,478 plates, and 3,375 other things (the detector's false marks, and lettering on vehicles, signs and shop fronts that reads as a number) | 7 KB | Shipped in the app: on unseen photographs it refuses about four in five non-plates that read as a number and about one plate in twenty-two |
 
 All are trained with Create ML and run with Core ML through Vision. Training scripts are in [`Training/`](Training); training pictures are not in this repository.
 

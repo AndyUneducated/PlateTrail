@@ -26,6 +26,8 @@ public enum FalseFindExperiment {
         public var finds: [Find] = []
         /// The marks on labelled plates, one per plate, for setting against `finds`.
         public var plates: [Find] = []
+        /// Lettering elsewhere in the photographs that reads as a plate number, whether or not the detector marked it.
+        public var lettering: [Find] = []
     }
 
     /// - Parameter boxes: per photograph (file name without extension), the labelled plates as fractions of the picture.
@@ -71,6 +73,38 @@ public enum FalseFindExperiment {
         return result
     }
 
+    /// Lettering anywhere in the photographs that reads as a plate number and is not on a labelled plate: shop signs,
+    /// stickers, numbers on buses. The detector marks only a few of these per hundred photographs, too few to teach
+    /// the verifier from, so they are looked for directly. Each is boxed as the detector would box a plate around it.
+    public static func lettering(directory: URL, boxes: [String: [CGRect]], config: PlateConfig, verifier: PlateVerifier? = nil,
+                                 minimumWidth: Double = 60, dump: URL?) async throws -> [Find] {
+        var finds: [Find] = []
+        let reader = PlateTextRecognizer(config: config)
+        let lines = TextLineDetector()
+        for (name, labels) in boxes.sorted(by: { $0.key < $1.key }) {
+            guard let image = StillExperiment.load(directory.appendingPathComponent(name + ".jpg")) else { continue }
+            let frame = Frame(pixelBuffer: CCPDExperiment.buffer(from: image), time: 0)
+            var taken: [CGRect] = []
+            for (index, line) in try await lines.detect(in: frame).enumerated() {
+                // Lettering fills about four fifths of a plate's width and half its height.
+                let quad = line.quad.scaled(width: 1.25, height: 1.9).clampedToImage
+                let box = quad.boundingBox
+                let width = Double(box.width) * Double(image.width)
+                // Anywhere near a labelled plate is left alone: a frame's dealer name is not a clean example of either kind.
+                guard width >= minimumWidth, config.aspectRatioRange.contains(Double(quad.aspectRatio(imageSize: frame.size))),
+                      !labels.contains(where: { overlap(box, $0) > 0.05 }), !taken.contains(where: { overlap(box, $0) > 0.3 }) else { continue }
+                let region = Region(quad: quad, confidence: line.confidence)
+                guard let text = try await reader.recognize(region, in: frame)?.text, let look = PlateVerifier.cutOut(quad, from: frame.pixelBuffer) else { continue }
+                taken.append(box)
+                var find = Find(file: name, confidence: line.confidence, width: Int(width), text: text)
+                if let verifier { find.plateConfidence = try await verifier.plateConfidence(look) }
+                finds.append(find)
+                if let dump { StillExperiment.write(look, to: dump.appendingPathComponent("lettering-\(name)-\(index).jpg")) }
+            }
+        }
+        return finds
+    }
+
     /// The share of the smaller box that the two have in common, so a mark inside a label, or around it, counts.
     static func overlap(_ a: CGRect, _ b: CGRect) -> Double {
         let common = a.intersection(b)
@@ -84,10 +118,14 @@ public enum FalseFindExperiment {
             "photographs \(result.photographs), labelled plates \(result.labelled), of which found \(result.labelledFound)",
             "marks on something not labelled as a plate: \(result.finds.count), of which read as a plate number: \(read.count)",
         ]
-        if result.plates.contains(where: { $0.plateConfidence != nil }) {
+        if (result.plates + result.finds + result.lettering).contains(where: { $0.plateConfidence != nil }) {
             func refused(_ finds: [Find]) -> Int { finds.filter { ($0.plateConfidence ?? 1) < verifierThreshold }.count }
             let readPlates = result.plates.filter { $0.text != nil }
             lines.append("verifier at \(verifierThreshold): refuses \(refused(read)) of \(read.count) non-plates that read as a number, and \(refused(readPlates)) of \(readPlates.count) real plates that read as one")
+            lines.append("  and \(refused(result.finds)) of \(result.finds.count) of all the marks that are not plates")
+            if !result.lettering.isEmpty { lines.append("  and \(refused(result.lettering)) of \(result.lettering.count) pieces of other lettering that read as a number") }
+        } else if !result.lettering.isEmpty {
+            lines.append("other lettering that reads as a plate number: \(result.lettering.count)")
         }
         return lines.joined(separator: "\n")
     }
