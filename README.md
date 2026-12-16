@@ -157,17 +157,25 @@ The detector also runs on every other frame; in between, each plate's corners ar
 
 Measured by playing labelled photographs of real plates as approaching vehicles (with shake and blur) through the whole pipeline. These are **not** road-test figures.
 
-Two sets of photographs, Steady mode unless said:
+Three sets of photographs, Steady mode unless said. "Wrong among records" is the figure that matters: of the numbers that end up in the list, how many are wrong.
 
-| Set | Plates | Recorded correctly | Recorded wrongly | Missed | Recorded numbers that are wrong |
+| Set | Plates | Right | Wrong | Missed | Wrong among records |
 |---|---|---|---|---|---|
 | Close-ups and collector photographs, many of antique plates | 71 | 62 to 64 | 3 | 4 to 6 | 5% |
-| **Plates on vehicles in street photographs, North America** | 53 | 43 | 4 | 6 | **9%** |
-| The same, "As many as possible" mode | 53 | 47 | 5 | 1 | 10% |
-| **The same, with the plate verifier (what the app does now)** | 53 | 43 | 3 | 7 | **7%** |
-| "As many as possible" mode, with the verifier | 53 | 47 | 4 | 2 | 8% |
+| Plates on vehicles in street photographs, North America (2026-12-15) | 53 | 43 | 3 | 7 | 7% |
+| **The same source enlarged, with 37 plate holders that carry no number (what the app does now)** | 112 | 67 | 2 | 43 | **4%** (3 of 70) |
+| The same, "As many as possible" mode (reads small plates too) | 112 | 88 | 7 | 17 | 8% (8 of 96) |
 
-The second set was added on 2026-12-15 and is the one to go by: photographs the detector never saw, each plate read by eye. It shows what the first set hid.
+The third set is the one to go by: photographs the detector never saw, each plate read by eye, and blank plates, dealers' name plates and plates cut off by the picture's edge counted as things that must not be recorded.
+
+**And one check against real driving footage**, which says more than any of them. Eleven three-minute 4K clips (Creative Commons, from YouTube), every record compared with the picture it came from:
+
+| US clips | Records | Right | Wrong | Could not be judged |
+|---|---|---|---|---|
+| Before the width rule | 15 | 11 | 3 | 1 |
+| Now | 10 | 10 | 0 | 0 |
+
+The three wrong records were all made while the plate was under 80 pixels wide; the nine made at 107 pixels or more were all right. Steady now leaves a plate alone until it is 100 pixels wide. Ten records are few: this shows the direction, not a rate.
 
 ```mermaid
 pie showData title What the wrong records on vehicles are (11 across 150 plates, before the year rule)
@@ -198,10 +206,12 @@ Tilted plates, Steady mode, before and after flattening:
 
 What these figures do not show, and what they do:
 
-- **The 2% target is not met, and is further off than the first set suggested.** On plates on vehicles, about 7% of recorded numbers are wrong with the verifier, 9% without. Every wrong record left is a misreading of a real plate: a picture on the plate read as a character, O for 0, I for 1.
-- **The detector marks some things that are not plates, and a second model now refuses most of them.** Over 2,065 unseen street photographs, 26 of the 497 marks that read as a plate number were not plates (sponsor stickers, a police car's lettering, a dealer's placard): about 5%. The verifier refuses 19 of those 26 and 21 of the 471 plates, about half of which are dealers' show plates by their text. In 3,264 photographs with no vehicle it refuses 59 of the 73 marks that read as a number.
-- **On real driving footage it records little.** In 33 minutes of 4K driving videos (Creative Commons, from YouTube) it recorded 17 numbers, one of them a word off a sign, while the detector marked thousands of plates too small to read. That footage is wide-angle and compressed, which the phone's camera is not; no footage from the phone exists yet.
-- **A plate half hidden behind another vehicle can be recorded as a shorter, wrong number.** Not yet fixed.
+- **The 2% target is not met.** On photographs about 4% of recorded numbers are wrong. On real footage, before the width rule, it was one in five; after it, none of ten, which is too few to call.
+- **Small plates misread the same way in every frame**, so agreement between frames does not catch them. Waiting for 100 pixels does, at a price: Steady records fewer plates than it did (67 of 112 on photographs, where it was 78).
+- **Many plates are missed.** Taking each of the 112 plates at its clearest, 57 read correctly at every step; 30 are held back because repeated readings disagree, 10 are not read as a number, 6 sit in frames that make the box nearly square, 5 are refused by the verifier, 3 are not found.
+- **The detector marks many things that are not plates** (road signs, telephone numbers on vans, guard rails). The reader and the verifier keep nearly all of them out of the list: over 2,065 unseen street photographs the verifier refuses 19 of the 26 that read like a number, and 21 of 471 real plates.
+- **A plate half hidden behind another vehicle** reads as one end of its number. If the plate is also seen whole within twenty seconds the two are joined; if it never is, the short number stays. Tested by unit tests only.
+- **Nothing here was filmed with the phone.** The footage is wide-angle and compressed; the app uses the 2x lens. Whether 100 pixels is the right width for the phone's camera is not known.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.
 
 The full account, including the approaches that failed, is in [the measurement report](docs/reports/2026-12-m0-feasibility.md).

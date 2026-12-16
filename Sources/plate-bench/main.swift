@@ -160,6 +160,26 @@ case "approach":
         }
         print(ApproachExperiment.summarize(outcomes))
     } catch { fail(String(describing: error)) }
+case "why":
+    // plate-bench why <photo-dir> --truth <json> --model <detector> [--verifier <model>] [--only <file with one photo name per line>] [--out <json>]
+    // For each plate, the step at which one sharp view of it is lost. Prints the plates' numbers: keep the output private.
+    let truthPath = option("--truth"), modelPath = option("--model"), outPath = option("--out"), configPath = option("--config")
+    let verifierPath = option("--verifier"), verifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
+    guard let truthPath, let directory = arguments.first else { fail(usage) }
+    do {
+        let truth = try JSONDecoder().decode([StillExperiment.Truth].self, from: Data(contentsOf: URL(fileURLWithPath: truthPath)))
+        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .forModel
+        let verifier = try await verifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0), minimumPlateConfidence: verifierConfidence) }
+        let model = modelPath.map { URL(fileURLWithPath: $0) }
+        let findings = try await WhyMissed.run(directory: URL(fileURLWithPath: directory), truth: truth, config: config, verifier: verifier) {
+            try await Runner.detector(named: "attentive", config: config, tile: nil, model: model, confidence: 0.3, rectify: true).0
+        }
+        if let outPath { try encoder.encode(findings).write(to: URL(fileURLWithPath: outPath)) }
+        for (step, group) in Dictionary(grouping: findings, by: \.step).sorted(by: { $0.value.count > $1.value.count }) {
+            print("\(step): \(group.count)")
+            if step != "read correctly" { for f in group { print("    \(f.expected)  read \(f.read ?? "-")  \(f.detail ?? "")") } }
+        }
+    } catch { fail(String(describing: error)) }
 case "false-finds":
     // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--verifier <model>] [--limit N] [--dump <dir>] [--out <json>]
     // --no-plates stands in for --boxes when the photographs are known to have no plate in them: every mark is then a false one.

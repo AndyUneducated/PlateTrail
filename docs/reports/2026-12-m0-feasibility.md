@@ -513,13 +513,94 @@ The whole pipeline with the verifier, every second frame, on those 33 minutes:
 
 **A plate half hidden behind another vehicle is recorded as a shorter number.** Found while drawing a denser clip for the README: `3YFG582` with its left half behind a car was recorded as `G582`, `KJE4424` as `E4424`, `WPY7444` as `PY7444`: 3 or 4 of 14 records in that scene. The detector marks the part that shows, the reader reads what is there, and a four- or five-character number is a valid plate. Two things were tried and neither helps: requiring blank space between the number and the sides of the region (the cut side still has some, from the other car's body), and the verifier (it passes them; a half plate still looks like a plate). The README's clip is laid out so that plates are either in full view or wholly hidden; the weakness itself is open.
 
-## 14. Next
+## 14. Checked against the picture (night of 2026-12-15)
 
-- A picture in the middle of a plate (a tree, a snake, a star) is read as a character; the validator already allows a separator there, so the fix is to recognise the gap, not the letter. With the non-plates dealt with, this and O for 0 are what is left of the wrong records.
-- The verifier is held back by its fixed feature extractor. The next step up is a classifier trained end to end, or the detector retrained with "other" as a second class, using the same 3,375 examples.
-- Show the verifier the plates that are read later from saved pictures (keep the surroundings with the picture).
-- A plate half hidden behind another vehicle must not be recorded as the shorter number that shows. Candidates: compare a track's readings over time (a number that is the tail of a longer one read from the same plate), or teach the detector to mark such plates as "partly hidden".
-- Check the 17 numbers from the real footage against the picture, and cut the stretches with close traffic into a standing test.
-- Small plates: on real footage nearly every plate is too small to read. This now ranks with misreadings, not after them.
-- Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and a few 4K driving videos with the 2× lens for evaluation.
+### The seventeen records from real footage, looked at one by one
+
+The video run now saves a picture of every record, with the plate's width at the moment it was recorded, and of every track that went away without one. Each of the 17 records was compared with its picture.
+
+| Clip | Records | Right | Wrong | |
+|---|---|---|---|---|
+| Manhattan | 6 | 3 | 3 | `T` read as `1`; `V` read as `Y`; a road sign (`NORTH`) |
+| Los Angeles, two clips | 4 | 4 | 0 | |
+| Queens | 3 | 3 | 0 | |
+| Dallas | 1 | 1 | 0 | |
+| Des Moines | 1 | | | last character cannot be made out in the picture |
+| Rain at night | 2 | | | filmed in Japan: the large digits of two Japanese plates, not US plates |
+
+**Of the 15 records in the US clips, 11 are right, 3 wrong and 1 cannot be judged: about one in five wrong.** That is far worse than the photographs say (5% to 7%), and it is the nearest thing to real use measured so far.
+
+Width of the plate when it was recorded:
+
+| Width | Records | |
+|---|---|---|
+| 107 pixels or more | 9 | all right |
+| 88 pixels | 1 | right |
+| 68 to 80 pixels | 4 | 3 wrong, 1 cannot be judged |
+
+A small plate in compressed footage reads cleanly and wrongly, the same way in every frame, so five agreeing frames are no protection. The approach test does not show this: its small plates are sharp photographs scaled down, and there the records made below 80 pixels were no worse than the rest (2 wrong of 37 against 2 of 45).
+
+**Section 13 said the detector "marks plates all the time and almost none is ever large enough to read". That was wrong.** The pictures of the widest unread tracks are road signs, guard rails, telephone numbers on vans and whole cars. The detector marks a great many things in a street scene that are not plates; the reader and the verifier keep them from being recorded. How many readable plates the footage holds, and so how many were missed, has not been counted.
+
+### Steady now waits for a plate 100 pixels wide
+
+`PlateConfig.minimumReadingWidth`: a region narrower than this is not read yet. 100 in Steady and "Confirmed plates only", none in "As many as possible". The same eleven clips, before and after:
+
+| US clips | Before | After |
+|---|---|---|
+| Records | 15 | 10 |
+| Right | 11 | 10 |
+| Wrong | 3 | 0 |
+| Cannot be judged | 1 | 0 |
+
+One right record is lost (`9KGU190`, recorded at 88 pixels before) and so is the one that could not be judged. Fifteen records are few: this shows the direction, not a rate.
+
+### A larger set of photographs
+
+728 more labelled plate positions, drawn at random from the 832 unused ones at least 130 pixels wide in the unseen Open Images photographs and read by eye:
+
+- 475 plates with a number. Only 59 are North American; this source is mostly European.
+- 253 holders with **no number to read**: blank or blurred-out plates, dealers' and makers' name plates ("Audi A7", a dealer's telephone number), plates cut off by the picture's edge. Recording anything from one of these is wrong. The approach test now counts them.
+
+With the earlier 150 that makes 112 North American plates and 37 holders without a number, and 513 plates and 216 holders from elsewhere. The target of 300 North American plates was not reached.
+
+North American set, 112 plates and 37 holders, with the verifier:
+
+| | Right | Wrong | Missed | Holders recorded | Wrong among records |
+|---|---|---|---|---|---|
+| Steady, before the width rule | 78 | 3 | 31 | 1 | 4 of 82, 4.9% |
+| **Steady, 100 pixels (now)** | 67 | 2 | 43 | 1 | 3 of 70, 4.3% |
+| As many as possible (reads small plates) | 88 | 7 | 17 | 1 | 8 of 96, 8.3% |
+
+The width rule costs eleven right records here and removes one wrong one. It is adopted on the strength of the real footage, where the photographs are known to mislead.
+
+### Where a single clear view is lost
+
+`plate-bench why` takes each plate at its largest, one sharp frame, and says at which step it is lost (112 plates):
+
+| Step | Plates |
+|---|---|
+| Read correctly, all readings agreeing | 57 |
+| The extra readings disagree with the first | 30 |
+| Not read as a plate number at all | 10 |
+| The box is the wrong shape (1.09 to 1.26 wide for its height, with a plate frame; one 3.12) | 6 |
+| Refused by the verifier | 5 |
+| Not found by the detector | 3 |
+| Read wrongly, all readings agreeing | 1 |
+
+The thirty disagreements are the triple reading doing its work and overdoing it: in some the second reading differs (`8975TP` against `897E5TP`), in about a dozen the wider crop reads nothing at all. That, and the plates in frames that come out nearly square, is where missed plates can be won back.
+
+### A piece of a number folds into the whole plate
+
+`PartialPlates`: when a number is one end of another recorded within twenty seconds (at least three characters, at most four missing), the two are one plate. A piece recorded first is folded into the whole number when it arrives (`PlateStore.absorb`, which keeps the earlier first sighting); a piece arriving after the whole number is that plate again. This answers the half-hidden plate of section 13 only when the plate is also seen whole. It did not fire once in the eleven clips; it is covered by unit tests and nothing else.
+
+## 15. Next
+
+- Count the readable plates in the eleven clips, so that "missed" has a number on real footage too.
+- Win back missed plates without recording more wrong ones: a wider crop that reads nothing should perhaps abstain rather than veto; plates in frames come out nearly square and are refused by shape.
+- A picture in the middle of a plate (a tree, a snake, a star) is read as a character. Three examples in 112 plates.
+- A plate half hidden and never seen whole is still recorded as the shorter number.
+- The verifier is held back by its fixed feature extractor. The next step up is a classifier trained end to end, or the detector retrained with "other" as a second class. It should also see the plates that are read later from saved pictures.
+- More North American plates on vehicles: 112 is still few.
+- Real-device road test (`docs/testing/road-test-checklist.md`), and 4K driving videos with the 2× lens. Whether 100 pixels is the right width for the phone's own camera can only be settled there.
 - Still open from section 12: the character reader, and road photographs per state for the looks model.

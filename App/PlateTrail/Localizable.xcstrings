@@ -101,6 +101,26 @@
     }
    }
   },
+  "A plate is not read until it is large enough in the picture, because small plates are misread. Then it is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌在画面里足够大之后才开始读，因为太小的车牌容易读错。之后每一帧里，每块车牌会按三种范围各读一遍：原样、放宽一圈、收窄一圈。三遍结果一致，这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
+     }
+    }
+   }
+  },
+  "A plate is not read until it is large enough in the picture. Then it is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌在画面里足够大之后才开始读。之后每一帧里，每块车牌按三种范围各读一遍，三遍一致这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
+     }
+    }
+   }
+  },
   "A plate that can't be read": {
    "localizations": {
     "zh-Hans": {
@@ -471,32 +491,12 @@
     }
    }
   },
-  "Every plate is read once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about ten in a hundred records were wrong, against nine in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
+  "Every plate is read as soon as it is found, however small, once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about ten in a hundred records were wrong, against nine in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "每一帧里每块车牌只读一遍，而不是三遍；三帧一致就记录，而不是五帧。这样更快，记到的车牌也更多。\n\n代价是检查变少，个别字符会读错，比如把 8 记成 B。测试中大约每一百条记录有八条是错的，“稳妥”是七条。每条记录都留着车牌图片，方便你核对。仍读不出的车牌存成图片，一张图片读出号码就会换成文字。"
-     }
-    }
-   }
-  },
-  "Every plate is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "每一帧里，每块车牌按三种范围各读一遍，三遍一致这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
-     }
-    }
-   }
-  },
-  "Every plate is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "每一帧里，每块车牌会按三种范围各读一遍：原样、放宽一圈、收窄一圈。三遍结果一致，这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
+      "value": "车牌再小也会读，每一帧里每块车牌只读一遍，而不是三遍；三帧一致就记录，而不是五帧。这样更快，记到的车牌也更多。\n\n代价是检查变少，个别字符会读错，比如把 8 记成 B。测试中大约每一百条记录有八条是错的，“稳妥”是四条。每条记录都留着车牌图片，方便你核对。仍读不出的车牌存成图片，一张图片读出号码就会换成文字。"
      }
     }
    }
@@ -847,6 +847,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "白牌"
+     }
+    }
+   }
+  },
+  "Plate detector unavailable, most plates will be missed": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌检测模型不可用，大部分车牌会漏记"
      }
     }
    }
@@ -1227,16 +1237,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "文件里没有行程。"
-     }
-    }
-   }
-  },
-  "Plate detector unavailable, most plates will be missed": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "车牌检测模型不可用，大部分车牌会漏记"
      }
     }
    }
