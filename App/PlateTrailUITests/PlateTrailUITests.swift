@@ -242,31 +242,34 @@ final class PlateTrailUITests: XCTestCase {
     }
 
     /// Not a test: plays the drive at dusk through the app for the README's recording and pictures.
-    /// Skipped unless the clip is there (`plate-bench demo-video --showcase --seconds 24 --out /tmp/platetrail-showcase.mov`).
+    /// Skipped unless `Scripts/make-readme-media.sh` runs it.
     /// Xcode keeps a test's screen recording only when the test fails, so it ends by failing on purpose; see
     /// `Scripts/make-readme-media.sh`.
     func testShowcaseForTheReadme() throws {
         let clip = "/tmp/platetrail-showcase.mov"
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: clip), "no showcase clip at \(clip)")
+        let recording = ProcessInfo.processInfo.environment["PLATETRAIL_KEEP_RECORDING"] != nil
+        try XCTSkipUnless(recording && FileManager.default.fileExists(atPath: clip), "only run by Scripts/make-readme-media.sh")
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         let app = XCUIApplication()
-        // Played at its own speed, as the camera would deliver it.
-        app.launchArguments = ["-inMemoryStore", "-noLocation", "-palette", "amber", "-appearance", "dark", "-mode", "steady", "-showPerformance", "NO"]
+        // Every frame is read, which in the simulator is slower than the clip plays: the recording is sped up afterwards.
+        app.launchArguments = ["-inMemoryStore", "-noLocation", "-videoEveryFrame", "-palette", "amber", "-appearance", "dark", "-mode", "steady", "-showPerformance", "<false/>"]
         app.launchEnvironment["PLATETRAIL_VIDEO"] = clip
         app.launch()
         app.buttons["startTrip"].tap()
         let count = app.staticTexts["plateCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 15))
-        for (index, wanted) in ["2", "3", "4", "5"].enumerated() {
-            wait(for: [expectation(for: NSPredicate(format: "label == %@", wanted), evaluatedWith: count)], timeout: 120)
+        for (index, wanted) in ["3", "5"].enumerated() {
+            wait(for: [expectation(for: NSPredicate(format: "label == %@", wanted), evaluatedWith: count)], timeout: 240)
             attach(app, "showcase-live-\(index)")
         }
         // The clip ends and the trip with it.
-        XCTAssertTrue(app.buttons["startTrip"].waitForExistence(timeout: 60))
+        XCTAssertTrue(count.waitForNonExistence(timeout: 240), "the clip did not end")
         XCUIDevice.shared.orientation = .portrait
+        let trip = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
+        XCTAssertTrue(trip.waitForExistence(timeout: 15))
         attach(app, "showcase-home")
-        app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch.tap()
+        trip.tap()
         XCTAssertTrue(app.staticTexts["KLM4821"].waitForExistence(timeout: 5))
         attach(app, "showcase-trip")
         app.staticTexts["KLM4821"].tap()
@@ -280,6 +283,6 @@ final class PlateTrailUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["settings"].tap()
         attach(app, "showcase-settings")
-        if ProcessInfo.processInfo.environment["PLATETRAIL_KEEP_RECORDING"] != nil { XCTFail("failing on purpose so that the screen recording is kept") }
+        XCTFail("failing on purpose so that the screen recording is kept")
     }
 }

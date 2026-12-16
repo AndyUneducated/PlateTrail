@@ -8,6 +8,17 @@ An iPhone app that reads licence plates from the live camera while you drive and
 ![Third-party dependencies](https://img.shields.io/badge/third--party%20dependencies-0-brightgreen)
 ![On device](https://img.shields.io/badge/recognition-100%25%20on%20device-brightgreen)
 
+<p align="center">
+  <img src="docs/media/live.gif" width="820" alt="The live screen: plates on the cars ahead are outlined, read, and added to the trip one by one">
+</p>
+<p align="center">
+  <img src="docs/media/trip.png" width="200" alt="A trip: five plates with their states and times">
+  <img src="docs/media/plate.png" width="200" alt="One plate: its number, its picture, when it was first seen, its state">
+  <img src="docs/media/states.png" width="200" alt="The states seen so far, as a tile map">
+  <img src="docs/media/settings.png" width="200" alt="Settings: how carefully to record, which lens">
+</p>
+<p align="center"><sub>The app itself, running in the iOS simulator on a drawn road with made-up plates, sped up about nine times: the simulator has no camera, and nobody's real plate belongs in a README. To make these again: <a href="Scripts/make-readme-media.sh"><code>Scripts/make-readme-media.sh</code></a>.</sub></p>
+
 **Tech stack**
 
 ![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
