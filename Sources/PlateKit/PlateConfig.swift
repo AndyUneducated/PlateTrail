@@ -46,6 +46,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// A region narrower than this many pixels of the frame is not read yet. A small plate reads cleanly and wrongly,
     /// the same way frame after frame (T as 1, V as Y), so voting cannot catch it; waiting until it is larger can.
     public var minimumReadingWidth: Double?
+    /// When true, a reading that is a word of the road (EXIT, CAUTION, "22ND", "W 123RD ST") is not a plate number.
+    /// See `RoadWords`.
+    public var refusesRoadWords: Bool?
     /// Minimum confidence of the rectangle detector.
     public var minimumRectangleConfidence: Float
     /// How far, in degrees, a rectangle's corners may be from square.
@@ -99,6 +102,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // Real 4K driving footage, every record checked against the picture: the nine plates at least 107 pixels wide
         // were all recorded correctly; of the four between 68 and 80, three were wrong and one could not be made out.
         config.minimumReadingWidth = 100
+        // Fourteen driving clips from seven cities: of 53 records, seven were an exit sign, a street sign or a word
+        // painted on a truck.
+        config.refusesRoadWords = true
         return config
     }()
 

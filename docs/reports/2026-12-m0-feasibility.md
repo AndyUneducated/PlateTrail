@@ -678,15 +678,85 @@ A second batch of thirty fetched nothing: the site began asking this machine to 
 
 Averaging answers less often and is right less often at every width, the large ones included. A plate changes size and slant from frame to frame, a shift alone does not lay one view on another, and the average is a blur. The published methods align with learned optical flow and restore with a trained network; that is a model to train, not a filter to add. Not adopted. The tool stays in the bench.
 
-THRESHOLD_PLACEHOLDER
+### The 100 pixel rule stays
+
+Three checks of whether Steady could start reading at 90 pixels.
+
+**Single readings by width**, from `plate-bench readings` on all 25 clips, against the number each track settles on once it is 120 pixels wide (29 tracks, a few of which are not plates):
+
+| Plate width | Readings that gave a number | Right |
+|---|---|---|
+| 60 to 70 | 10 | 10 |
+| 70 to 80 | 10 | 8 |
+| 80 to 90 | 51 | 41 (80%) |
+| 90 to 100 | 117 | 110 (94%) |
+| 100 to 110 | 109 | 105 (96%) |
+| 110 to 120 | 222 | 220 (99%) |
+
+**Photographs** (112 plates, 37 holders): at 90 pixels 75 right, 2 wrong, 35 missed, against 73, 2, 37 at 100. Two more plates and no new wrong record.
+
+**The 25 clips**, every second frame as in section 13, every record compared with its saved picture:
+
+| | Records | Right | Wrong | Not a plate | Could not be judged |
+|---|---|---|---|---|---|
+| 100 pixels | 38 | 28 | 0 | 7 | 3 |
+| 90 pixels | 40 | 29 | 1 | 7 | 3 |
+
+Ninety pixels adds two records. One is right (`KP53W`). The other is a Texas plate, `SWD5729`, recorded as `SKD5729` at 96 pixels. On every frame instead of every second one the same comparison on the fourteen new clips gives six more records, two of them wrong (the same plate, and an exit sign). One wrong record for each right one is not a trade this app makes: **100 stays.**
+
+### What the new footage shows: things that are not plates
+
+The eleven clips of section 13 gave eleven records and eleven right. The fourteen new ones, from Kansas City, Denver, Milwaukee, Dallas and Los Angeles, do not. With the settings as they stood, every second frame:
+
+| | Records | Right | Wrong | Not a plate | Could not be judged |
+|---|---|---|---|---|---|
+| Eleven old clips | 13 | 11 | 0 | 0 | 2 |
+| Fourteen new clips | 25 | 17 | 0 | 7 | 1 |
+
+On every frame the fourteen clips give 53 records: 35 right, 4 misread, 13 not a plate, 1 not judged. **A third of what was recorded there is wrong, and three quarters of the wrong records are not plates at all.**
+
+| Recorded | What it is |
+|---|---|
+| `EXIT`, `EXIT12` | Green exit signs |
+| `22ND`, `123RDST`, `MINORDR` | Street name signs |
+| `CAUTION`, `UHAUL`, `EWILSON`, `MKEREC` | Words on the backs of trucks and trailers |
+| `P5230069`, `1424788` | Fleet numbers painted on trailers |
+| `MIRON` | A contractor's name on a concrete barrier |
+| `FORLEASE` | An estate agent's board (seen in the Los Angeles clip, on every frame only) |
+| `CCBONO`, `COLOSPGS` | Lettering on a plate frame, with the plate below it |
+
+The four misreadings: `BE0G8N` as `BEOG8N` (Missouri, O for 0), `AXW3377` as `AXH3377`, `JOY326` as `FJOY326` (the edge of the plate's recess read as a letter), and an Illinois plate with a small `FP` stacked at the left recorded without the `P`.
+
+The detector marks these things, the verifier (trained on photographs, not on road footage) passes them, and a sign reads more cleanly than any plate. The cities of the first eleven clips have few freeway signs in view, which is why this did not show before.
+
+### Words of the road
+
+`RoadWords` (on in both model settings, `PlateConfig.refusesRoadWords`): a reading that is a road-sign word (EXIT, CAUTION, SPEED and about fifty more), `EXIT` followed by a number, a numbered street (`22ND`, `W 123RD ST`), or a hauler's name (`UHAUL`, `PENSKE`) is not a plate number. A personalised plate that spells one of them is lost with them.
+
+- It refuses 7 of the 15 different non-plate records the 25 clips have produced in any run, and none of the records checked as right.
+- None of the 928 plate numbers in the answer files of the photograph sets is refused.
+- Run on the 25 clips, every second frame: 35 records where there were 38. `CAUTION`, `22ND` and `UHAUL` are gone and nothing else changed: 28 right, none misread, 4 not a plate (`MIRON`, `MINORDR`, `CCBONO`, `COLOSPGS`), 3 not judged. **About one record in nine is still not a plate.** The photograph sets were not run again, since none of their numbers is refused.
+- It does nothing for a fleet number, a trailer maker's name or a contractor's barrier. Those need the verifier to have seen road footage, which it has not.
+
+### Frames per second matter as much as any rule
+
+The same fourteen clips, the same settings, 100 pixels:
+
+| Frames read | Records | Right |
+|---|---|---|
+| Every frame (30 a second) | 53 | 35 |
+| Every second frame (15 a second) | 25 | 17 |
+
+Half the frames, half the plates. A plate is wide enough to read for a second or two, and five agreeing frames are needed in that time. The phone runs at about 19 frames a second, between the two rows. Making each frame cheaper is therefore a way to miss fewer plates that costs nothing in wrong records, and it has not been tried since section 11.
 
 ## 16. Next
 
-- Count the readable plates in the eleven clips, so that "missed" has a number on real footage too.
-- Win back missed plates without recording more wrong ones: a wider crop that reads nothing should perhaps abstain rather than veto; plates in frames come out nearly square and are refused by shape.
+- **The verifier has never seen road footage.** The 25 clips now hold examples of exactly what it lets through. Mine them (every mark the detector makes on a track that ends as a sign or a trailer), keep some clips back for testing, and retrain; or train a classifier end to end, since the fixed feature extractor was already the limit in section 12.
+- **More frames per second on the phone.** Halving the frames halved the plates recorded. Measure where the 41 ms to find and 50 ms to read go, and whether the three readings of a frame can be spread differently.
+- Count the readable plates in the clips, so that "missed" has a number on real footage too.
+- Misreadings that agreement between frames does not catch: W as K or H on Texas and Wisconsin plates, O for 0 where the state's pattern would settle it (Missouri `AA0 A0A`, California `0AAA000`), the edge of a recess read as a leading letter.
 - A picture in the middle of a plate (a tree, a snake, a star) is read as a character. Three examples in 112 plates.
 - A plate half hidden and never seen whole is still recorded as the shorter number.
-- The verifier is held back by its fixed feature extractor. The next step up is a classifier trained end to end, or the detector retrained with "other" as a second class. It should also see the plates that are read later from saved pictures.
 - More North American plates on vehicles: 112 is still few.
 - Real-device road test (`docs/testing/road-test-checklist.md`), and 4K driving videos with the 2× lens. Whether 100 pixels is the right width for the phone's own camera can only be settled there.
 - Still open from section 12: the character reader, and road photographs per state for the looks model.

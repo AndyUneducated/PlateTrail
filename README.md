@@ -168,14 +168,15 @@ Three sets of photographs, Steady mode unless said. "Wrong among records" is the
 
 The third set is the one to go by: photographs the detector never saw, each plate read by eye, and blank plates, dealers' name plates and plates cut off by the picture's edge counted as things that must not be recorded.
 
-**And one check against real driving footage**, which says more than any of them. Eleven three-minute 4K clips (Creative Commons, from YouTube), every record compared with the picture it came from:
+**And a check against real driving footage**, which says more than any of them. Twenty-five 4K clips, about 89 minutes (Creative Commons, from YouTube; eleven from New York, New Jersey, Los Angeles, Dallas, Des Moines and Omaha, fourteen from Kansas City, Denver, Milwaukee, Dallas, Los Angeles and Georgia), every second frame, every record compared with the picture it came from:
 
-| US clips | Records | Right | Wrong | Could not be judged |
-|---|---|---|---|---|
-| Before the width rule | 15 | 11 | 3 | 1 |
-| Now | 10 | 10 | 0 | 0 |
+| Clips | Records | Right | Misread | Not a plate | Could not be judged |
+|---|---|---|---|---|---|
+| The first eleven | 13 | 11 | 0 | 0 | 2 |
+| Fourteen more, before the road-words rule | 25 | 17 | 0 | 7 | 1 |
+| **All 25, as the app is now** | 35 | 28 | 0 | 4 | 3 |
 
-The three wrong records were all made while the plate was under 80 pixels wide; the nine made at 107 pixels or more were all right. Steady now leaves a plate alone until it is 100 pixels wide. Ten records are few: this shows the direction, not a rate.
+The first eleven clips looked clean. The next fourteen have freeway signs and trucks in view, and seven of their 25 records were an exit sign, a street sign, a word on a trailer or the lettering on a plate frame. Read on every frame instead of every second one, the same fourteen clips give 53 records, of which 35 are right, 4 are misread and 13 are not plates. Readings that are plainly words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are now refused; a trailer's fleet number or a contractor's name on a barrier still gets through.
 
 ```mermaid
 pie showData title What the wrong records on vehicles are (11 across 150 plates, before the year rule)
@@ -206,10 +207,10 @@ Tilted plates, Steady mode, before and after flattening:
 
 What these figures do not show, and what they do:
 
-- **The 2% target is not met.** On photographs about 4% of recorded numbers are wrong. On real footage, before the width rule, it was one in five; after it, none of ten, which is too few to call.
-- **Small plates misread the same way in every frame**, so agreement between frames does not catch them. Waiting for 100 pixels does, at a price: Steady records fewer plates than it did (67 of 112 on photographs, where it was 78).
-- **Many plates are missed.** Taking each of the 112 plates at its clearest, 57 read correctly at every step; 30 are held back because repeated readings disagree, 10 are not read as a number, 6 sit in frames that make the box nearly square, 5 are refused by the verifier, 3 are not found.
-- **The detector marks many things that are not plates** (road signs, telephone numbers on vans, guard rails). The reader and the verifier keep nearly all of them out of the list: over 2,065 unseen street photographs the verifier refuses 19 of the 26 that read like a number, and 21 of 471 real plates.
+- **The 2% target is not met.** On photographs about 4% of recorded numbers are wrong. On real footage it is worse, and for a different reason: the numbers that are read from plates are nearly all right, and signs and trucks are recorded beside them (see the table above).
+- **Small plates misread the same way in every frame**, so agreement between frames does not catch them. Waiting for 100 pixels does, at a price: Steady records fewer plates than it did (73 of 112 on photographs, where it was 78). Starting at 90 pixels was tried: one more right record on the clips and one more wrong one, so 100 stays.
+- **Many plates are missed, and the frame rate decides how many.** Reading every frame of the fourteen newer clips records 35 plates correctly; reading every second frame records 17. The phone manages about 19 frames a second. On photographs, taking each of the 112 plates at its clearest (before two rules were loosened), 57 read correctly at every step; 30 are held back because repeated readings disagree, 10 are not read as a number, 6 sit in frames that make the box nearly square, 5 are refused by the verifier, 3 are not found.
+- **The detector marks many things that are not plates** (road signs, telephone numbers on vans, guard rails). On photographs the reader and the verifier keep nearly all of them out of the list: over 2,065 unseen street photographs the verifier refuses 19 of the 26 that read like a number, and 21 of 471 real plates. On driving footage they do not; the verifier has never been trained on it.
 - **A plate half hidden behind another vehicle** reads as one end of its number. If the plate is also seen whole within twenty seconds the two are joined; if it never is, the short number stays. Tested by unit tests only.
 - **Nothing here was filmed with the phone.** The footage is wide-angle and compressed; the app uses the 2x lens. Whether 100 pixels is the right width for the phone's camera is not known.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.

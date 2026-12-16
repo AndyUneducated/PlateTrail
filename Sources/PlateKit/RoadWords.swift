@@ -1,0 +1,51 @@
+import Foundation
+
+/// Text that is read beside the road and on the backs of trucks, and that has the length of a plate number.
+///
+/// The detector marks road signs, and the verifier lets some of them through; a sign that says EXIT 12 then reads as
+/// cleanly as a plate does. These are the cases that can be told from the letters alone. A personalised plate that
+/// spells one of these words is lost with them, which is the side this app errs on.
+public enum RoadWords {
+    /// Whole readings, with spaces and punctuation already removed.
+    static let words: Set<String> = [
+        // Signs.
+        "EXIT", "EXITS", "EXITONLY", "CAUTION", "STOP", "YIELD", "SPEED", "LIMIT", "ONLY", "AHEAD", "MERGE", "DETOUR", "CLOSED",
+        "NORTH", "SOUTH", "EAST", "WEST", "LEFT", "RIGHT", "LANE", "ROAD", "TOLL", "ZONE", "ONEWAY", "WRONGWAY", "NOTURN", "XING",
+        "PARKING", "NOPARKING", "JUNCTION", "ENTRANCE", "AIRPORT", "FREEWAY", "HIGHWAY", "SCHOOL", "HOSPITAL", "RAMP", "TRUCKS",
+        "FORLEASE", "FORSALE", "FORRENT", "OPEN",
+        // Painted on vehicles.
+        "UHAUL", "PENSKE", "RYDER", "FEDEX", "BUDGET", "WIDETURN", "WIDELOAD", "OVERSIZE", "LONGLOAD", "SCHOOLBUS", "POLICE",
+        "TAXI", "AMBULANCE", "EMERGENCY", "TRUCK", "TRAILER", "DIESEL",
+    ]
+
+    /// What follows a numbered street's ordinal on its sign.
+    static let streetKinds = ["", "ST", "STREET", "AVE", "AV", "AVENUE", "PL", "DR", "RD", "BLVD", "CT", "LN", "WAY", "TER"]
+
+    public static func contains(_ text: String) -> Bool {
+        if words.contains(text) { return true }
+        if let rest = text.dropPrefix("EXIT"), (1...4).contains(rest.count), rest.first!.isNumber,
+           rest.dropLast().allSatisfy(\.isNumber) { return true }
+        return isNumberedStreet(text) || (text.count > 4 && "NSEW".contains(text.first!) && isNumberedStreet(String(text.dropFirst())))
+    }
+
+    /// "22ND", "123RDST", "101STAVE": a number with the ending that number takes in speech, then nothing or a kind of street.
+    static func isNumberedStreet(_ text: String) -> Bool {
+        let digits = text.prefix(while: \.isNumber)
+        guard (1...3).contains(digits.count), let number = Int(digits) else { return false }
+        let rest = text.dropFirst(digits.count)
+        let ending: String
+        switch (number % 100, number % 10) {
+        case (11...13, _): ending = "TH"
+        case (_, 1): ending = "ST"
+        case (_, 2): ending = "ND"
+        case (_, 3): ending = "RD"
+        default: ending = "TH"
+        }
+        guard rest.hasPrefix(ending) else { return false }
+        return streetKinds.contains(String(rest.dropFirst(2)))
+    }
+}
+
+private extension String {
+    func dropPrefix(_ prefix: String) -> Substring? { hasPrefix(prefix) ? dropFirst(prefix.count) : nil }
+}

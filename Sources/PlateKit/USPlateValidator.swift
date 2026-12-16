@@ -63,6 +63,7 @@ public enum USPlateValidator {
         // Four digits that make a recent year are a registration sticker or a campaign sticker, far more often than
         // a plate number. Measured on road photographs: a "2012" sticker was recorded as a plate.
         if result.count == 4, let year = Int(result), yearsOnStickers.contains(year) { return nil }
+        if config.refusesRoadWords == true, RoadWords.contains(result) { return nil }
         return result
     }
 }

@@ -29,4 +29,22 @@ import Testing
     func keepsFourCharactersThatAreNotAYear(raw: String) {
         #expect(USPlateValidator.normalize(raw, config: .initial) != nil)
     }
+
+    // Records taken from road signs and lettering on trucks in real driving footage, every one of them wrong.
+    @Test(arguments: ["EXIT", "EXIT 12", "EXIT 14B", "CAUTION", "U-HAUL", "22nd", "w 123rd St", "For Lease", "101ST AVE", "SPEED", "ONE WAY", "E 3RD ST"])
+    func refusesWordsOfTheRoad(raw: String) {
+        #expect(USPlateValidator.normalize(raw, config: .forModel) == nil)
+        #expect(USPlateValidator.normalize(raw, config: .forModelRelaxed) == nil)
+    }
+
+    // Real plate numbers that sit close to those words, and must still be read.
+    @Test(arguments: [("945 RBA", "945RBA"), ("931 RMX", "931RMX"), ("123 RDX", "123RDX"), ("22 NDA", "22NDA"), ("EXT 123", "EXT123"), ("9LEY098", "9LEY098"),
+                      ("12TH MAN", "12THMAN"), ("3RD4ME", "3RD4ME"), ("123ND", "123ND"), ("STOPIT", "STOPIT"), ("EXITED", "EXITED"), ("7N4621M", "7N4621M")])
+    func keepsPlatesNearThoseWords(raw: String, expected: String) {
+        #expect(USPlateValidator.normalize(raw, config: .forModel) == expected)
+    }
+
+    @Test func roadWordsAreOnlyRefusedWhereAsked() {
+        #expect(USPlateValidator.normalize("EXIT 25", config: .initial) == "EXIT25")
+    }
 }
