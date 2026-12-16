@@ -110,6 +110,15 @@ func reads(in scene: SyntheticScene, config: PlateConfig = .initial) async throw
         #expect(read?.text == "7ABC123")
     }
 
+    @Test func aPlateNarrowerThanTheSettingIsLeftForLater() async throws {
+        var config = PlateConfig.forModel
+        let width = Double(plate.width) * Double(frame().size.width)
+        config.minimumReadingWidth = width + 10
+        #expect(try await PlateTextRecognizer(config: config).recognize(Region(quad: Quad(rect: plate), confidence: 1), in: frame()) == nil)
+        config.minimumReadingWidth = width - 10
+        #expect(try await PlateTextRecognizer(config: config).recognize(Region(quad: Quad(rect: plate), confidence: 1), in: frame())?.text == "7ABC123")
+    }
+
     @Test func aRegionAtTheFrameEdgeIsNotRead() async throws {
         let scene = SyntheticScene(items: [.init(kind: .plate(text: "7ABC123", stateName: nil), quad: SyntheticScene.frontal(center: CGPoint(x: 0.08, y: 0.55), pixelWidth: 300))])
         let recognizer = PlateTextRecognizer(config: .forModel)

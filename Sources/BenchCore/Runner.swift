@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import PlateKit
 import RecognitionPipeline
@@ -86,6 +87,19 @@ public struct Confirmation: Codable, Sendable, Equatable {
     public var text: String
     public var confidence: Double
     public var readings: Int
+    /// The plate's width in pixels of the frame that settled it.
+    public var widthPixels: Double?
+    /// File name of the saved picture of the plate with some surroundings, when pictures were asked for.
+    public var picture: String?
+}
+
+/// A track that went away without a number, summed up at its widest.
+public struct UnsettledTrack: Codable, Sendable, Equatable {
+    public var firstTime: Double
+    public var lastTime: Double
+    public var frames: Int
+    public var widthPixels: Double
+    public var picture: String?
 }
 
 public struct PipelineRunResult: Codable, Sendable {
@@ -96,35 +110,90 @@ public struct PipelineRunResult: Codable, Sendable {
     public var msPerFrame: Double
     /// Tracks that were seen but never settled.
     public var unsettledTracks: Int
+    /// Each unsettled track at its widest, for seeing how large the plates that got away were.
+    public var unsettled: [UnsettledTrack]?
+    /// Numbers left out because they were one end of a plate recorded whole a moment earlier or later.
+    public var piecesFolded: Int?
 }
 
 extension Runner {
     /// Runs the whole pipeline (detect, track, read, vote) the way the app does, and lists what it would record.
-    public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil) async throws -> PipelineRunResult {
+    public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil,
+                                   pictures: URL? = nil, minimumPictureWidth: Double = 70) async throws -> PipelineRunResult {
         let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
             detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier), key: \.text)
         var confirmations: [Confirmation] = []
-        var frames = 0, lost = 0, settledTracks = Set<TrackID>()
+        var frames = 0, settledTracks = Set<TrackID>()
+        struct Open { var first: Double, last: Double, frames: Int, width: Double, image: CGImage? }
+        var open: [TrackID: Open] = [:]
+        var unsettled: [UnsettledTrack] = []
+        var partials = PartialPlates(), partsDropped = 0
+        if let pictures { try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true) }
+        let stem = video.deletingPathExtension().lastPathComponent
+        let pictureContext = CIContext(options: [.cacheIntermediates: false])
+        /// The plate with room around it, so that a person can see what it is attached to.
+        func picture(_ quad: Quad, _ frame: Frame) -> CGImage? {
+            let box = quad.boundingBox, size = frame.size
+            let wide = box.insetBy(dx: -box.width * 1.2, dy: -box.height * 2.2).intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+            let rect = CGRect(x: wide.minX * size.width, y: (1 - wide.maxY) * size.height, width: wide.width * size.width, height: wide.height * size.height)
+            return pictureContext.createCGImage(CIImage(cvPixelBuffer: frame.pixelBuffer), from: rect)
+        }
+        func note(_ id: TrackID, _ quad: Quad, _ frame: Frame) {
+            let width = Double(quad.boundingBox.width * frame.size.width)
+            var track = open[id] ?? Open(first: frame.time, last: frame.time, frames: 0, width: 0, image: nil)
+            track.last = frame.time; track.frames += 1
+            if width > track.width * 1.08 {
+                track.width = width
+                if pictures != nil, width >= minimumPictureWidth { track.image = picture(quad, frame) }
+            }
+            open[id] = track
+        }
         let clock = ContinuousClock()
         var elapsed = Duration.zero
         for try await frame in VideoFileSource(url: video, stride: stride).frames() {
             let started = clock.now
-            for event in try await pipeline.process(frame) {
+            let events = try await pipeline.process(frame)
+            elapsed += clock.now - started
+            for event in events {
                 switch event {
-                case let .confirmed(id, _, plate):
+                case let .confirmed(id, quad, plate):
                     settledTracks.insert(id)
-                    confirmations.append(Confirmation(time: frame.time, text: plate.text, confidence: plate.confidence, readings: plate.readings))
+                    // As the app does: one end of a number recorded a moment ago is that plate again, and pieces give way to the whole.
+                    switch partials.judge(plate.text, at: frame.time) {
+                    case .whole: break
+                    case .partOf: partsDropped += 1; continue
+                    case let .completes(pieces): partsDropped += pieces.count; confirmations.removeAll { pieces.contains($0.text) }
+                    }
+                    var name: String?
+                    if let pictures, let image = picture(quad, frame) {
+                        name = String(format: "%@-read-%06.1f-%@.jpg", stem, frame.time, plate.text)
+                        StillExperiment.write(image, to: pictures.appendingPathComponent(name!))
+                    }
+                    confirmations.append(Confirmation(time: frame.time, text: plate.text, confidence: plate.confidence, readings: plate.readings,
+                                                      widthPixels: Double(quad.boundingBox.width * frame.size.width), picture: name))
                 case let .recorded(id, _, _): settledTracks.insert(id)
-                case let .lost(id): if !settledTracks.contains(id) { lost += 1 }
-                case .locking: break
+                case let .locking(id, quad, _): note(id, quad, frame)
+                case let .lost(id):
+                    if !settledTracks.contains(id), let track = open[id] {
+                        var name: String?
+                        if let pictures, let image = track.image {
+                            name = String(format: "%@-lost-%06.1f-%03d.jpg", stem, track.first, Int(track.width))
+                            StillExperiment.write(image, to: pictures.appendingPathComponent(name!))
+                        }
+                        unsettled.append(UnsettledTrack(firstTime: track.first, lastTime: track.last, frames: track.frames, widthPixels: track.width, picture: name))
+                    }
+                    open[id] = nil
                 }
             }
-            elapsed += clock.now - started
             frames += 1
+        }
+        for (id, track) in open where !settledTracks.contains(id) {
+            unsettled.append(UnsettledTrack(firstTime: track.first, lastTime: track.last, frames: track.frames, widthPixels: track.width, picture: nil))
         }
         let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         return PipelineRunResult(video: video.lastPathComponent, detector: detectorName, confirmations: confirmations, framesProcessed: frames,
-                                 msPerFrame: frames == 0 ? 0 : seconds * 1000 / Double(frames), unsettledTracks: lost)
+                                 msPerFrame: frames == 0 ? 0 : seconds * 1000 / Double(frames), unsettledTracks: unsettled.count,
+                                 unsettled: unsettled.sorted { $0.firstTime < $1.firstTime }, piecesFolded: partsDropped)
     }
 }
 

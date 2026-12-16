@@ -18,6 +18,9 @@ public enum ApproachExperiment {
         /// Plate width in pixels in the frame that settled the first confirmation.
         public var widthAtConfirmation: Int?
         public var frames: Int
+        /// True for a plate holder with no number to read (blank, blurred out, a dealer's or maker's name, cut off by
+        /// the edge of the picture): whatever is recorded from it is wrong, and recording nothing is the right outcome.
+        public var nothingToRead: Bool?
     }
 
     public static func run(directory: URL, truth: [StillExperiment.Truth], config: PlateConfig,
@@ -31,7 +34,7 @@ public enum ApproachExperiment {
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
                 detector: AnyRegionDetector(try await makeDetector()), recognizer: PlateTextRecognizer(config: config, agreeingWith: characters, verifiedBy: verifier),
                 makeVotes: { PlateVoter(minimumReadings: minimumReadings) }, key: \.text)
-            var outcome = Outcome(file: item.file, confirmed: [], correct: false, wrong: false, widthAtConfirmation: nil, frames: 0)
+            var outcome = Outcome(file: item.file, confirmed: [], correct: false, wrong: false, widthAtConfirmation: nil, frames: 0, nothingToRead: item.text.isEmpty ? true : nil)
             let text = CGRect(x: item.x, y: item.y, width: item.width, height: item.height)
             for index in 0..<frames {
                 // Geometric growth: a car closing at steady speed grows faster the nearer it is.
@@ -53,13 +56,22 @@ public enum ApproachExperiment {
         return outcomes
     }
 
-    public static func summarize(_ outcomes: [Outcome]) -> String {
+    public static func summarize(_ all: [Outcome]) -> String {
+        let outcomes = all.filter { $0.nothingToRead != true }, blanks = all.filter { $0.nothingToRead == true }
         let total = outcomes.count
         let correct = outcomes.filter { $0.correct && !$0.wrong }.count
         let wrong = outcomes.filter(\.wrong).count
         let missed = outcomes.filter { $0.confirmed.isEmpty }.count
         let widths = outcomes.compactMap(\.widthAtConfirmation).sorted()
         var lines = ["plates \(total): recorded correctly \(correct), recorded wrongly \(wrong), missed \(missed)"]
+        if !blanks.isEmpty {
+            lines.append("holders with no number \(blanks.count): something recorded from \(blanks.filter { !$0.confirmed.isEmpty }.count)")
+        }
+        let records = correct + wrong + blanks.filter { !$0.confirmed.isEmpty }.count
+        if records > 0 {
+            let bad = records - correct
+            lines.append(String(format: "of %d records, %d wrong (%.1f%%)", records, bad, 100 * Double(bad) / Double(records)))
+        }
         if !widths.isEmpty { lines.append("plate width when first recorded: median \(widths[widths.count / 2]) px, smallest \(widths[0]) px") }
         return lines.joined(separator: "\n")
     }

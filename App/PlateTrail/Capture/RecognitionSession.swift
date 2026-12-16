@@ -77,6 +77,7 @@ final class RecognitionSession {
     /// Plates kept as pictures whose number has not been read yet. Not counted in `plateCount`.
     private(set) var pictureCount = 0
     @ObservationIgnored private var watches: [TrackID: Watch] = [:]
+    @ObservationIgnored private var partials = PartialPlates()
     /// Recorded plates whose state is still being looked for: votes so far, and whether a look is in progress.
     @ObservationIgnored private var stateSearch: [TrackID: (text: String, votes: [String: Int], lastTry: TimeInterval, busy: Bool)] = [:]
     @ObservationIgnored private var mode: RecognitionMode = .steady
@@ -140,7 +141,7 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
-        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
+        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; partials.reset(); stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
         counted = []; stateTries = [:]; thermalThrottled = false; basicDetection = false; tooDark = false; lensSmudged = false
         task = Task { await run() }
     }
@@ -332,9 +333,18 @@ final class RecognitionSession {
                     _ = try? await store.record(text: plate.text, confidence: plate.confidence, image: nil, coordinate: location.coordinate, in: trip)
                 }
                 lookForState(id, text: plate.text, quad: quad, frame: frame, trip: trip)
-            case let .confirmed(id, quad, plate):
+            case let .confirmed(id, quad, confirmed):
                 let shown = smooth(id, quad)
                 next.append(OverlayItem(id: id, quad: shown, phase: .recorded))
+                // A plate half hidden behind a vehicle reads as one end of its number. If the whole plate was recorded
+                // a moment ago, this is that plate again; if this is the whole plate, the pieces give way to it below.
+                var plate = (text: confirmed.text, confidence: confirmed.confidence)
+                var pieces: [String] = []
+                switch partials.judge(confirmed.text, at: frame.time) {
+                case .whole: break
+                case let .partOf(whole): plate.text = whole
+                case let .completes(found): pieces = found
+                }
                 if let picture = watches[id]?.pictureID {
                     // Already in the list as a picture: the picture becomes its number, quietly.
                     await resolve(picture, text: plate.text, confidence: plate.confidence, trip: trip)
@@ -344,7 +354,7 @@ final class RecognitionSession {
                                                           coordinate: location.coordinate, in: trip)
                     if outcome == nil {
                         // The store could not save it. Let the plate be confirmed again rather than shown as recorded and lost.
-                        await pipelineForget?(plate.text)
+                        await pipelineForget?(confirmed.text)
                     }
                     if outcome == .added {
                         plateCount += 1
@@ -354,6 +364,7 @@ final class RecognitionSession {
                         feedback.confirm(sound: settings.sound, haptics: settings.haptics)
                     }
                 }
+                for piece in pieces { await fold(piece, into: plate.text, trip: trip) }
                 watches[id] = nil
                 counted.insert(id)
             case let .lost(id):
@@ -403,6 +414,16 @@ final class RecognitionSession {
             }
         }
         stateSearch[id] = search
+    }
+
+    /// A number recorded a moment ago was one end of this plate: it leaves the list and the whole plate stays.
+    private func fold(_ piece: String, into whole: String, trip: UUID) async {
+        guard (try? await store.absorb(piece, into: whole, in: trip)) == true else { return }
+        onTripChanged?()
+        guard trip == tripID else { return }
+        plateCount = max(0, plateCount - 1)
+        recent.removeAll { $0.id == "t-" + piece }
+        metBefore.remove(piece)
     }
 
     private func push(_ item: TrayItem) {

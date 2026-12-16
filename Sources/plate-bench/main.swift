@@ -51,6 +51,7 @@ case "run":
     let fullPipeline = arguments.firstIndex(of: "--pipeline").map { arguments.remove(at: $0) } != nil
     let rectifyRun = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     let stride = option("--stride").map { Int($0) ?? { fail("--stride must be a whole number") }() } ?? 1
+    let picturesPath = option("--pictures")
     let runVerifierPath = option("--verifier"), runVerifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
     guard let videoPath = arguments.first else { fail(usage) }
     do {
@@ -60,7 +61,8 @@ case "run":
         let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? (detectorName == "model" || detectorName == "attentive" ? .forModel : .initial)
         let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence, rectify: rectifyRun)
         if fullPipeline {
-            let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name, verifier: verifier)
+            let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name, verifier: verifier,
+                                                          pictures: picturesPath.map { URL(fileURLWithPath: $0) })
             if let outPath { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
             print("\(result.video): \(result.framesProcessed) frames, \(String(format: "%.1f", result.msPerFrame)) ms/frame, "
                 + "\(result.confirmations.count) confirmed, \(result.unsettledTracks) tracks never settled")
@@ -153,7 +155,7 @@ case "approach":
         }
         if let outPath { try encoder.encode(outcomes).write(to: URL(fileURLWithPath: outPath)) }
         // Counts only: which files, never which plates.
-        for outcome in outcomes where outcome.wrong || outcome.confirmed.isEmpty {
+        for outcome in outcomes where outcome.wrong || (outcome.confirmed.isEmpty && outcome.nothingToRead != true) {
             print("  \(outcome.file): \(outcome.wrong ? "recorded wrongly" : "missed")")
         }
         print(ApproachExperiment.summarize(outcomes))

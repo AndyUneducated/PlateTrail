@@ -37,6 +37,7 @@ public struct PlateTextRecognizer: ContentRecognizer {
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
         let size = frame.size
         guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return nil }
+        if let narrowest = config.minimumReadingWidth, Double(region.quad.boundingBox.width * size.width) < narrowest { return nil }
         if let margin = config.frameEdgeMargin {
             let box = region.quad.boundingBox
             guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return nil }

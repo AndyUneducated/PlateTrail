@@ -317,6 +317,28 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
     }
 }
 
+@Suite struct FoldingPiecesTests {
+    @Test func aPieceIsFoldedIntoTheWholePlateWhichKeepsTheEarlierSighting() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "G582", confidence: 0.9, image: jpeg, coordinate: here, in: trip, at: t0 + 1)
+        try await store.record(text: "3YFG582", confidence: 0.95, image: jpeg, coordinate: nil, in: trip, at: t0 + 3)
+        #expect(try await store.absorb("G582", into: "3YFG582", in: trip))
+        let left = try await store.sightings(in: trip)
+        #expect(left.map(\.text) == ["3YFG582"])
+        #expect(left[0].firstSeenAt == t0 + 1 && left[0].coordinate == here && left[0].lastSeenAt == t0 + 3)
+    }
+
+    @Test func nothingHappensUnlessTheTripHoldsBoth() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "d", at: t0)
+        try await store.record(text: "3YFG582", confidence: 0.95, image: jpeg, coordinate: nil, in: trip, at: t0 + 3)
+        #expect(try await store.absorb("G582", into: "3YFG582", in: trip) == false)
+        #expect(try await store.absorb("3YFG582", into: "3YFG582", in: trip) == false)
+        #expect(try await store.sightings(in: trip).count == 1)
+    }
+}
+
 @Suite struct SearchTests {
     /// Three trips; 7ABC123 is in the first and the third.
     func store() async throws -> (PlateStore, [UUID]) {

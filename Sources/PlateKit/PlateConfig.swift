@@ -38,6 +38,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     public var frameEdgeMargin: Double?
     /// When true, the second reading uses the fast recognizer, a different model, at `cropHeight`.
     public var secondOpinionFast: Bool?
+    /// A region narrower than this many pixels of the frame is not read yet. A small plate reads cleanly and wrongly,
+    /// the same way frame after frame (T as 1, V as Y), so voting cannot catch it; waiting until it is larger can.
+    public var minimumReadingWidth: Double?
     /// Minimum confidence of the rectangle detector.
     public var minimumRectangleConfidence: Float
     /// How far, in degrees, a rectangle's corners may be from square.
@@ -84,6 +87,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // Measured on 71 plates: taking turns records 64 correctly instead of 61, with 2 wrong instead of 3, and costs less.
         config.alternateOpinions = true
         config.frameEdgeMargin = 0.006
+        // Real 4K driving footage, every record checked against the picture: the nine plates at least 107 pixels wide
+        // were all recorded correctly; of the four between 68 and 80, three were wrong and one could not be made out.
+        config.minimumReadingWidth = 100
         return config
     }()
 
@@ -91,6 +97,8 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// instead of three times. Plates are confirmed sooner and more of them are, and more of them are wrong.
     public static let forModelRelaxed: PlateConfig = {
         var config = PlateConfig.forModel
+        // "Most plates" reads small plates too, and takes the misreadings that come with them.
+        config.minimumReadingWidth = nil
         config.secondOpinionHeight = nil
         config.secondOpinionPadding = nil
         config.trimmedOpinionInset = nil

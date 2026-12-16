@@ -174,6 +174,26 @@ public actor PlateStore {
         return .resolved
     }
 
+    /// Folds a number that turned out to be a piece of another (a plate seen half hidden, then whole) into the whole one.
+    /// The whole plate keeps the earlier first sighting, and the place that goes with it. Returns false if the trip
+    /// does not hold both.
+    @discardableResult
+    public func absorb(_ piece: String, into whole: String, in tripID: UUID) throws -> Bool {
+        let trip = try trip(tripID)
+        guard piece != whole, let part = trip.sightings.first(where: { $0.text == piece }),
+              let full = trip.sightings.first(where: { $0.text == whole }) else { return false }
+        if part.firstSeenAt < full.firstSeenAt {
+            full.firstSeenAt = part.firstSeenAt
+            if part.latitude != nil {
+                full.latitude = part.latitude; full.longitude = part.longitude; full.horizontalAccuracy = part.horizontalAccuracy
+            }
+        }
+        full.lastSeenAt = max(full.lastSeenAt, part.lastSeenAt)
+        modelContext.delete(part)
+        try modelContext.save()
+        return true
+    }
+
     /// Tidies what a person typed into a plate number: capitals, no spaces or dashes. Nil if nothing usable is left.
     public static func plateNumber(fromTyped text: String) -> String? {
         let cleaned = text.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
