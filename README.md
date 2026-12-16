@@ -12,7 +12,7 @@ An iPhone app that reads licence plates from the live camera while you drive and
   <img src="docs/media/live.gif" width="820" alt="The live screen: plates on the cars ahead are outlined, read, and added to the trip one by one">
 </p>
 <p align="center">
-  <img src="docs/media/trip.png" width="200" alt="A trip: five plates with their states and times">
+  <img src="docs/media/trip.png" width="200" alt="A trip: the plates recorded, with their states and times">
   <img src="docs/media/plate.png" width="200" alt="One plate: its number, its picture, when it was first seen, its state">
   <img src="docs/media/states.png" width="200" alt="The states seen so far, as a tile map">
   <img src="docs/media/settings.png" width="200" alt="Settings: how carefully to record, which lens">
@@ -200,7 +200,8 @@ What these figures do not show, and what they do:
 
 - **The 2% target is not met, and is further off than the first set suggested.** On plates on vehicles, about 7% of recorded numbers are wrong with the verifier, 9% without. Every wrong record left is a misreading of a real plate: a picture on the plate read as a character, O for 0, I for 1.
 - **The detector marks some things that are not plates, and a second model now refuses most of them.** Over 2,065 unseen street photographs, 26 of the 497 marks that read as a plate number were not plates (sponsor stickers, a police car's lettering, a dealer's placard): about 5%. The verifier refuses 19 of those 26 and 21 of the 471 plates, about half of which are dealers' show plates by their text. In 3,264 photographs with no vehicle it refuses 59 of the 73 marks that read as a number.
-- **No real road footage with readable plates** was available; night and rain are unmeasured.
+- **On real driving footage it records little.** In 33 minutes of 4K driving videos (Creative Commons, from YouTube) it recorded 17 numbers, one of them a word off a sign, while the detector marked thousands of plates too small to read. That footage is wide-angle and compressed, which the phone's camera is not; no footage from the phone exists yet.
+- **A plate half hidden behind another vehicle can be recorded as a shorter, wrong number.** Not yet fixed.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.
 
 The full account, including the approaches that failed, is in [the measurement report](docs/reports/2026-12-m0-feasibility.md).

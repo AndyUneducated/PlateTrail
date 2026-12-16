@@ -491,10 +491,35 @@ On plates on vehicles, Steady mode without the verifier records 43 of 53 correct
 - When the trained detector cannot be loaded, the live screen now says so ("Plate detector unavailable, most plates will be missed"). Before, the app fell back to the rectangle detector without a word; this was one of the review findings left open in section 12.
 - Xcode updated itself to 27.3 during the session and its simulator and device support stopped loading for some hours; they were working again by the evening. The 188 unit tests and the 8 UI tests pass with the verifier in the app.
 
+### Real driving footage, and a new kind of wrong record (evening of 2026-12-15)
+
+Until now no footage with readable plates was to hand. Two sources were tried; nothing downloaded is in the repository.
+
+- **Free stock footage (Pexels), 36 clips in 2K or 4K, 22 minutes.** Ten numbers read in all, most of them from clips filmed abroad. The clips are overhead views of traffic, empty roads and wide dashboard shots with nothing close ahead. Not useful.
+- **Driving videos on YouTube under a Creative Commons Attribution licence, 4K**, three minutes (from 3:00 to 6:00) of each of eleven: Los Angeles freeways (`2igW3VLyINw`, `QX770a-BDD4`, channel Roadscapes), Manhattan (`-fURblm-MjA`, Between The Lines Adventures), New Jersey to New York (`4pTpXpy7SoM`, xtreme Recon), Queens (`Bs0meGU4j8s`, TechNYC; `AlgphWiiibo`, PonyDrive), Newark to LaGuardia (`OUc4IOV_91c`, PonyDrive), Dallas (`EZj5oKSjN0M`, RGRVA), Des Moines (`6K0U6C2ZR8Y`, Trek Wanders), Omaha at night (`5mmQwz52T5w`, Trek Wanders), rain at night (`M9KXG8jCq2U`, Sunconia). Each video's licence field was checked before it was fetched.
+
+The whole pipeline with the verifier, every second frame, on those 33 minutes:
+
+| | |
+|---|---|
+| Numbers recorded | 17, in 7 of the 11 clips |
+| Tracks the detector started that never became a record | about 1,000 to 3,000 per clip |
+| Certainly wrong | 1 (`NORTH`, in Manhattan) |
+| Doubtful | 2 (`6934` and `8940`, four digits, in the rain at night) |
+
+- **These are the first numbers read from real driving footage**, and their shapes fit where they were filmed (`7TVD898` and `9RTU950` in Los Angeles; `T731835C`, a taxi's, in Manhattan). **None has been checked against the picture yet**, so this says the pipeline records something plausible, not that it is right.
+- **One record every two minutes** is far below what the photographs suggested. The detector marks plates all the time and almost none is ever large enough to read: these are wide-angle recordings, compressed, with plates a few tens of pixels across. Small plates were listed as a weakness; on real footage they are most of what there is.
+- This footage is not what the phone will see either (the app uses the 2x lens, uncompressed), so it is a lower bound, not a forecast.
+
+**A plate half hidden behind another vehicle is recorded as a shorter number.** Found while drawing a denser clip for the README: `3YFG582` with its left half behind a car was recorded as `G582`, `KJE4424` as `E4424`, `WPY7444` as `PY7444`: 3 or 4 of 14 records in that scene. The detector marks the part that shows, the reader reads what is there, and a four- or five-character number is a valid plate. Two things were tried and neither helps: requiring blank space between the number and the sides of the region (the cut side still has some, from the other car's body), and the verifier (it passes them; a half plate still looks like a plate). The README's clip is laid out so that plates are either in full view or wholly hidden; the weakness itself is open.
+
 ## 14. Next
 
 - A picture in the middle of a plate (a tree, a snake, a star) is read as a character; the validator already allows a separator there, so the fix is to recognise the gap, not the letter. With the non-plates dealt with, this and O for 0 are what is left of the wrong records.
 - The verifier is held back by its fixed feature extractor. The next step up is a classifier trained end to end, or the detector retrained with "other" as a second class, using the same 3,375 examples.
 - Show the verifier the plates that are read later from saved pictures (keep the surroundings with the picture).
+- A plate half hidden behind another vehicle must not be recorded as the shorter number that shows. Candidates: compare a track's readings over time (a number that is the tail of a longer one read from the same plate), or teach the detector to mark such plates as "partly hidden".
+- Check the 17 numbers from the real footage against the picture, and cut the stretches with close traffic into a standing test.
+- Small plates: on real footage nearly every plate is too small to read. This now ranks with misreadings, not after them.
 - Real-device road test (for the checklist see `docs/testing/road-test-checklist.md`), and a few 4K driving videos with the 2× lens for evaluation.
 - Still open from section 12: the character reader, and road photographs per state for the looks model.

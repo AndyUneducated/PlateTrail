@@ -4,12 +4,12 @@ import Foundation
 import RecognitionPipeline
 import TestSupport
 
-/// A made-up drive at dusk for the README's recording: a three-lane road, cars with plates from five states,
-/// a lorry with lettering on it and an overhead sign. Everything is drawn here, so nothing in it is anyone's plate.
+/// A made-up drive at dusk for the README's recording: five lanes of traffic, some forty cars with plates from
+/// twenty states, a lorry with lettering on it and an overhead sign. Everything is drawn here, so nothing in it is anyone's plate.
 enum Showcase {
     static let size = CGSize(width: 1920, height: 1080)
     /// Where the lanes meet, as fractions of the picture from the top left.
-    static let horizon = CGPoint(x: 0.5, y: 0.44)
+    static let horizon = CGPoint(x: 0.43, y: 0.44)
 
     struct Vehicle {
         var plate: String, state: String
@@ -20,13 +20,52 @@ enum Showcase {
         var nearness: @Sendable (Double) -> Double?
     }
 
-    static let vehicles: [Vehicle] = [
-        Vehicle(plate: "7ABC123", state: "CALIFORNIA", lane: 0, paint: (0.72, 0.74, 0.78)) { t in 0.6 + 0.1 * sin(t * 5.5) + 0.05 * t },
-        Vehicle(plate: "4PL8915", state: "OREGON", lane: -1, paint: (0.15, 0.2, 0.31), lettering: "NORTHLINE FREIGHT") { t in t < 0.34 ? 0.5 + 2.3 * t : nil },
-        Vehicle(plate: "KLM4821", state: "TEXAS", lane: 1, paint: (0.55, 0.12, 0.12)) { t in t > 0.08 && t < 0.5 ? 0.3 + 2.2 * (t - 0.08) : nil },
-        Vehicle(plate: "HXR2907", state: "NEW YORK", lane: -1, paint: (0.12, 0.2, 0.38)) { t in t > 0.38 && t < 0.86 ? 1.25 - 2.1 * (t - 0.38) : nil },
-        Vehicle(plate: "BTN5536", state: "WASHINGTON", lane: 1, paint: (0.16, 0.3, 0.24)) { t in t > 0.58 ? 0.3 + 2.2 * (t - 0.58) : nil },
-    ]
+    /// How far apart the lanes are at the bottom of the picture, as a fraction of its width.
+    static let laneSpacing = 0.3
+
+    /// Five lanes of traffic: the car ahead stays, the lanes to the left pull away and the lanes to the right are
+    /// overtaken, so new plates keep coming into reading distance from both ends of the road.
+    static let vehicles: [Vehicle] = {
+        let states = ["CALIFORNIA", "OREGON", "TEXAS", "NEW YORK", "WASHINGTON", "NEVADA", "ARIZONA", "COLORADO", "FLORIDA", "OHIO",
+                      "GEORGIA", "UTAH", "MONTANA", "VIRGINIA", "ILLINOIS", "MICHIGAN", "KANSAS", "IDAHO", "MAINE", "VERMONT"]
+        let paints: [(Double, Double, Double)] = [(0.72, 0.74, 0.78), (0.55, 0.12, 0.12), (0.12, 0.2, 0.38), (0.16, 0.3, 0.24), (0.8, 0.62, 0.2),
+                                                  (0.3, 0.3, 0.33), (0.85, 0.85, 0.82), (0.42, 0.2, 0.42), (0.1, 0.35, 0.45), (0.6, 0.3, 0.12)]
+        // Letters and digits that are not mistaken for one another, so the clip shows the app, not its hard cases.
+        let letters = Array("ABCDEFGHJKLMNPRSTUVWXYZ"), digits = Array("23456789")
+        var seed: UInt64 = 20261215
+        func next(_ bound: Int) -> Int {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return Int((seed >> 33) % UInt64(bound))
+        }
+        func number() -> String {
+            let l = { String(letters[next(letters.count)]) }, d = { String(digits[next(digits.count)]) }
+            return next(2) == 0 ? l() + l() + l() + d() + d() + d() + d() : d() + l() + l() + l() + d() + d() + d()
+        }
+        var all = [Vehicle(plate: "7ABC123", state: "CALIFORNIA", lane: 0, paint: paints[0]) { t in 0.62 + 0.07 * sin(t * 5.5) }]
+        var count = 1
+        // Two lanes each side, their cars abreast in rows well apart: a plate is then either in full view
+        // or wholly behind the row in front, never half hidden. (A half-hidden plate reads as a shorter, wrong
+        // number; the app does not yet tell, and the clip is not the place to show it.)
+        // The left side pulls away from us and the right side is overtaken, so new plates come from both ends.
+        for side in [-1.0, 1.0] {
+            let speed = side * 3.6
+            for slot in -8...8 {
+                for lane in [1.0, 2.0] {
+                    let start = 0.75 + Double(slot) * 0.66 + (lane - 1) * 0.03 * side
+                    // Only the ones that are in sight at some point in the clip.
+                    guard (0...20).contains(where: { let n = start + speed * Double($0) / 20; return n > 0.3 && n < 1.2 }) else { continue }
+                    let lorry = side < 0 && lane == 2 && slot == 2
+                    all.append(Vehicle(plate: number(), state: states[count % states.count], lane: side * lane,
+                                       paint: lorry ? (0.15, 0.2, 0.31) : paints[count % paints.count], lettering: lorry ? "NORTHLINE FREIGHT" : nil) { t in
+                        let n = start + speed * t
+                        return n > 0.26 && n < 1.3 ? n : nil
+                    })
+                    count += 1
+                }
+            }
+        }
+        return all
+    }()
 
     static func frames(seconds: Double, fps: Int = 30) -> [CVPixelBuffer] {
         let count = Int(seconds * Double(fps))
@@ -54,17 +93,14 @@ enum Showcase {
         let seen = vehicles.compactMap { v in v.nearness(t).map { (v, $0) } }.sorted { $0.1 < $1.1 }
         for (vehicle, nearness) in seen {
             let sway = vehicle.lane == 0 ? 0.012 * sin(t * 11) : 0
-            let ground = CGPoint(x: horizon.x + (vehicle.lane * 0.33 + sway) * nearness * 1.25, y: horizon.y + 0.5 * nearness)
-            let plateWidth = 175 * nearness
+            let ground = CGPoint(x: horizon.x + (vehicle.lane * laneSpacing + sway) * nearness, y: horizon.y + 0.5 * nearness)
+            let plateWidth = 150 * nearness
             let plateCentre = CGPoint(x: ground.x, y: ground.y - plateWidth * 0.52 / size.height)
             body(ctx, vehicle, ground: ground, plateWidth: plateWidth)
-            // Seen from our lane, a plate in another lane is turned a little away.
-            var quad = SyntheticScene.frontal(center: plateCentre, pixelWidth: plateWidth, in: size)
-            if vehicle.lane > 0 { quad = SyntheticScene.skewed(quad, foreshortening: 0.1) }
-            items.append(.init(kind: .plate(text: vehicle.plate, stateName: vehicle.state), quad: quad))
+            // Painted with the vehicle, not laid over the finished picture, so a nearer vehicle covers it.
+            paint(ctx, .plate(text: vehicle.plate, stateName: vehicle.state), centre: plateCentre, width: plateWidth, aspect: 2)
             if let lettering = vehicle.lettering {
-                let centre = CGPoint(x: ground.x, y: ground.y - plateWidth * 3.3 / size.height)
-                items.append(.init(kind: .bodyText(lettering), quad: SyntheticScene.frontal(center: centre, pixelWidth: plateWidth * 3.4, aspect: 9, in: size)))
+                paint(ctx, .bodyText(lettering), centre: CGPoint(x: ground.x, y: ground.y - plateWidth * 3.0 / size.height), width: plateWidth * 2.8, aspect: 6)
             }
         }
         var scene = SyntheticScene(size: size, items: items)
@@ -76,6 +112,17 @@ enum Showcase {
 
     private static func colour(_ r: Double, _ g: Double, _ b: Double, _ a: Double = 1) -> CGColor { CGColor(red: r, green: g, blue: b, alpha: a) }
     private static func point(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * size.width, y: p.y * size.height) }
+
+    private static func paint(_ ctx: CGContext, _ kind: SyntheticScene.Item.Kind, centre: CGPoint, width: CGFloat, aspect: CGFloat) {
+        let c = point(centre), height = width / aspect
+        // The context counts down from the top; pictures are drawn counting up.
+        ctx.saveGState()
+        ctx.translateBy(x: c.x - width / 2, y: c.y + height / 2)
+        ctx.scaleBy(x: 1, y: -1)
+        ctx.interpolationQuality = .high
+        ctx.draw(SyntheticScene.picture(of: kind), in: CGRect(x: 0, y: 0, width: width, height: height))
+        ctx.restoreGState()
+    }
 
     private static func sky(_ ctx: CGContext) {
         let space = CGColorSpaceCreateDeviceRGB()
@@ -104,24 +151,24 @@ enum Showcase {
         ctx.fill(CGRect(x: 0, y: top, width: size.width, height: size.height - top))
         // The carriageway, a little lighter, widening towards us.
         func edge(_ lane: Double, _ nearness: Double) -> CGPoint {
-            CGPoint(x: (horizon.x + lane * 0.33 * nearness * 1.25) * size.width, y: (horizon.y + 0.5 * nearness) * size.height)
+            CGPoint(x: (horizon.x + lane * laneSpacing * nearness) * size.width, y: (horizon.y + 0.5 * nearness) * size.height)
         }
         ctx.setFillColor(colour(0.2, 0.2, 0.24))
-        ctx.move(to: edge(-1.5, 0)); ctx.addLine(to: edge(1.5, 0)); ctx.addLine(to: edge(1.5, 1.3)); ctx.addLine(to: edge(-1.5, 1.3)); ctx.fillPath()
+        ctx.move(to: edge(-2.5, 0)); ctx.addLine(to: edge(2.5, 0)); ctx.addLine(to: edge(2.5, 1.3)); ctx.addLine(to: edge(-2.5, 1.3)); ctx.fillPath()
         // Solid lines at the sides, dashes between the lanes, running towards us.
-        for lane in [-1.5, 1.5] {
+        for lane in [-2.5, 2.5] {
             ctx.setFillColor(colour(0.9, 0.88, 0.8, 0.85))
             ctx.move(to: edge(lane, 0)); ctx.addLine(to: edge(lane, 1.3))
             ctx.addLine(to: edge(lane * 1.012, 1.3)); ctx.closePath(); ctx.fillPath()
         }
         ctx.setFillColor(colour(0.95, 0.93, 0.85, 0.9))
-        for lane in [-0.5, 0.5] {
+        for lane in [-1.5, -0.5, 0.5, 1.5] {
             for dash in 0..<14 {
                 // Evenly spaced along the road, which is not evenly spaced on the picture.
                 let along = (Double(dash) + (t * 40).truncatingRemainder(dividingBy: 1)) / 14
                 let near = 0.08 / (1.08 - along), far = 0.08 / (1.08 - max(0, along - 0.03))
                 guard near < 1.3 else { continue }
-                let a = edge(lane - 0.012, far), b = edge(lane + 0.012, far), c = edge(lane + 0.012, near), d = edge(lane - 0.012, near)
+                let a = edge(lane - 0.016, far), b = edge(lane + 0.016, far), c = edge(lane + 0.016, near), d = edge(lane - 0.016, near)
                 ctx.move(to: a); ctx.addLine(to: b); ctx.addLine(to: c); ctx.addLine(to: d); ctx.fillPath()
             }
         }
@@ -138,7 +185,7 @@ enum Showcase {
     private static func body(_ ctx: CGContext, _ vehicle: Vehicle, ground: CGPoint, plateWidth w: CGFloat) {
         let g = point(ground)
         let lorry = vehicle.lettering != nil
-        let width = w * (lorry ? 4.6 : 4.2), height = w * (lorry ? 5.6 : 2.5)
+        let width = w * (lorry ? 3.5 : 3.2), height = w * (lorry ? 4.6 : 2.1)
         let (r, gr, b) = vehicle.paint
         // Its shadow on the road.
         ctx.setFillColor(colour(0, 0, 0, 0.45))

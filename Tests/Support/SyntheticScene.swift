@@ -105,6 +105,9 @@ public struct SyntheticScene: Sendable {
                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
     }
 
+    /// One item drawn flat and head-on, for a caller that paints its own scene and has to put things in front of it.
+    public static func picture(of kind: Item.Kind) -> CGImage { draw(kind) }
+
     private static func draw(_ kind: Item.Kind) -> CGImage {
         switch kind {
         case let .plate(text, stateName):

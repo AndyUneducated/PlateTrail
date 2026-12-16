@@ -259,20 +259,22 @@ final class PlateTrailUITests: XCTestCase {
         app.buttons["startTrip"].tap()
         let count = app.staticTexts["plateCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 15))
-        for (index, wanted) in ["3", "5"].enumerated() {
-            wait(for: [expectation(for: NSPredicate(format: "label == %@", wanted), evaluatedWith: count)], timeout: 240)
+        // The count can step over a number between two looks, so it is compared, not matched.
+        for (index, wanted) in [6, 14].enumerated() {
+            let reached = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in (Int(count.label) ?? 0) >= wanted }, object: nil)
+            wait(for: [reached], timeout: 300)
             attach(app, "showcase-live-\(index)")
         }
         // The clip ends and the trip with it.
-        XCTAssertTrue(count.waitForNonExistence(timeout: 240), "the clip did not end")
+        XCTAssertTrue(count.waitForNonExistence(timeout: 400), "the clip did not end")
         XCUIDevice.shared.orientation = .portrait
         let trip = app.descendants(matching: .any).matching(identifier: "tripRow").firstMatch
         XCTAssertTrue(trip.waitForExistence(timeout: 15))
         attach(app, "showcase-home")
         trip.tap()
-        XCTAssertTrue(app.staticTexts["KLM4821"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["7ABC123"].waitForExistence(timeout: 5))
         attach(app, "showcase-trip")
-        app.staticTexts["KLM4821"].tap()
+        app.staticTexts["7ABC123"].tap()
         XCTAssertTrue(app.staticTexts["First seen"].waitForExistence(timeout: 5))
         attach(app, "showcase-plate")
         app.navigationBars.buttons.element(boundBy: 0).tap()
