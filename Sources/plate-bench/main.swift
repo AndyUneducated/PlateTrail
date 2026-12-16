@@ -176,6 +176,19 @@ case "readings":
         try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath))
         print("\(URL(fileURLWithPath: videoPath).lastPathComponent): \(rows.filter { $0.text != nil }.count) readings, \(rows.filter { $0.text == nil }.count) looks that gave nothing")
     } catch { fail(String(describing: error)) }
+case "stack":
+    // plate-bench stack <video> --model <detector> [--stride N] --out <json>
+    // Each tracked plate read from one view, and from three and five views laid over each other. Holds plate numbers.
+    let modelPath = option("--model"), outPath = option("--out")
+    let stride = Int(option("--stride") ?? "1") ?? 1
+    guard let outPath, let videoPath = arguments.first else { fail(usage) }
+    do {
+        let config = PlateConfig.forModel
+        let detector = try await Runner.detector(named: "attentive", config: config, tile: nil, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: 0.3, rectify: true).0
+        let rows = try await StackExperiment.run(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector)
+        try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath))
+        print("\(URL(fileURLWithPath: videoPath).lastPathComponent): \(rows.count) rows, single \(rows.filter { $0.single != nil }.count), three \(rows.filter { $0.three != nil }.count), five \(rows.filter { $0.five != nil }.count)")
+    } catch { fail(String(describing: error)) }
 case "why":
     // plate-bench why <photo-dir> --truth <json> --model <detector> [--verifier <model>] [--only <file with one photo name per line>] [--out <json>]
     // For each plate, the step at which one sharp view of it is lost. Prints the plates' numbers: keep the output private.

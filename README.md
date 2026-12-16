@@ -163,8 +163,8 @@ Three sets of photographs, Steady mode unless said. "Wrong among records" is the
 |---|---|---|---|---|---|
 | Close-ups and collector photographs, many of antique plates | 71 | 62 to 64 | 3 | 4 to 6 | 5% |
 | Plates on vehicles in street photographs, North America (2026-12-15) | 53 | 43 | 3 | 7 | 7% |
-| **The same source enlarged, with 37 plate holders that carry no number (what the app does now)** | 112 | 67 | 2 | 43 | **4%** (3 of 70) |
-| The same, "As many as possible" mode (reads small plates too) | 112 | 88 | 7 | 17 | 8% (8 of 96) |
+| **The same source enlarged, with 37 plate holders that carry no number (what the app does now)** | 112 | 73 | 2 | 37 | **4%** (3 of 76) |
+| The same, "As many as possible" mode (reads small plates too) | 112 | 92 | 7 | 13 | 8% (8 of 100) |
 
 The third set is the one to go by: photographs the detector never saw, each plate read by eye, and blank plates, dealers' name plates and plates cut off by the picture's edge counted as things that must not be recorded.
 

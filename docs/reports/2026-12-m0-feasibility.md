@@ -594,7 +594,93 @@ The thirty disagreements are the triple reading doing its work and overdoing it:
 
 `PartialPlates`: when a number is one end of another recorded within twenty seconds (at least three characters, at most four missing), the two are one plate. A piece recorded first is folded into the whole number when it arrives (`PlateStore.absorb`, which keeps the earlier first sighting); a piece arriving after the whole number is that plate again. This answers the half-hidden plate of section 13 only when the plate is also seen whole. It did not fire once in the eleven clips; it is covered by unit tests and nothing else.
 
-## 15. Next
+## 15. Winning back missed plates, and what others have done (night of 2026-12-16)
+
+### Two rules loosened, one trial dropped
+
+Section 14 named two places where plates are lost for no good reason. Both are now changed in the default settings.
+
+- **The wider reading allows for its own margin.** Each frame is read three ways; the second reads a crop 12% wider on every side. The reader then asked that the text come close to the sides of that wider crop, by the same limit as for the tight one, and so refused correct readings. The limits are now scaled by the padding (`wideOpinionAllowsForPadding`).
+- **Shape.** A plate in a dealer's frame is boxed with the frame and comes out 1.1 to 1.25 wide for its height. The lower limit is 1.05 where it was 1.3.
+
+North American set (112 plates, 37 holders with no number), Steady mode:
+
+| Settings | Right | Wrong | Missed | Holders recorded | Wrong among records |
+|---|---|---|---|---|---|
+| Section 14 (100 pixel rule) | 67 | 2 | 43 | 1 | 4.3% |
+| Margin allowed for | 70 | 2 | 40 | 1 | 4.1% |
+| Shape loosened | 70 | 2 | 40 | 1 | 4.1% |
+| **Both (adopted)** | **73** | **2** | **37** | **1** | **3.9%** |
+| Wider reading may abstain when it reads nothing | 73 | 3 | 36 | 1 | 5.2% |
+
+The last row was dropped: it adds a wrong record (`DAWG` recorded as `DANG`), which is the misreading the wider crop exists to catch. A reading that finds nothing is still an objection.
+
+"As many as possible" mode with the same two changes: 92 right, 7 wrong, 13 missed, one holder recorded; 8 of 100 records wrong. It was 88, 7, 17.
+
+The price is paid abroad. On the 513 plates and 216 holders from other countries the two changes give 103 right, 15 wrong, 395 missed and ten holders recorded, where it was 97, 11, 405 and six. Four of the new wrong records are `I` for `1` on British plates; the new holders are plates cut off by the edge of the photograph and one maker's badge. The app is for North American plates and that set did not get worse, so the change stands, but it is not free.
+
+On the eleven clips of section 13 the adopted settings add one record, `XHZS43`, a New Jersey plate in a dealer's frame, checked against the picture and right. Eleven records on American clips, eleven right.
+
+The reader also accepts look-alike Cyrillic and Greek capitals (text recognition sometimes answers `КС7IIВ` for `KC7IIB`) when they are at most half the characters, where the limit was two.
+
+### What others have done
+
+Looked up on the night of 2026-12-15.
+
+| Question | Found | Use here |
+|---|---|---|
+| Telling the state from the look of the plate | No established paper or benchmark. Course projects and two patents classify the whole plate picture; the public sets are a few thousand clean, flat pictures in 51 classes | Same method as section 12 and the same weakness: nothing photographed on the road |
+| Small plates in video | MF-LPR² (2025) aligns neighbouring frames of one plate and restores a single picture before reading; UFPR-SR-Plates votes character by character over five frames | The vote is what `PlateVoter` already does. Restoring from several frames was tried below |
+| Training a reader on drawn plates | Laroca and others (2026): a mix of drawn and real plates beats either alone | Agrees with section 12, where 2,192 real plates lifted the reader from 107 to 157 of 416 |
+| A ready-made reader | `fast-plate-ocr`: small open models, weights under MIT, trained on data that is not for commercial use | Would be the first thing in the app not made here. Left for the owner to decide; not downloaded |
+
+- MF-LPR²: <https://arxiv.org/pdf/2508.14797v1>
+- UFPR-SR-Plates: <https://arxiv.org/pdf/2505.06393>
+- Low-resolution video recognition: <https://cmp.felk.cvut.cz/~xfrancv/pages/lprlowres.html>
+- Drawn and real data together: <https://arxiv.org/pdf/2601.07671>
+- `fast-plate-ocr`: <https://github.com/ankandrew/fast-plate-ocr>
+
+### More footage
+
+Fourteen more clips, four minutes each, 2160p, every one checked for a Creative Commons Attribution licence before it was fetched (`Scripts/fetch-driving-clips.sh`). Kept on the development machine only.
+
+| Id | Channel | Where |
+|---|---|---|
+| `IxUs37AxYYw` | Roadscapes | Winnetka to Newbury Park, California |
+| `HRTbUZw95hk` | JCB Relax | Los Angeles, evening |
+| `YWh36vWH9AI` | America with Mike | Downtown Dallas |
+| `T7zoxYpCB_Y` | America with Mike | Harris County, Texas |
+| `2zzh1WyJ2MU` | Trek Wanders | Liberty to Kansas City |
+| `IIa1PP4qsSU` | Trek Wanders | I-435, Kansas and Missouri |
+| `VbQkW1DgRcY` | Trek Wanders | Kansas City to Olathe |
+| `PTAstT0L_eg` | Trek Wanders | State Line Road, Kansas City |
+| `AzVMRFIaLzw` | Trek Wanders | Denver |
+| `FUo7ckpw4E8` | Trek Wanders | Glendale to Aurora, Colorado |
+| `WPFWABq6730` | Trek Wanders | Lone Tree to Denver, I-25 |
+| `6p9JYMxRvtA` | America with Mike | Milwaukee |
+| `FTCXC_Ab8N8` | Driving The South | Gainesville to Suwanee, Georgia |
+| `Q30O-bGuQKI` | Driving The South | US 76, Georgia |
+
+A second batch of thirty fetched nothing: the site began asking this machine to sign in to show that it is not a bot. That check is not to be got round, so the footage stops at twenty-five clips, about 89 minutes.
+
+### Averaging several frames before reading: worse, not better
+
+`plate-bench stack` reads each view of a plate three ways: alone, averaged with the two views before it, and averaged with the four before it, each shifted onto the newest by `VNTranslationalImageRegistrationRequest`. Five clips; the answer to compare with is the number a track settles on once it is 120 pixels wide (34 tracks).
+
+| Plate width | Views | One view: answered, right | Three averaged | Five averaged |
+|---|---|---|---|---|
+| 60 to 70 | 274 | 38, 23 | 31, 12 | 36, 14 |
+| 70 to 80 | 332 | 103, 62 | 71, 26 | 76, 32 |
+| 80 to 90 | 543 | 273, 187 | 231, 117 | 248, 115 |
+| 90 to 100 | 236 | 52, 43 | 35, 11 | 36, 8 |
+| 100 to 120 | 870 | 392, 341 | 288, 144 | 263, 115 |
+| 120 and over | 2548 | 1992, 1881 | 1257, 773 | 1125, 682 |
+
+Averaging answers less often and is right less often at every width, the large ones included. A plate changes size and slant from frame to frame, a shift alone does not lay one view on another, and the average is a blur. The published methods align with learned optical flow and restore with a trained network; that is a model to train, not a filter to add. Not adopted. The tool stays in the bench.
+
+THRESHOLD_PLACEHOLDER
+
+## 16. Next
 
 - Count the readable plates in the eleven clips, so that "missed" has a number on real footage too.
 - Win back missed plates without recording more wrong ones: a wider crop that reads nothing should perhaps abstain rather than veto; plates in frames come out nearly square and are refused by shape.

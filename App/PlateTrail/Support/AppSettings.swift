@@ -110,7 +110,7 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
 
     enum Measured {
         static let steadyAccuracy = 96, steadyRecorded = 65
-        static let relaxedAccuracy = 92, relaxedRecorded = 79
+        static let relaxedAccuracy = 92, relaxedRecorded = 82
         static let plates = 112
     }
 
