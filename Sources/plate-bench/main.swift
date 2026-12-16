@@ -160,6 +160,22 @@ case "approach":
         }
         print(ApproachExperiment.summarize(outcomes))
     } catch { fail(String(describing: error)) }
+case "readings":
+    // plate-bench readings <video> --model <detector> [--verifier <model>] [--config <json>] [--stride N] --out <json>
+    // Every single-frame reading of every tracked plate, with the plate's width. Holds plate numbers: keep the output private.
+    let modelPath = option("--model"), outPath = option("--out"), configPath = option("--config")
+    let stride = Int(option("--stride") ?? "2") ?? 2
+    let verifierPath = option("--verifier"), verifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
+    guard let outPath, let videoPath = arguments.first else { fail(usage) }
+    do {
+        var config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .forModel
+        if configPath == nil { config.minimumReadingWidth = nil }
+        let verifier = try await verifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0), minimumPlateConfidence: verifierConfidence) }
+        let detector = try await Runner.detector(named: "attentive", config: config, tile: nil, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: 0.3, rectify: true).0
+        let rows = try await ReadingLog.run(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, verifier: verifier)
+        try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath))
+        print("\(URL(fileURLWithPath: videoPath).lastPathComponent): \(rows.filter { $0.text != nil }.count) readings, \(rows.filter { $0.text == nil }.count) looks that gave nothing")
+    } catch { fail(String(describing: error)) }
 case "why":
     // plate-bench why <photo-dir> --truth <json> --model <detector> [--verifier <model>] [--only <file with one photo name per line>] [--out <json>]
     // For each plate, the step at which one sharp view of it is lost. Prints the plates' numbers: keep the output private.

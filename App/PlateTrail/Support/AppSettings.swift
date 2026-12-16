@@ -109,7 +109,7 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     var speedLabel: LocalizedStringKey { self == .most ? "Quicker" : "Slower" }
 
     enum Measured {
-        static let steadyAccuracy = 96, steadyRecorded = 60
+        static let steadyAccuracy = 96, steadyRecorded = 65
         static let relaxedAccuracy = 92, relaxedRecorded = 79
         static let plates = 112
     }

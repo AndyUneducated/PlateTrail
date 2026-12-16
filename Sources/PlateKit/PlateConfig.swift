@@ -38,6 +38,11 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     public var frameEdgeMargin: Double?
     /// When true, the second reading uses the fast recognizer, a different model, at `cropHeight`.
     public var secondOpinionFast: Bool?
+    /// When true, the wider reading is judged by limits that allow for the room it adds around the plate. Without this
+    /// a number read correctly from the wider crop can be thrown out for sitting too far from the crop's sides.
+    public var wideOpinionAllowsForPadding: Bool?
+    /// When true, a wider reading that finds no number does not veto the frame; one that finds a different number still does.
+    public var wideOpinionMayAbstain: Bool?
     /// A region narrower than this many pixels of the frame is not read yet. A small plate reads cleanly and wrongly,
     /// the same way frame after frame (T as 1, V as Y), so voting cannot catch it; waiting until it is larger can.
     public var minimumReadingWidth: Double?
@@ -76,8 +81,10 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// The detector vouches for "this is a plate", so the shape checks the rectangle detector depends on are relaxed.
     public static let forModel: PlateConfig = {
         var config = PlateConfig.initial
-        // A whole plate is about 2:1; seen at an angle or with a frame it stays within this range. A 4:1 road sign does not.
-        config.aspectRatioRange = 1.3...3.0
+        // A whole plate is about 2:1, and a 4:1 road sign is kept out by the upper limit. The lower limit was 1.3 until
+        // it was measured: a dealer's frame with lettering above and below makes the detector's box nearly square
+        // (1.09 to 1.26 on six of 112 plates), and of 253 holders with no number only five lie between 1.05 and 1.3.
+        config.aspectRatioRange = 1.05...3.0
         config.minimumTextHeightRatio = 0.2
         config.maximumTextHeightRatio = 1.01
         config.cropHeight = 240
@@ -86,6 +93,8 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         config.trimmedOpinionInset = 0.06
         // Measured on 71 plates: taking turns records 64 correctly instead of 61, with 2 wrong instead of 3, and costs less.
         config.alternateOpinions = true
+        // Without this the wider reading threw out numbers it had read correctly, for sitting too far from its sides.
+        config.wideOpinionAllowsForPadding = true
         config.frameEdgeMargin = 0.006
         // Real 4K driving footage, every record checked against the picture: the nine plates at least 107 pixels wide
         // were all recorded correctly; of the four between 68 and 80, three were wrong and one could not be made out.

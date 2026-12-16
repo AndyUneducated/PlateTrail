@@ -70,10 +70,19 @@ public struct PlateTextRecognizer: ContentRecognizer {
         let trimmedCrop = useTrimmed ? trimmed.flatMap { PerspectiveCropper.crop($0, from: buffer, outputHeight: config.cropHeight) } : nil
         if useWide, wideCrop == nil { return nil }
         if useTrimmed, trimmedCrop == nil { return nil }
-        async let wideText = wideCrop.asyncMap { try await self.read($0)?.text }
+        var wideConfig = config
+        if config.wideOpinionAllowsForPadding == true, let padding = config.secondOpinionPadding {
+            // The wider crop is 1 + 2p times the plate each way: the same text is that much smaller and further from the sides.
+            let grow = 1 + 2 * padding
+            wideConfig.minimumTextHeightRatio = config.minimumTextHeightRatio / grow
+            wideConfig.minimumTextWidthRatio = config.minimumTextWidthRatio / grow
+            wideConfig.maximumTextSideMargin = (config.maximumTextSideMargin + padding) / grow
+        }
+        let limits = wideConfig
+        async let wideText = wideCrop.asyncMap { try await self.read($0, limits: limits)?.text }
         async let trimmedText = trimmedCrop.asyncMap { try await self.read($0)?.text }
         let (second, third) = try await (wideText, trimmedText)
-        if useWide, second != first.text { return nil }
+        if useWide, second != first.text, !(second == nil && config.wideOpinionMayAbstain == true) { return nil }
         if useTrimmed, third != first.text { return nil }
         if config.secondOpinionFast == true {
             guard try await read(crop, level: .fast)?.text == first.text else { return nil }
@@ -118,6 +127,11 @@ public struct PlateTextRecognizer: ContentRecognizer {
 
     /// Reads an already rectified plate image.
     public func read(_ crop: CGImage, level: RecognizeTextRequest.RecognitionLevel = .accurate) async throws -> (text: String, confidence: Float)? {
+        try await read(crop, level: level, limits: config)
+    }
+
+    /// As `read`, judged by the limits given: the wider second reading has its own.
+    func read(_ crop: CGImage, level: RecognizeTextRequest.RecognitionLevel = .accurate, limits config: PlateConfig) async throws -> (text: String, confidence: Float)? {
         var request = RecognizeTextRequest()
         request.recognitionLevel = level
         request.usesLanguageCorrection = false

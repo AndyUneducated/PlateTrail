@@ -24,13 +24,15 @@ public enum USPlateValidator {
 
     public static func normalize(_ raw: String, config: PlateConfig) -> String? {
         var characters: [Character] = []
+        let foreign = raw.filter { Self.lookAlikes[$0] != nil }.count
         for character in raw {
             if character.isNewline { return nil }
             if character.isASCII {
                 characters.append(Character(character.uppercased()))
-            } else if let latin = Self.lookAlikes[character], raw.filter({ Self.lookAlikes[$0] != nil }).count <= 2 {
+            } else if let latin = Self.lookAlikes[character], foreign * 2 <= raw.filter({ $0.isLetter || $0.isNumber }).count {
                 // Recognition sometimes answers with a Cyrillic or Greek capital that is drawn exactly like the Latin one.
-                // One or two of them among Latin characters is that slip; more means the text really is in another alphabet.
+                // Up to half the characters may be such slips ("КС7IIВ" on an amateur radio plate); more than half means
+                // the text really is in another alphabet.
                 characters.append(latin)
             } else if character.isLetter || character.isNumber {
                 // Embossed plates never carry accents; text recognition sometimes sees one in a shadow.

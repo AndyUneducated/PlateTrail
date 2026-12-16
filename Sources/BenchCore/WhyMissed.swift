@@ -43,7 +43,9 @@ public enum WhyMissed {
             let aspect = Double(region.quad.aspectRatio(imageSize: size))
             guard config.aspectRatioRange.contains(aspect) else { finding("shape", String(format: "aspect %.2f", aspect)); continue }
             guard let crop = PerspectiveCropper.crop(region.quad, from: buffer, outputHeight: config.cropHeight) else { finding("no crop"); continue }
-            guard let first = try await reader.read(crop) else { finding("not read as a number"); continue }
+            guard let first = try await reader.read(crop) else {
+                finding("not read as a number", try await reader.describe(region, in: frame).joined(separator: " | ")); continue
+            }
             if let verifier, let look = PlateVerifier.cutOut(region.quad, from: buffer) {
                 let confidence = try await verifier.plateConfidence(look)
                 guard try await verifier.isPlate(look) else { finding("verifier refused", read: first.text, String(format: "%.2f", confidence)); continue }
@@ -54,7 +56,10 @@ public enum WhyMissed {
                 let wide = region.quad.scaled(width: 1 + 2 * padding, height: 1 + 2 * padding).clampedToImage
                 var text: String?
                 if let crop = PerspectiveCropper.crop(wide, from: buffer, outputHeight: height) { text = try await reader.read(crop)?.text }
-                if text != first.text { others.append("wide: \(text ?? "nothing")") }
+                if text != first.text {
+                    let seen = text == nil ? " [" + (try await reader.describe(Region(quad: wide, confidence: 1), in: frame).joined(separator: " | ")) + "]" : ""
+                    others.append("wide: \(text ?? "nothing")\(seen)")
+                }
             }
             if let inset = config.trimmedOpinionInset {
                 let trimmed = region.quad.scaled(width: 1 - 2 * inset, height: 1)
