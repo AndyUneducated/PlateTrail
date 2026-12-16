@@ -174,9 +174,12 @@ The third set is the one to go by: photographs the detector never saw, each plat
 |---|---|---|---|---|---|
 | The first eleven | 13 | 11 | 0 | 0 | 2 |
 | Fourteen more, before the road-words rule | 25 | 17 | 0 | 7 | 1 |
-| **All 25, as the app is now** | 35 | 28 | 0 | 4 | 3 |
+| All 25, with words of the road refused | 35 | 28 | 0 | 4 | 3 |
+| **All 25, as the app is now** (verifier retrained on 17 of them) | 32 | 28 | 0 | 1 | 3 |
+| Of those, the eight clips the verifier never saw: before | 20 | 16 | 0 | 3 | 1 |
+| The same eight: after | 17 | 16 | 0 | 0 | 1 |
 
-The first eleven clips looked clean. The next fourteen have freeway signs and trucks in view, and seven of their 25 records were an exit sign, a street sign, a word on a trailer or the lettering on a plate frame. Read on every frame instead of every second one, the same fourteen clips give 53 records, of which 35 are right, 4 are misread and 13 are not plates. Readings that are plainly words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are now refused; a trailer's fleet number or a contractor's name on a barrier still gets through.
+The first eleven clips looked clean. The next fourteen have freeway signs and trucks in view, and seven of their 25 records were an exit sign, a street sign, a word on a trailer or the lettering on a plate frame. Read on every frame instead of every second one, the same fourteen clips give 53 records, of which 35 are right, 4 are misread and 13 are not plates. Readings that are plainly words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are now refused. The verifier was then retrained with cut-outs from seventeen of the clips, sorted by eye, and tested on the other eight: the three records there that were not plates are gone and no right record was lost. Read on every frame, those eight clips still record one fleet number painted on a van.
 
 ```mermaid
 pie showData title What the wrong records on vehicles are (11 across 150 plates, before the year rule)
@@ -207,10 +210,10 @@ Tilted plates, Steady mode, before and after flattening:
 
 What these figures do not show, and what they do:
 
-- **The 2% target is not met.** On photographs about 4% of recorded numbers are wrong. On real footage it is worse, and for a different reason: the numbers that are read from plates are nearly all right, and signs and trucks are recorded beside them (see the table above).
+- **The 2% target is not met.** On photographs about 4% of recorded numbers are wrong. On real footage signs and trucks used to be recorded beside the plates; after retraining the verifier on driving footage one such record is left in 25 clips, but eight clips are a small test and seventeen of the 25 were used in the training.
 - **Small plates misread the same way in every frame**, so agreement between frames does not catch them. Waiting for 100 pixels does, at a price: Steady records fewer plates than it did (73 of 112 on photographs, where it was 78). Starting at 90 pixels was tried: one more right record on the clips and one more wrong one, so 100 stays.
 - **Many plates are missed, and the frame rate decides how many.** Reading every frame of the fourteen newer clips records 35 plates correctly; reading every second frame records 17. The phone manages about 19 frames a second. On photographs, taking each of the 112 plates at its clearest (before two rules were loosened), 57 read correctly at every step; 30 are held back because repeated readings disagree, 10 are not read as a number, 6 sit in frames that make the box nearly square, 5 are refused by the verifier, 3 are not found.
-- **The detector marks many things that are not plates** (road signs, telephone numbers on vans, guard rails). On photographs the reader and the verifier keep nearly all of them out of the list: over 2,065 unseen street photographs the verifier refuses 19 of the 26 that read like a number, and 21 of 471 real plates. On driving footage they do not; the verifier has never been trained on it.
+- **The detector marks many things that are not plates** (road signs, telephone numbers on vans, guard rails). On photographs the reader and the verifier keep nearly all of them out of the list: over 2,065 unseen street photographs the verifier trained on photographs alone refused 19 of the 26 that read like a number, and 21 of 471 real plates. On driving footage the first verifier let through one in eleven of the non-plates that read as a number; the one now shipped, trained with road cut-outs too, lets through one in forty (49 of 2,077 from clips it never saw) and keeps 1,355 of 1,359 plates. It refuses more real plates on photographs than before: about one in eight where it was one in eleven.
 - **A plate half hidden behind another vehicle** reads as one end of its number. If the plate is also seen whole within twenty seconds the two are joined; if it never is, the short number stays. Tested by unit tests only.
 - **Nothing here was filmed with the phone.** The footage is wide-angle and compressed; the app uses the 2x lens. Whether 100 pixels is the right width for the phone's camera is not known.
 - On about 18,000 frames of real road video without readable plates, nothing was recorded.
@@ -224,7 +227,7 @@ The full account, including the approaches that failed, is in [the measurement r
 | `PlateDetector` | Finds plates in a frame | Open Images "Vehicle registration plate", 7,363 images | 32 MB | Shipped in the app |
 | `PlateCharacters` | Reads a flattened plate character by character, as a second opinion | 16,000 made-up plates drawn by a script, plus 2,192 real plates | 33 MB | Experimental, not in the app: requiring it to agree removes every wrong record but misses 45 of 71 plates |
 | `PlateStates` | Tells the state from a plate's look when its name can't be read | Collector reference sheets, cut into single plates | 0.3 MB | Experimental, not in the app: 90% right on clean photographs, 38% on plates found on vehicles |
-| `PlateVerifier` | A second look at whatever reads as a plate number: a plate, or a sticker, a badge, a sign? | Cut-outs from Open Images photographs: 4,478 plates, and 3,375 other things (the detector's false marks, and lettering on vehicles, signs and shop fronts that reads as a number) | 7 KB | Shipped in the app: on unseen photographs it refuses about four in five non-plates that read as a number and about one plate in twenty-two |
+| `PlateVerifier` | A second look at whatever reads as a plate number: a plate, or a sticker, a badge, a sign? | Cut-outs from Open Images photographs (3,000 plates, 3,375 other things) and from seventeen driving clips (387 plates, 1,060 signs, shop fronts and lettering on trucks that read as a number), sorted by eye | 0.9 MB | Shipped in the app: of non-plates that read as a number it lets through 1 in 40 from unseen driving clips and 1 in 38 from unseen photographs; it refuses 4 of 1,359 plates on the clips and about one in eight on photographs |
 
 All are trained with Create ML and run with Core ML through Vision. Training scripts are in [`Training/`](Training); training pictures are not in this repository.
 

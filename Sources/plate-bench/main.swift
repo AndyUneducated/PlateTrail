@@ -16,7 +16,7 @@ usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
   plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--from W] [--confidence C] [--verifier <mlmodel>] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
-  plate-bench false-finds <photo-dir> (--boxes <csv> | --no-plates) --model <mlmodel> [--verifier <mlmodel>] [--lettering] [--limit N] [--dump <dir>] [--out <json>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
+  plate-bench harvest <video> --model <mlmodel> --dump <dir> [--verifier <mlmodel>] [--stride N] [--lettering-every N] [--out <json>]   cut-outs of everything in a video that reads as a plate number\n  plate-bench look <cut-out dir>... --verifier <mlmodel> [--out <json>]   how much the verifier takes each cut-out for a plate\n  plate-bench false-finds <photo-dir> (--boxes <csv> | --no-plates) --model <mlmodel> [--verifier <mlmodel>] [--lettering] [--limit N] [--dump <dir>] [--out <json>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
   plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
   plate-bench demo-video --out <mov> [--seconds S] [--showcase]                      a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
@@ -208,6 +208,39 @@ case "why":
             print("\(step): \(group.count)")
             if step != "read correctly" { for f in group { print("    \(f.expected)  read \(f.read ?? "-")  \(f.detail ?? "")") } }
         }
+    } catch { fail(String(describing: error)) }
+case "harvest":
+    // plate-bench harvest <video> --model <detector> --dump <dir> [--verifier <model>] [--stride N] [--lettering-every N] [--out <json>]
+    guard let modelPath = option("--model"), let dumpPath = option("--dump") else { fail(usage) }
+    let stride = Int(option("--stride") ?? "6") ?? 6, letteringEvery = Int(option("--lettering-every") ?? "2") ?? 2
+    let verifierPath = option("--verifier"), outPath = option("--out")
+    guard let videoPath = arguments.first else { fail(usage) }
+    do {
+        let config = PlateConfig.forModel
+        let verifier = try await verifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0)) }
+        let (detector, _) = try await Runner.detector(named: "attentive", config: config, tile: nil, model: URL(fileURLWithPath: modelPath), confidence: 0.3, rectify: true)
+        let dump = URL(fileURLWithPath: dumpPath)
+        try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true)
+        let rows = try await Harvest.run(video: URL(fileURLWithPath: videoPath), stride: stride, letteringEvery: letteringEvery, detector: detector, config: config, verifier: verifier, dump: dump)
+        if let outPath { try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath)) }
+        print("\(rows.count) cut-outs that read as a plate number, \(rows.filter { $0.kind == "mark" }.count) of them marked by the detector")
+    } catch { fail(String(describing: error)) }
+case "look":
+    // plate-bench look <dir of cut-outs>... --verifier <model> [--out <json>]: how much the verifier takes each cut-out for a plate.
+    guard let verifierPath = option("--verifier") else { fail(usage) }
+    let outPath = option("--out")
+    do {
+        let verifier = try await PlateVerifier(modelURL: URL(fileURLWithPath: verifierPath))
+        var scores: [String: Float] = [:]
+        for directory in arguments {
+            for file in try FileManager.default.contentsOfDirectory(atPath: directory).sorted() where file.hasSuffix(".jpg") {
+                guard let image = StillExperiment.load(URL(fileURLWithPath: directory + "/" + file)) else { continue }
+                scores[directory + "/" + file] = try await verifier.plateConfidence(image)
+            }
+            let here = scores.filter { $0.key.hasPrefix(directory + "/") }.values
+            print("\(directory): \(here.count) cut-outs, taken for a plate at 0.5: \(here.filter { $0 >= 0.5 }.count), at 0.7: \(here.filter { $0 >= 0.7 }.count), at 0.9: \(here.filter { $0 >= 0.9 }.count)")
+        }
+        if let outPath { try encoder.encode(scores).write(to: URL(fileURLWithPath: outPath)) }
     } catch { fail(String(describing: error)) }
 case "false-finds":
     // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--verifier <model>] [--limit N] [--dump <dir>] [--out <json>]

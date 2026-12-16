@@ -749,9 +749,53 @@ The same fourteen clips, the same settings, 100 pixels:
 
 Half the frames, half the plates. A plate is wide enough to read for a second or two, and five agreeing frames are needed in that time. The phone runs at about 19 frames a second, between the two rows. Making each frame cheaper is therefore a way to miss fewer plates that costs nothing in wrong records, and it has not been tried since section 11.
 
-## 16. Next
+## 16. The verifier learns the road (2026-12-16)
 
-- **The verifier has never seen road footage.** The 25 clips now hold examples of exactly what it lets through. Mine them (every mark the detector makes on a track that ends as a sign or a trailer), keep some clips back for testing, and retrain; or train a classifier end to end, since the fixed feature extractor was already the limit in section 12.
+### Cut-outs from the clips
+
+`plate-bench harvest` walks a video and keeps the verifier's own view of everything that reads as a plate number: regions the detector marked, and lettering found anywhere else in the frame. Every sixth frame of the 25 clips gave 6,046 cut-outs of 998 different things (a clip and a reading). One cut-out of each was put on contact sheets and sorted by eye: 288 plates, 709 that are not (exit and street signs, shop fronts, lettering and fleet numbers on trucks, billboards), 1 left out as unclear.
+
+Eight clips were set aside before any of this was looked at, three of them holding the non-plate records that were left (`MIRON`, `MINORDR`, `COLOSPGS`): `6p9JYMxRvtA`, `AzVMRFIaLzw`, `PTAstT0L_eg`, `IxUs37AxYYw`, `-fURblm-MjA`, `AlgphWiiibo`, `4pTpXpy7SoM`, `T7zoxYpCB_Y`. Nothing from them is in the training set. From the other seventeen, at most eight cut-outs of any one thing: 387 plates and 1,060 others, added to the photograph cut-outs of section 12.
+
+Create ML fails with "Failed to create CVPixelBufferPool" when the folder holds more than about 8,000 pictures, so the photograph plates were thinned to 3,000 at random. Plates are the easy class.
+
+### Four shapes of classifier
+
+Same data, same threshold (0.7). "Road" is the eight clips kept back, "photographs" the unseen Open Images cut-outs of section 12.
+
+| Verifier | Road: non-plates let through (of 2,077) | Road: plates kept (of 1,359) | Photographs: non-plates let through (of 643) | Photographs: plates kept (of 2,322) |
+|---|---|---|---|---|
+| The one shipped until now | 182 | 1,353 | 49 | 2,120 |
+| Same shape, road cut-outs added | 101 | 1,356 | 40 | 2,083 |
+| Older feature print, logistic | 31 | 998 | 11 | 1,492 |
+| **Feature print 2, one hidden layer of 256** | **49** | **1,355** | **17** | **2,046** |
+| Older feature print, hidden layer | 63 | 1,001 | 12 | 1,736 |
+
+Adding the road cut-outs to the same logistic model nearly halves what gets through; a hidden layer halves it again. The older feature print refuses a quarter of the real plates and is no use. The price of the chosen one is on photographs: it keeps 88% of plates where the old one kept 91%.
+
+### The whole pipeline
+
+| | Records | Right | Wrong | Not a plate | Not judged |
+|---|---|---|---|---|---|
+| Eight clips kept back, every second frame, old verifier | 20 | 16 | 0 | 3 | 1 |
+| The same, new verifier | 17 | 16 | 0 | 0 | 1 |
+| Eight clips kept back, every frame, old verifier | 36 | 28 | 2 | 4 | 2 |
+| The same, new verifier | 33 | 28 | 2 | 1 | 2 |
+| Seventeen training clips, every second frame, old | 15 | 12 | 0 | 1 | 2 |
+| The same, new | 15 | 12 | 0 | 1 | 2 |
+| 112 North American plates in photographs, old | 76 | 73 | 3 | | |
+| The same, new | 76 | 73 | 3 | | |
+
+- On the clips it never saw, `MIRON`, `MINORDR`, `COLOSPGS` and `MKEREC` are gone and not one right record is lost. What is left on every frame is `1424788`, a fleet number on a white van, and the two misreadings (`AXH3377`, `FJOY326`), which are plates and not the verifier's to catch.
+- On the training clips nothing changed. `CCBONO`, lettering on a plate frame with the plate under it, is still recorded although its cut-outs were in the training set: the verifier sees a plate holder, and it is one.
+- The photograph set records the same 73 right and 3 wrong. The plates the new verifier refuses more often on single photograph cut-outs did not cost a record there.
+- All 25 clips, every second frame: 32 records, 28 right, none misread, 1 not a plate, 3 not judged. Seventeen of those clips taught the verifier, so the eight are the honest figure, and eight clips with three bad records between them are a small test.
+
+The model in the app is now this one (0.9 MB where it was 7 KB).
+
+## 17. Next
+
+- The verifier has now seen seventeen clips. Fresh footage, from other cities and above all from the phone, is the test that counts; each new batch can be harvested and sorted the same way. A plate frame's lettering (`CCBONO`) and a fleet number on a van still pass.
 - **More frames per second on the phone.** Halving the frames halved the plates recorded. Measure where the 41 ms to find and 50 ms to read go, and whether the three readings of a frame can be spread differently.
 - Count the readable plates in the clips, so that "missed" has a number on real footage too.
 - Misreadings that agreement between frames does not catch: W as K or H on Texas and Wisconsin plates, O for 0 where the state's pattern would settle it (Missouri `AA0 A0A`, California `0AAA000`), the edge of a recess read as a leading letter.
