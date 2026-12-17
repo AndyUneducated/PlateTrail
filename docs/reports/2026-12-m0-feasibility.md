@@ -848,9 +848,58 @@ So the reader was changed to say why it failed (`Attempt`: read, nearly, not yet
 
 What was kept: a plate still too small to read is no longer made to wait (it costs nothing to find out, and it is growing). On the 112 photographs that alone records 82 right where there were 73, with the same 2 wrong (3 wrong records of 85, 3.5%); on the 25 clips at 15 frames a second it is part of the first row above. Also kept: the reasons for failure, the share rule and the "look again at once" switch are in the code, off (`PlateConfig.minimumCleanShare`, `waitsAfterNearMisses`); and the tools (`harvest --tracks`, `why-video`, `readings` with every look, `config`).
 
-## 18. Next
+## 18. A reader made for plates, tried beside the system's (night of 2026-12-16 to 17)
+
+Everything in this section was run on the Mac only. The other reader is not in the app and not in this repository.
+
+### Following plates a little more loosely
+
+A detection continues a plate already being followed when the boxes overlap or the centres are within 0.6 plate-widths. At 15 frames a second a plate moves further between frames, starts a new track, and loses the readings it had. With 1.2 widths (`PlateConfig.trackCentreShift`), on the 25 clips at about 15 frames a second: **33 right records where there were 28**, none lost, one wrong (`46219Z3` as `4621973`, a steady misreading that now collects its five frames). Keeping an unseen plate for 0.8 s instead of 0.4 changed nothing.
+
+### Text recognition offers no second guess
+
+With language correction off, the system's recogniser returns one candidate for a line, so there is no runner-up to check a doubtful `W` or `0` against.
+
+### The same crops, two readers
+
+[fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) is an open-source reader trained only on plates (the `cct-s-v2-global` model: 5 MB, 64 by 128 pixels in, up to ten characters out, each with a probability). Every view 100 pixels wide or more of every followed thing in the eight held-out clips was saved as the reader is shown it (`plate-bench harvest --tracks --every-look`): 4,333 views of the 62 plates read by eye.
+
+| Per view | Right | Wrong | Nothing |
+|---|---|---|---|
+| System text recognition, tallest line | 43% | 27% | 29% |
+| The plate reader | 82% | 17% | under 1% |
+| The plate reader, when it gives every character 0.9 or more | 72% | 2% | 26% |
+| Both read the same | 42% | 0.4% | 58% |
+
+On 1,618 views of plates too blurred for a person to read, the plate reader still offers a number 1,473 times, and with 0.9 on every character 219 times. It does not know when it cannot see.
+
+### The whole pipeline
+
+The reader runs as a helper program beside `plate-bench` (`ExternalReader`, set by `PLATE_OTHER_READER`), either **instead** of the system's recogniser, when it is sure enough, or in **agreement**: the system's first reading counts only when the plate reader reads the same number, and the frame's second and third system readings are not taken. All 25 clips at about 15 frames a second, every record not seen before checked against its picture:
+
+| | Records | Right | Misread | Not a plate | Not judged | Of the 62 readable |
+|---|---|---|---|---|---|---|
+| The app as it is | 31 | 28 | 0 | 0 | 3 | 17 |
+| The app, looser following | 37 | 33 | 1 | 0 | 3 | 17 |
+| Both readers agree | 38 | 36 | 0 | 0 | 2 | 20 |
+| **Both readers agree, looser following** | **51** | **48** | **0** | **0** | **3** | **23** |
+| Plate reader instead, 0.9 | 84 | 69 | 4 | 1 | 10 | 38 |
+| Plate reader instead, 0.7 | 101 | 81 | 6 | 1 | 13 | 43 |
+| Plate reader instead, 0.9, looser following | 113 | 93 | 4 | 1 | 15 | 43 |
+
+On the 112 photographs: the app 82 right and 2 wrong; both readers agreeing 84 right and **none wrong**; the plate reader instead at 0.9, 90 right and 3 wrong; at 0.7, 99 and 3. With looser following the agreeing pair gives the same 84 and none. On the 513 plates from other countries the pair records 129 right and 2 wrong, plus something from 9 of 216 holders that carry no number (11 wrong records of 140, 7.9%); the last figure for the app alone on that set, from before several rule changes, was 103 right and 25 wrong records of 128.
+
+- **Two readers that must agree record 48 plates where the app records 28, and still no wrong one.** They make different mistakes: the system reads `W` as `H`, the plate reader reads a Missouri `1` as `I`. Agreement between them does what three readings by one reader were meant to do, and lets more frames through.
+- **The plate reader alone records three times as many plates (93) and gets about one in twenty wrong.** Its wrong records: `NM2M1G` as `NM2MIG` and `VB6K1R` as `VB6KIR` (Missouri's fixed pattern has a digit there), `DNGB33` as `DNG833`, `8MOB188` as `8MQB188`, and a street sign's block number, `2200`, that the verifier let through. More of its records could not be judged from their pictures (15) than for any other row.
+- Time per frame on the Mac is unchanged (43 ms against 42) with the helper program; in the app it would be a Core ML model of 5 MB.
+- The licence: the code is MIT. The weights carry no licence file; the author has answered in the project's issues that "code and weights are MIT" and may be used commercially. The training data is described only as a custom dataset and synthetic plates.
+
+Not done: the model has not been converted to Core ML or run on the phone; the 62 readable plates are still the only count of what is missed, and they come from eight clips.
+
+## 19. Next
 
 - The verifier has now seen seventeen clips. Fresh footage, from other cities and above all from the phone, is the test that counts; each new batch can be harvested and sorted the same way. A plate frame's lettering (`CCBONO`) and a fleet number on a van still pass.
+- **Decide on the plate reader.** "Both readers agree, with looser following" is better than the app on every row above and puts a third-party model in the app. If it goes in: convert it to Core ML, run it in the app's pipeline, repeat the table, and state the weights' licence in the README. The reader alone, with a state's pattern settling `1` against `I`, could then replace the "As many as possible" mode.
 - **Following plates at the phone's frame rate.** The same clips give 24 of 62 plates at their full rate and 17 at 15 a second, and several limits are counted in frames, not seconds (a followed region is forgotten after 3 frames, the whole frame is glanced at every 3). Whether those cost plates at 15 to 19 a second has not been measured. Also: where the 41 ms to find and 50 ms to read go, and whether the three readings of a frame can be spread differently.
 - The steady misreadings (W as H, N or K; V as Y; D as O; O as 0) are now the only wrong records on the clips and the reason plates cannot be read more eagerly. Text recognition offers several candidates for a line; whether the right one is among them when the first is wrong has not been looked at.
 - Misreadings that agreement between frames does not catch: W as K or H on Texas and Wisconsin plates, O for 0 where the state's pattern would settle it (Missouri `AA0 A0A`, California `0AAA000`), the edge of a recess read as a leading letter.

@@ -1,6 +1,6 @@
 # The reader and its rules
 
-*Card revision 2 · 2026-12-16 · describes app v0.6.2*
+*Card revision 3 · 2026-12-17 · describes app v0.6.2*
 
 **Job.** Turn a marked region into a plate number, and decide when a number has been seen well enough to go into the trip's list.
 
@@ -52,6 +52,18 @@ Of all frames in which a missed plate was 100 pixels wide or more and its text w
 - **The 2% target was set against photographs.** On photographs about 4% of records are wrong. That number says little about a road: the first driving clips showed a kind of wrong record (signs) that photographs do not contain, and a miss rate twice as high.
 - **Frame rate matters, and not only for the reader.** The eight test clips give 24 right records at their full rate and 17 at 15 frames a second, with two wrong records at the full rate and none at 15.
 - Rules were loosened or dropped only when a test showed the cost: starting at 90 pixels instead of 100 added one right record and one wrong one, and was not adopted.
+
+## A reader made for plates, tried on the bench
+
+An open-source reader trained only on plates (fast-plate-ocr, 5 MB) was run on the same crops and in the same pipeline, on the Mac only. It is not in the app.
+
+| 25 clips at about 15 frames a second | Records | Right | Wrong or not a plate | Not judged |
+|---|---|---|---|---|
+| The app | 31 | 28 | 0 | 3 |
+| Both readers must agree, plates followed more loosely | 51 | 48 | 0 | 3 |
+| The plate reader alone (0.9), followed more loosely | 113 | 93 | 5 | 15 |
+
+Per view of a plate it is right 82% of the time where the system's recogniser is right 43%. It also offers a number for nearly every plate too blurred for a person to read, which is why alone it gets about one record in twenty wrong. The two readers make different mistakes, so requiring them to agree keeps wrong records at none while recording 70% more plates. Details and licence: section 18 of the [measurement report](../reports/2026-12-m0-feasibility.md).
 
 ## Limits and what would improve it
 

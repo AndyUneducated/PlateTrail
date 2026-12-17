@@ -202,9 +202,9 @@ final class RecognitionSession {
                 try Task.checkCancellation()
                 let camera = CameraSource()
                 switch settings.lens {
-                case .wide: try camera.configure(telephoto: false, zoom: 1)
-                case .wide2x: try camera.configure(telephoto: false, zoom: 2)
-                case .telephoto: try camera.configure(telephoto: true, zoom: 1)
+                case .wide: try camera.configure(telephoto: false, zoom: 1, shortExposure: settings.shortExposure)
+                case .wide2x: try camera.configure(telephoto: false, zoom: 2, shortExposure: settings.shortExposure)
+                case .telephoto: try camera.configure(telephoto: true, zoom: 1, shortExposure: settings.shortExposure)
                 }
                 self.camera = camera
                 cameraSession = AVCaptureSessionBox(camera.session)

@@ -128,6 +128,9 @@ final class AppSettings {
     var haptics: Bool { didSet { defaults.set(haptics, forKey: "haptics") } }
     var lens: Lens { didSet { defaults.set(lens.rawValue, forKey: "lens") } }
     var mode: RecognitionMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
+    /// Caps the camera's exposure time so that moving plates are not smeared. Off until it has been tried on the road:
+    /// in poor light a short exposure gives a darker, noisier picture.
+    var shortExposure: Bool { didSet { defaults.set(shortExposure, forKey: "shortExposure") } }
     /// Shows how far along a plate is, as a small percentage beside its outline. The outline closing in is always shown.
     var showLockProgress: Bool { didSet { defaults.set(showLockProgress, forKey: "showLockProgress") } }
     /// Shows frame rate and timings on the live screen, for tuning on a real phone.
@@ -143,6 +146,7 @@ final class AppSettings {
         haptics = defaults.object(forKey: "haptics") as? Bool ?? true
         lens = defaults.string(forKey: "lens").flatMap(Lens.init) ?? .wide2x
         mode = defaults.string(forKey: "mode").flatMap(RecognitionMode.init) ?? .steady
+        shortExposure = defaults.object(forKey: "shortExposure") as? Bool ?? false
         showLockProgress = defaults.object(forKey: "showLockProgress") as? Bool ?? true
         showPerformance = defaults.object(forKey: "showPerformance") as? Bool ?? true
     }

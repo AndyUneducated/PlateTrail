@@ -2,6 +2,11 @@
 
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
+## 2026-12-17
+- Tried on the bench, not in the app: an open-source plate reader (fast-plate-ocr) beside the system's. Both agreeing, with plates followed more loosely: 48 right records for 28 on 25 clips, none wrong. Alone: 93 right, 5 wrong.
+- Tried on the bench, not adopted yet: a detection continues a followed plate within 1.2 plate-widths instead of 0.6. 33 right for 28, one wrong.
+- App: a "Short exposure" setting caps exposure at 1/500 s. Off by default; not yet tried on a phone.
+
 ## 2026-12-16
 - Rule: a plate still too small to read is no longer made to wait before the next look. [v0.6.2]
 - Rule tried and not adopted: looking again at once after a frame whose readings disagree. 37 right records for 28 on 25 clips, and 6 wrong for none.

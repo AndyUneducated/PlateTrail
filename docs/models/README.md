@@ -1,6 +1,6 @@
 # How PlateTrail recognises a plate, and how well
 
-*Revision 2 · 2026-12-16 · describes app v0.6.2*
+*Revision 3 · 2026-12-17 · describes app v0.6.2*
 
 This folder is the short account of the recognition system: what each part does, how good it is, what went wrong on the way and where the limits are. It is written to be read in ten minutes. The day-by-day record, with every experiment, is the [measurement report](../reports/2026-12-m0-feasibility.md).
 
@@ -49,7 +49,7 @@ The target is that no more than 2% of records are wrong. It is not shown to be m
 | Limit | What would move it |
 |---|---|
 | Three plates in four are missed on real footage, because too few clean frames are read while a plate is in view | Following plates better at the phone's frame rate; telling a plate that is misread from one that is merely blurred |
-| The system's recogniser makes the same mistake in every frame (W as H, O as 0) | A plate's state fixing its pattern; a second reader good enough to disagree usefully |
+| The system's recogniser makes the same mistake in every frame (W as H, O as 0) | A second reader that makes different mistakes. One was tried on the bench: requiring the two to agree recorded 48 plates for the app's 28, with no wrong record ([reader.md](reader.md)). It is a third-party model and is not in the app |
 | Nothing has been filmed with the phone | A few 4K clips from the 2x lens. This is the largest unknown |
 | The test for wrong records is small | More held-out clips, each record checked by eye |
 | A plate's state is known only when its name can be read | Road photographs per state, which no source found so far provides |

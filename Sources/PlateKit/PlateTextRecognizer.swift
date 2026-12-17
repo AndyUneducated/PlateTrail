@@ -17,6 +17,19 @@ public struct PlateRead: Sendable, Equatable {
     }
 }
 
+/// Any other reader of a flattened plate, for trying one against the system's: the number as it reads it, and how
+/// sure it is of its least certain character.
+public typealias OtherPlateReader = @Sendable (CGImage) async throws -> (text: String, confidence: Float)?
+
+/// What another reader is used for.
+public enum OtherReaderRole: String, Sendable {
+    /// Its reading is the reading, when it is sure enough. The system's text recognition is not asked.
+    case instead
+    /// The system's first reading counts only when the other reader reads the same number. The frame's second and
+    /// third readings by the system are not taken.
+    case agree
+}
+
 /// Reads the main line of text inside a plate-shaped region.
 public struct PlateTextRecognizer: ContentRecognizer {
     public typealias Content = PlateRead
@@ -24,6 +37,18 @@ public struct PlateTextRecognizer: ContentRecognizer {
     /// A second, independently trained reader. When present, a reading counts only if it reads the same number.
     private let characters: CharacterReader?
     private let verifier: PlateVerifier?
+    private var other: OtherPlateReader?
+    private var otherRole = OtherReaderRole.agree
+    private var otherMinimumConfidence: Float = 0
+
+    /// The same recognizer with another reader put to work beside or in place of the system's. For trials.
+    public func with(other: @escaping OtherPlateReader, as role: OtherReaderRole, minimumConfidence: Float) -> PlateTextRecognizer {
+        var copy = self
+        copy.other = other
+        copy.otherRole = role
+        copy.otherMinimumConfidence = minimumConfidence
+        return copy
+    }
 
     /// - Parameters:
     ///   - characters: when given, a reading counts only if this second reader reads the same number.
@@ -50,12 +75,26 @@ public struct PlateTextRecognizer: ContentRecognizer {
             let box = region.quad.boundingBox
             guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return .nothing }
         }
-        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight),
-              let first = try await read(crop) else { return .nothing }
+        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { return .nothing }
+        if let other, otherRole == .instead {
+            // The other reader always offers something, so what keeps a guard rail out is the verifier, asked first.
+            if let verifier {
+                guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else { return .nothing }
+            }
+            guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { return .nothing }
+            guard theirs.confidence >= otherMinimumConfidence else { return .nearly }
+            return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad))
+        }
+        guard let first = try await read(crop) else { return .nothing }
         // Asked only once the text passes for a plate number, so most frames never pay for it.
         if let verifier {
             guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer),
                   try await verifier.isPlate(look) else { return .nothing }
+        }
+        if let other {
+            guard let theirs = try await other(crop), theirs.confidence >= otherMinimumConfidence,
+                  USPlateValidator.normalize(theirs.text, config: config) == first.text else { return .nearly }
+            return .read(PlateRead(text: first.text, confidence: min(first.confidence, theirs.confidence), quad: region.quad))
         }
         // The further readings are independent of each other, so they run at the same time.
         let buffer = frame.pixelBuffer

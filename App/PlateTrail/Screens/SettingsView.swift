@@ -26,8 +26,10 @@ struct SettingsView: View {
             Section {
                 LensPicker(selection: $settings.lens)
                     .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16))
+                Toggle("Short exposure", isOn: $settings.shortExposure)
+                    .accessibilityIdentifier("shortExposure")
             } header: { Text("Camera") } footer: {
-                Text("A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes.")
+                Text("A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes. Short exposure keeps moving plates from smearing; in poor light the picture gets darker, so turn it off at dusk.")
             }
             .listRowBackground(Color(theme.panel))
 

@@ -121,7 +121,7 @@ extension Runner {
     public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil,
                                    pictures: URL? = nil, minimumPictureWidth: Double = 70) async throws -> PipelineRunResult {
         let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-            detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier), key: \.text)
+            detector: AnyRegionDetector(detector), recognizer: try ExternalReader.applied(to: PlateTextRecognizer(config: config, verifiedBy: verifier)), tracker: config.tracker, key: \.text)
         await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
         await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
         var confirmations: [Confirmation] = []

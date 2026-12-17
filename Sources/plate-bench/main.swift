@@ -223,7 +223,10 @@ case "harvest":
         try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true)
         // --tracks: every mark followed from frame to frame, one cut-out of each at its widest, for counting readable plates.
         if arguments.firstIndex(of: "--tracks").map({ arguments.remove(at: $0) }) != nil {
-            let found = try await Harvest.tracks(video: URL(fileURLWithPath: arguments.first ?? videoPath), stride: stride, detector: detector, config: config, verifier: verifier, dump: dump)
+            let looksPath = option("--every-look")
+            if let looksPath { try FileManager.default.createDirectory(at: URL(fileURLWithPath: looksPath), withIntermediateDirectories: true) }
+            let found = try await Harvest.tracks(video: URL(fileURLWithPath: arguments.first ?? videoPath), stride: stride, detector: detector, config: config, verifier: verifier, dump: dump,
+                                                 everyLook: looksPath.map { URL(fileURLWithPath: $0) })
             if let outPath { try encoder.encode(found).write(to: URL(fileURLWithPath: outPath)) }
             print("\(found.count) things followed, \(found.filter { !$0.texts.isEmpty }.count) of them read as a plate number at least once")
             exit(0)

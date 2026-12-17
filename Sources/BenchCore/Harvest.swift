@@ -83,7 +83,7 @@ public enum Harvest {
     /// A mark is taken for the same thing as one in the frames just before when the two boxes overlap. For each thing
     /// the widest view is written out, flattened and with a little of its surroundings, at `outputHeight` pixels high.
     public static func tracks(video: URL, stride: Int, detector: any RegionDetector, config: PlateConfig, verifier: PlateVerifier?,
-                              minimumWidth: Double = 60, outputHeight: Int = 220, dump: URL) async throws -> [Track] {
+                              minimumWidth: Double = 60, outputHeight: Int = 220, dump: URL, everyLook: URL? = nil) async throws -> [Track] {
         struct Open { var track: Track; var box: CGRect; var visit: Int; var counts: [String: Int] }
         var open: [Open] = [], done: [Track] = []
         var reading = config
@@ -114,6 +114,10 @@ public enum Harvest {
                 open[index!].track.views += 1
                 open[index!].track.lastTime = frame.time
                 if let text { open[index!].counts[text, default: 0] += 1 }
+                // Every view 100 pixels wide or more, cut as the reader is shown it, for comparing readers on the same pictures.
+                if let everyLook, width >= 100, let tight = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) {
+                    StillExperiment.write(tight, to: everyLook.appendingPathComponent("\(name)_t\(open[index!].track.id)_\(visited).jpg"))
+                }
                 if Int(width) > open[index!].track.width,
                    let look = PerspectiveCropper.crop(region.quad.scaled(width: 1.3, height: 1.5).clampedToImage, from: frame.pixelBuffer, outputHeight: outputHeight) {
                     open[index!].track.width = Int(width)

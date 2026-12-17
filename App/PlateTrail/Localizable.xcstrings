@@ -91,12 +91,12 @@
     }
    }
   },
-  "A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes.": {
+  "A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes. Short exposure keeps moving plates from smearing; in poor light the picture gets darker, so turn it off at dusk.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "车牌在画面里足够大才读得出。变焦越大，能读到越远的前车，但看到的车道越少。"
+      "value": "车牌在画面里要足够大才能读出。倍数越高，读得越远，但看到的车道越少。短曝光让移动中的车牌不拖影；光线差时画面会变暗，傍晚请关闭。"
      }
     }
    }
@@ -1047,6 +1047,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "设置"
+     }
+    }
+   }
+  },
+  "Short exposure": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "短曝光"
      }
     }
    }

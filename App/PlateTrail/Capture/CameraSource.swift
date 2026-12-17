@@ -40,7 +40,9 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
     /// - Parameters:
     ///   - telephoto: use the telephoto camera when the phone has one.
     ///   - zoom: zoom factor on the chosen camera.
-    func configure(telephoto: Bool, zoom: CGFloat) throws {
+    ///   - shortExposure: keep each frame's exposure to 1/500 s or less. Plate cameras use 1/1000 s at highway speed;
+    ///     a phone's automatic exposure goes far longer in shade, and a plate moving across the frame smears.
+    func configure(telephoto: Bool, zoom: CGFloat, shortExposure: Bool = false) throws {
         let type: AVCaptureDevice.DeviceType = telephoto ? .builtInTelephotoCamera : .builtInWideAngleCamera
         guard let device = AVCaptureDevice.default(type, for: .video, position: .back)
             ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else { throw Failure.noCamera }
@@ -60,6 +62,9 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
         if (try? device.lockForConfiguration()) != nil {
             device.videoZoomFactor = min(max(zoom, device.minAvailableVideoZoomFactor), device.maxAvailableVideoZoomFactor)
             if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+            // Exposure stays automatic; only how long it may take is capped. `.invalid` hands the limit back to the system.
+            let cap = CMTime(value: 1, timescale: 500), shortest = device.activeFormat.minExposureDuration
+            device.activeMaxExposureDuration = shortExposure ? max(cap, shortest) : .invalid
             device.unlockForConfiguration()
         }
         self.device = device

@@ -1,3 +1,5 @@
+import CoreGraphics
+import RecognitionPipeline
 /// Every tunable threshold of the plate profile in one place.
 public struct PlateConfig: Sendable, Codable, Equatable {
     /// Accepted width / height of a detected region, after measuring in pixels.
@@ -57,6 +59,17 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// Whether a frame whose readings disagree makes the plate wait before it is looked at again, like a region with
     /// nothing in it. Nil for yes, which is what the app does.
     public var waitsAfterNearMisses: Bool?
+    /// A detection continues a plate already being followed when their centres are within this many plate-widths
+    /// (or their boxes overlap). Nil for the tracker's own 0.6. For trials at low frame rates, where a plate moves
+    /// further between frames.
+    public var trackCentreShift: Double?
+    /// A plate that goes unseen for this many seconds is forgotten, and its readings with it. Nil for 0.4.
+    public var trackPatience: Double?
+
+    /// The tracker these settings ask for.
+    public var tracker: RegionTracker {
+        RegionTracker(maximumCentreShift: trackCentreShift.map { CGFloat($0) } ?? 0.6, patience: trackPatience ?? 0.4)
+    }
     /// Minimum confidence of the rectangle detector.
     public var minimumRectangleConfidence: Float
     /// How far, in degrees, a rectangle's corners may be from square.
