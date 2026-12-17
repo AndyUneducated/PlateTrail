@@ -105,6 +105,7 @@ final class RecognitionSession {
     }
     private(set) var performance = Performance()
     @ObservationIgnored private var lastFrameInstant: ContinuousClock.Instant?
+    @ObservationIgnored private var smoothedFrameSeconds = 0.0
 
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var tripID: UUID?
@@ -141,7 +142,7 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
-        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; partials.reset(); stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil
+        overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; partials.reset(); stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil; smoothedFrameSeconds = 0
         counted = []; stateTries = [:]; thermalThrottled = false; basicDetection = false; tooDark = false; lensSmudged = false
         task = Task { await run() }
     }
@@ -294,9 +295,10 @@ final class RecognitionSession {
                 let now = ContinuousClock.now
                 if let last = lastFrameInstant {
                     let seconds = Double((now - last).components.attoseconds) / 1e18 + Double((now - last).components.seconds)
-                    let rate = seconds > 0 ? 1 / seconds : 0
-                    // Smoothed, so the numbers can be read.
-                    performance.framesPerSecond += (rate - performance.framesPerSecond) * 0.15
+                    // The time between frames is what is smoothed, not its inverse: two frames that happen to arrive
+                    // a millisecond apart would otherwise count as a thousand frames a second and swamp the average.
+                    smoothedFrameSeconds = smoothedFrameSeconds == 0 ? seconds : smoothedFrameSeconds + (seconds - smoothedFrameSeconds) * 0.15
+                    performance.framesPerSecond = smoothedFrameSeconds > 0 ? 1 / smoothedFrameSeconds : 0
                     performance.detectMilliseconds += (stats.detectMilliseconds - performance.detectMilliseconds) * 0.15
                     performance.readMilliseconds += (stats.readMilliseconds - performance.readMilliseconds) * 0.15
                 }
