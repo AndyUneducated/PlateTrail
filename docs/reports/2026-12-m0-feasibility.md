@@ -747,6 +747,8 @@ The same fourteen clips, the same settings, 100 pixels:
 | Every frame (30 a second) | 53 | 35 |
 | Every second frame (15 a second) | 25 | 17 |
 
+**Correction (2026-12-16, evening):** eight of these fourteen clips run at 60 frames a second, five at 30 and one at 24, so the two rows are roughly "30 to 60 a second" and "15 to 30", not 30 and 15, and the phone at 19 is below both for most of them. Section 17 measures all clips at one rate. The last sentence of the paragraph below also did not hold up: more frames bring more wrong records too.
+
 Half the frames, half the plates. A plate is wide enough to read for a second or two, and five agreeing frames are needed in that time. The phone runs at about 19 frames a second, between the two rows. Making each frame cheaper is therefore a way to miss fewer plates that costs nothing in wrong records, and it has not been tried since section 11.
 
 ## 16. The verifier learns the road (2026-12-16)
@@ -793,11 +795,64 @@ Adding the road cut-outs to the same logistic model nearly halves what gets thro
 
 The model in the app is now this one (0.9 MB where it was 7 KB).
 
-## 17. Next
+## 17. What is missed on real footage, and a change that was not made (2026-12-16, evening)
+
+### One frame rate for every clip
+
+The 25 clips run at 24, 25, 30 or 60 frames a second. "Every second frame" was therefore 12 a second for some and 30 for others, and results between clips and against the phone (about 19) were not comparable. From here on a clip is read at about 15 a second: every second frame of a 24 to 30 fps clip, every fourth of a 60 fps one (`stride = rate / 15`, rounded). Fifteen is a little under the phone, on purpose.
+
+All 25 clips at that rate, as the app is: **31 records, 28 right, none misread, none that is not a plate, 3 not judged.**
+
+### The plates a person can read
+
+For the eight clips kept back from training, every mark of the detector was followed through the clip (`plate-bench harvest --tracks`, every third frame) and the widest view of each thing saved. Things 100 pixels wide or more, marked in three or more visited frames and given at least 0.1 by the verifier: 491. Read by eye on contact sheets, **62 are plates whose number can be read with confidence**; 141 more views are plates too blurred to read and are left out. Plates the detector never marks are not counted, so what follows is a floor.
+
+| The eight clips | Recorded right | Recorded wrongly | Missed |
+|---|---|---|---|
+| About 15 frames a second, as the app is | 17 | 0 | 45 (73%) |
+| Every frame of each clip (24 to 60 a second) | 24 | 2 | 36 (58%) |
+
+Photographs said about a third of plates are missed. The road says nearly three quarters.
+
+### Where the 38 are lost (every frame)
+
+`plate-bench why-video` gives, for every marked region in every frame, the step at which the reader gave it up and the tallest line of text it saw. A frame is taken to show a missed plate when that line is within two characters of its number.
+
+| What happened to the plate | Plates |
+|---|---|
+| Read right in five or more frames, and not recorded | 12 |
+| Text recognition never produced anything like its number. Eleven are in one soft 1080p clip | 12 |
+| Read right in one to four frames | 9 |
+| The three readings of a frame never agreed | 3 |
+| Read, always as the same wrong number | 1 |
+| Never accepted as a number | 1 |
+
+Of the frames in which a missed plate was 100 pixels wide and its text was seen: 529 were dropped because the frame's three readings disagreed, 352 because the text did not pass for a number, 21 by the verifier; 147 gave a wrong number and 144 the right one.
+
+### Why twelve plates read right five times were not recorded, and why that was left alone
+
+A region that fails to read is made to wait before the next look: 1 frame, then 3, 7, and 15. The rule was written so that guard rails and signs would not use up the phone. A real plate fails too, in about half its frames, because the three readings of a frame disagree; after two or three such frames in a row it waits longer than it stays in view.
+
+So the reader was changed to say why it failed (`Attempt`: read, nearly, not yet, nothing), and three ways of going on were compared on all 25 clips at about 15 frames a second, every new record checked against its picture:
+
+| | Records | Right | Misread | Not judged | Of the 62 readable, recorded |
+|---|---|---|---|---|---|
+| Wait after any failure (the app) | 31 | 28 | 0 | 3 | 17 |
+| Look again at once after a near miss | 46 | 37 | 6 | 3 | 22 |
+| The same, and settle only while 70% of a plate's looks were clean | 27 | 22 | 2 | 3 | 14 |
+
+- Looking again at once finds nine more plates and six wrong numbers: `AWR1182` as `ANR1182`, `FFV3698` as `FFY3698`, `AXW3377` as `AXH3377`, an O for a 0, an M for a 1. The plates that near-miss most are the ones being misread, so the wait had been holding back misreadings as well as plates. It was not a mistake with a free fix; it is a trade, and the app's side of it is the one this project chose.
+- The share rule came from that observation: `AXW3377` reads cleanly in 29% of its frames, most right plates in more than half. On the photograph test it was the best result so far (80 right and 1 wrong of 112, against 73 and 3). On the clips it lost six right plates and still let two wrong ones through. A photograph replays each plate for 75 frames; at 15 frames a second a real plate gives a dozen looks, and a share of a dozen is noise.
+- A replay of the logged readings (`plate-bench readings`, then a script) through stricter voting, such as more agreeing frames or a larger lead over the runner-up, removed right and wrong records in the same proportion. Steady misreadings agree with themselves.
+- The replay was also too kind by half: it followed plates at the clips' full frame rate and then thinned the readings, and reported 43 right where the real run at 15 a second gives 28. **Following a plate from frame to frame is itself worse at a low frame rate**, which a replay does not show. Only whole runs are quoted above.
+
+What was kept: a plate still too small to read is no longer made to wait (it costs nothing to find out, and it is growing). On the 112 photographs that alone records 82 right where there were 73, with the same 2 wrong (3 wrong records of 85, 3.5%); on the 25 clips at 15 frames a second it is part of the first row above. Also kept: the reasons for failure, the share rule and the "look again at once" switch are in the code, off (`PlateConfig.minimumCleanShare`, `waitsAfterNearMisses`); and the tools (`harvest --tracks`, `why-video`, `readings` with every look, `config`).
+
+## 18. Next
 
 - The verifier has now seen seventeen clips. Fresh footage, from other cities and above all from the phone, is the test that counts; each new batch can be harvested and sorted the same way. A plate frame's lettering (`CCBONO`) and a fleet number on a van still pass.
-- **More frames per second on the phone.** Halving the frames halved the plates recorded. Measure where the 41 ms to find and 50 ms to read go, and whether the three readings of a frame can be spread differently.
-- Count the readable plates in the clips, so that "missed" has a number on real footage too.
+- **Following plates at the phone's frame rate.** The same clips give 24 of 62 plates at their full rate and 17 at 15 a second, and several limits are counted in frames, not seconds (a followed region is forgotten after 3 frames, the whole frame is glanced at every 3). Whether those cost plates at 15 to 19 a second has not been measured. Also: where the 41 ms to find and 50 ms to read go, and whether the three readings of a frame can be spread differently.
+- The steady misreadings (W as H, N or K; V as Y; D as O; O as 0) are now the only wrong records on the clips and the reason plates cannot be read more eagerly. Text recognition offers several candidates for a line; whether the right one is among them when the first is wrong has not been looked at.
 - Misreadings that agreement between frames does not catch: W as K or H on Texas and Wisconsin plates, O for 0 where the state's pattern would settle it (Missouri `AA0 A0A`, California `0AAA000`), the edge of a recess read as a leading letter.
 - A picture in the middle of a plate (a tree, a snake, a star) is read as a character. Three examples in 112 plates.
 - A plate half hidden and never seen whole is still recorded as the shorter number.

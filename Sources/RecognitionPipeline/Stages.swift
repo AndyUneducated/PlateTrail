@@ -19,10 +19,31 @@ public protocol RegionDetector: Sendable {
     func detect(in frame: Frame) async throws -> [Region]
 }
 
+/// How one look at a region ended.
+public enum Attempt<Content: Sendable>: Sendable {
+    /// Something acceptable was read.
+    case read(Content)
+    /// The region holds what is being looked for, and this frame's reading of it was not good enough to count.
+    /// Worth another look in the very next frame.
+    case nearly
+    /// Too small to read yet. Nothing was spent finding that out and nothing is learnt from it.
+    case notYet
+    /// Nothing here to read. Such a region is looked at less and less often.
+    case nothing
+}
+
 /// Reads the content of one region, or returns nil when there is nothing acceptable to read.
 public protocol ContentRecognizer<Content>: Sendable {
     associatedtype Content: Sendable
     func recognize(_ region: Region, in frame: Frame) async throws -> Content?
+    /// As `recognize`, and says whether a failure was a near miss. By default every failure is "nothing".
+    func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<Content>
+}
+
+public extension ContentRecognizer {
+    func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<Content> {
+        try await recognize(region, in: frame).map { .read($0) } ?? .nothing
+    }
 }
 
 /// Hides which detector is in use, so it can be chosen at run time.

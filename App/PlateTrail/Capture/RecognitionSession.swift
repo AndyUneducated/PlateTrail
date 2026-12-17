@@ -228,6 +228,8 @@ final class RecognitionSession {
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
                 detector: detector, recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier),
                 makeVotes: { PlateVoter(minimumReadings: frames) }, key: \.text)
+            await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
+            await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
             let trip = try await store.startTrip(detector: name)
             if Task.isCancelled {
                 try? await store.endTrip(trip)

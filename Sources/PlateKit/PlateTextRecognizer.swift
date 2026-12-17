@@ -35,19 +35,27 @@ public struct PlateTextRecognizer: ContentRecognizer {
     }
 
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
+        if case .read(let read) = try await attempt(region, in: frame) { return read }
+        return nil
+    }
+
+    /// A region whose first reading passes for a plate number, and which the verifier takes for a plate, is a plate:
+    /// if the further readings then disagree, that is a near miss and not "nothing here".
+    public func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<PlateRead> {
         let size = frame.size
-        guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return nil }
-        if let narrowest = config.minimumReadingWidth, Double(region.quad.boundingBox.width * size.width) < narrowest { return nil }
+        guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return .nothing }
+        // Too small to read yet costs nothing to find out, and the plate is growing: it must not be made to wait.
+        if let narrowest = config.minimumReadingWidth, Double(region.quad.boundingBox.width * size.width) < narrowest { return .notYet }
         if let margin = config.frameEdgeMargin {
             let box = region.quad.boundingBox
-            guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return nil }
+            guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return .nothing }
         }
         guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight),
-              let first = try await read(crop) else { return nil }
+              let first = try await read(crop) else { return .nothing }
         // Asked only once the text passes for a plate number, so most frames never pay for it.
         if let verifier {
             guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer),
-                  try await verifier.isPlate(look) else { return nil }
+                  try await verifier.isPlate(look) else { return .nothing }
         }
         // The further readings are independent of each other, so they run at the same time.
         let buffer = frame.pixelBuffer
@@ -68,8 +76,8 @@ public struct PlateTextRecognizer: ContentRecognizer {
         }
         let wideCrop = useWide ? wide.flatMap { quad in config.secondOpinionHeight.flatMap { PerspectiveCropper.crop(quad, from: buffer, outputHeight: $0) } } : nil
         let trimmedCrop = useTrimmed ? trimmed.flatMap { PerspectiveCropper.crop($0, from: buffer, outputHeight: config.cropHeight) } : nil
-        if useWide, wideCrop == nil { return nil }
-        if useTrimmed, trimmedCrop == nil { return nil }
+        if useWide, wideCrop == nil { return .nearly }
+        if useTrimmed, trimmedCrop == nil { return .nearly }
         var wideConfig = config
         if config.wideOpinionAllowsForPadding == true, let padding = config.secondOpinionPadding {
             // The wider crop is 1 + 2p times the plate each way: the same text is that much smaller and further from the sides.
@@ -82,18 +90,18 @@ public struct PlateTextRecognizer: ContentRecognizer {
         async let wideText = wideCrop.asyncMap { try await self.read($0, limits: limits)?.text }
         async let trimmedText = trimmedCrop.asyncMap { try await self.read($0)?.text }
         let (second, third) = try await (wideText, trimmedText)
-        if useWide, second != first.text, !(second == nil && config.wideOpinionMayAbstain == true) { return nil }
-        if useTrimmed, third != first.text { return nil }
+        if useWide, second != first.text, !(second == nil && config.wideOpinionMayAbstain == true) { return .nearly }
+        if useTrimmed, third != first.text { return .nearly }
         if config.secondOpinionFast == true {
-            guard try await read(crop, level: .fast)?.text == first.text else { return nil }
+            guard try await read(crop, level: .fast)?.text == first.text else { return .nearly }
         }
         if let characters {
             // The two readers make different mistakes; O and 0 are one shape on a plate, so they count as one.
             guard let tight = PerspectiveCropper.crop(region.quad.scaled(width: 1.08, height: 1.08).clampedToImage, from: buffer, outputHeight: 208),
                   let other = try await characters.read(tight),
-                  other.text.replacingOccurrences(of: "O", with: "0") == first.text.replacingOccurrences(of: "O", with: "0") else { return nil }
+                  other.text.replacingOccurrences(of: "O", with: "0") == first.text.replacingOccurrences(of: "O", with: "0") else { return .nearly }
         }
-        return PlateRead(text: first.text, confidence: first.confidence, quad: region.quad)
+        return .read(PlateRead(text: first.text, confidence: first.confidence, quad: region.quad))
     }
 
     /// The state named on the plate in this region, read from the smaller print around the number.
@@ -123,6 +131,39 @@ public struct PlateTextRecognizer: ContentRecognizer {
         return try await request.perform(on: crop).map {
             String(format: "'%@' h=%.2f w=%.2f x=%.2f c=%.2f", $0.topCandidates(1).first?.string ?? "", $0.boundingBox.height, $0.boundingBox.width, $0.boundingBox.origin.x, $0.topCandidates(1).first?.confidence ?? 0)
         }
+    }
+
+    /// Where `recognize` stops for this region, in words, and the tallest line text recognition saw. For diagnosis only:
+    /// it follows the same steps as `recognize` and must be kept in step with it.
+    public func explain(_ region: Region, in frame: Frame) async throws -> (step: String, tallest: String?) {
+        let size = frame.size
+        guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return ("shape", nil) }
+        if let narrowest = config.minimumReadingWidth, Double(region.quad.boundingBox.width * size.width) < narrowest { return ("narrow", nil) }
+        if let margin = config.frameEdgeMargin {
+            let box = region.quad.boundingBox
+            guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return ("edge of frame", nil) }
+        }
+        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { return ("no crop", nil) }
+        var request = RecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = [Locale.Language(identifier: "en-US")]
+        request.minimumTextHeightFraction = Float(config.minimumTextHeightRatio) * 0.5
+        let observations = try await request.perform(on: crop)
+        guard let main = observations.max(by: { $0.boundingBox.height < $1.boundingBox.height }), let candidate = main.topCandidates(1).first else { return ("no text", nil) }
+        let raw = candidate.string
+        if Double(main.boundingBox.height) < config.minimumTextHeightRatio { return ("text too short", raw) }
+        if Double(main.boundingBox.height) > config.maximumTextHeightRatio { return ("text too tall", raw) }
+        if Double(main.boundingBox.width) < config.minimumTextWidthRatio { return ("text too narrow", raw) }
+        if Double(main.boundingBox.origin.x) > config.maximumTextSideMargin || Double(1 - main.boundingBox.origin.x - main.boundingBox.width) > config.maximumTextSideMargin { return ("text off centre", raw) }
+        if candidate.confidence < config.minimumTextConfidence { return ("text unsure", raw) }
+        guard let first = USPlateValidator.normalize(raw, config: config) else { return ("not a number", raw) }
+        if let verifier {
+            guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else { return ("verifier", raw) }
+        }
+        guard let read = try await recognize(region, in: frame) else { return ("readings disagree", raw) }
+        _ = first
+        return ("read " + read.text, raw)
     }
 
     /// Reads an already rectified plate image.

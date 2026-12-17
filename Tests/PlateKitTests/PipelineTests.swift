@@ -19,6 +19,20 @@ private struct ScriptedRecognizer: ContentRecognizer {
     }
 }
 
+/// A plate that reads on every fourth frame; the other frames are near misses or nothing, as told.
+private struct FlickeringRecognizer: ContentRecognizer {
+    let between: Attempt<PlateRead>
+    let looks: Counter
+    func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
+        if case .read(let read) = try await attempt(region, in: frame) { return read }
+        return nil
+    }
+    func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<PlateRead> {
+        looks.increment()
+        return Int((frame.time * 30).rounded()) % 4 == 0 ? .read(PlateRead(text: "7ABC123", confidence: 1, quad: region.quad)) : between
+    }
+}
+
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -63,6 +77,51 @@ private typealias PlatePipeline = Pipeline<ScriptedDetector, ScriptedRecognizer,
         #expect(confirmed == 1)
         #expect(lost == 1)
         #expect(recorded > 10)
+    }
+
+    /// Three poor frames between every good one. Made to wait after each, the plate never gets its five readings;
+    /// looked at again at once, it settles. The app waits: see `Pipeline.waitsAfterNearMisses` for why.
+    @Test func aNearMissMakesAPlateWaitUnlessToldOtherwise() async throws {
+        func confirmations(waiting: Bool) async throws -> (confirmed: Int, looks: Int) {
+            let looks = Counter()
+            let pipeline = Pipeline<ScriptedDetector, FlickeringRecognizer, PlateVoter, String>(
+                detector: ScriptedDetector { _ in [region(0.2)] }, recognizer: FlickeringRecognizer(between: .nearly, looks: looks), key: \.text)
+            await pipeline.setWaitsAfterNearMisses(waiting)
+            var confirmed = 0
+            for index in 0..<30 {
+                for case .confirmed in try await pipeline.process(frame(index)) { confirmed += 1 }
+            }
+            return (confirmed, looks.value)
+        }
+        let waiting = try await confirmations(waiting: true), eager = try await confirmations(waiting: false)
+        #expect(waiting.confirmed == 0)
+        #expect(eager.confirmed == 1)
+        #expect(waiting.looks < eager.looks)
+    }
+
+    /// A plate still too small to read is not made to wait: it is growing, and finding that out cost nothing.
+    @Test func aPlateTooSmallToReadYetIsLookedAtEveryFrame() async throws {
+        let looks = Counter()
+        let pipeline = Pipeline<ScriptedDetector, FlickeringRecognizer, PlateVoter, String>(
+            detector: ScriptedDetector { _ in [region(0.2)] }, recognizer: FlickeringRecognizer(between: .notYet, looks: looks), key: \.text)
+        var confirmed = 0
+        for index in 0..<30 {
+            for case .confirmed in try await pipeline.process(frame(index)) { confirmed += 1 }
+        }
+        #expect(confirmed == 1)
+    }
+
+    /// With the share rule on, a plate whose looks are mostly near misses does not settle however many readings it has.
+    @Test func aPlateThatMostlyNearMissesCanBeHeldBack() async throws {
+        let pipeline = Pipeline<ScriptedDetector, FlickeringRecognizer, PlateVoter, String>(
+            detector: ScriptedDetector { _ in [region(0.2)] }, recognizer: FlickeringRecognizer(between: .nearly, looks: Counter()), key: \.text)
+        await pipeline.setWaitsAfterNearMisses(false)
+        await pipeline.setMinimumCleanShare(0.7)
+        var confirmed = 0
+        for index in 0..<60 {
+            for case .confirmed in try await pipeline.process(frame(index)) { confirmed += 1 }
+        }
+        #expect(confirmed == 0)
     }
 
     @Test func twoPlatesAreConfirmedSeparately() async throws {

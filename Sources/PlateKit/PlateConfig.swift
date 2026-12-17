@@ -49,6 +49,14 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// When true, a reading that is a word of the road (EXIT, CAUTION, "22ND", "W 123RD ST") is not a plate number.
     /// See `RoadWords`.
     public var refusesRoadWords: Bool?
+    /// A plate is recorded only while at least this share of the frames in which it passed for a plate gave a reading
+    /// (the rest are frames whose readings disagreed). A plate the reader misreads steadily disagrees with itself in
+    /// most frames; one it reads right, in few. Nil for no such rule, which is what the app does: at the phone's frame rate
+    /// a plate has too few frames for the share to mean much.
+    public var minimumCleanShare: Double?
+    /// Whether a frame whose readings disagree makes the plate wait before it is looked at again, like a region with
+    /// nothing in it. Nil for yes, which is what the app does.
+    public var waitsAfterNearMisses: Bool?
     /// Minimum confidence of the rectangle detector.
     public var minimumRectangleConfidence: Float
     /// How far, in degrees, a rectangle's corners may be from square.

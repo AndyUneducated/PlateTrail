@@ -3,6 +3,10 @@
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
 ## 2026-12-16
+- Rule: a plate still too small to read is no longer made to wait before the next look. [v0.6.2]
+- Rule tried and not adopted: looking again at once after a frame whose readings disagree. 37 right records for 28 on 25 clips, and 6 wrong for none.
+- Rule tried and not adopted: settling a plate only while 70% of its looks were clean. Best result on photographs, worse than the app on clips.
+- Measurement: every clip is read at about 15 frames a second from now on. Earlier clip figures mixed 12 to 30.
 - Verifier v3: road cut-outs from 17 clips added, hidden layer of 256. Non-plates let through on unseen clips 8.8% to 2.4%. [v0.6.1]
 - Rule: readings that are words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are refused. [v0.6.0]
 - Rule: starting to read at 90 pixels instead of 100 was tried and dropped: one more right record, one more wrong.

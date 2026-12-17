@@ -31,7 +31,7 @@ Copy the model to `App/PlateTrail/PlateVerifier.mlmodel` to ship it.
 | Which things in a clip are plates a person can read? | `plate-bench harvest <video> --tracks --model <detector> --dump <folder> --out <json>`, then read the sheets |
 | Where is a plate lost? | `plate-bench why-video <video> --model <detector> --verifier <verifier> --out <json>` |
 
-`--stride 2` reads every second frame, about 15 a second; the phone manages about 19. Results at different strides are not comparable.
+Choose `--stride` from the clip's own frame rate so that about 15 frames a second are read (2 for a 24 to 30 fps clip, 4 for 60): the phone manages about 19, and clips read at different rates are not comparable. `plate-bench config` prints the app's settings as JSON; edit a copy and pass it with `--config` to try a rule.
 
 ## Rules for anyone changing a model
 

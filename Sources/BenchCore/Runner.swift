@@ -122,6 +122,8 @@ extension Runner {
                                    pictures: URL? = nil, minimumPictureWidth: Double = 70) async throws -> PipelineRunResult {
         let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
             detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier), key: \.text)
+        await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
+        await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
         var confirmations: [Confirmation] = []
         var frames = 0, settledTracks = Set<TrackID>()
         struct Open { var first: Double, last: Double, frames: Int, width: Double, image: CGImage? }

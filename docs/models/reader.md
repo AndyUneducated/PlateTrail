@@ -1,6 +1,6 @@
 # The reader and its rules
 
-*Card revision 1 · 2026-12-16 · describes the app as of v0.6.1 plus the near-miss change*
+*Card revision 2 · 2026-12-16 · describes app v0.6.2*
 
 **Job.** Turn a marked region into a plate number, and decide when a number has been seen well enough to go into the trip's list.
 
@@ -20,9 +20,10 @@
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|
-| 112 North American plates in photographs, Steady | 73 | 3 | 36 |
+| 112 North American plates in photographs, Steady | 82 | 3 | 28 |
 | The same, "As many as possible" (before verifier v3) | 92 | 7 | 13 |
-| 62 readable plates in eight unseen driving clips, every second frame | see [README](README.md) | | |
+| 62 readable plates in eight unseen driving clips, about 15 frames a second | 17 | 0 | 45 |
+| The same clips, every frame (24 to 60 a second) | 24 | 2 | 36 |
 
 ## Where plates are lost (eight clips, every frame, 38 plates missed)
 
@@ -43,16 +44,21 @@ Of all frames in which a missed plate was 100 pixels wide or more and its text w
 
 ## Mistakes and lessons
 
-- **Good readings were being thrown away by a rule meant to save time.** A region that failed to read was made to wait 1, 3, 7, then 15 frames before the next look, so that guard rails and signs would not use up the phone. A real plate fails half its frames (the three readings disagree), so it too was made to wait, for longer than it stays in view. Twelve plates read right five times and more were lost this way. Now a region whose first reading passes for a plate number, and a plate still too small to read, are looked at again in the next frame. Nobody had looked at this rule since it was written, because the photograph tests replay each plate for 75 frames and hide it.
+- **A rule that looked like a bug was a trade.** A region that fails to read is made to wait 1, 3, 7, then 15 frames before the next look, so that guard rails and signs do not use up the phone. A real plate fails half its frames (the three readings disagree), so it waits too, sometimes for longer than it stays in view: twelve plates read right five times and more were lost this way. Looking again at once recorded 37 plates where there had been 28, and 6 wrong numbers where there had been none. The plates that disagree with themselves most are the ones being misread, and the wait had been holding those back as well. The wait stays.
+- **A rule that worked on photographs failed on the road.** "Settle only while 70% of a plate's looks were clean" gave the best photograph result so far (80 right, 1 wrong of 112) and lost six right plates on the clips while letting two wrong ones through. A photograph test replays each plate for 75 frames; a real plate at the phone's frame rate gives a dozen.
+- **Replaying logged readings is not running the app.** Two rules were chosen on a replay and both did worse in a real run. The replay followed plates at the clips' full frame rate; the app at 15 frames a second loses track of them more often.
+- **Clips at different frame rates were being compared as if they were the same.** "Every second frame" meant 12 a second for one clip and 30 for another. Every clip is now read at about 15.
 - **Agreement between frames does not catch a consistent mistake.** `AXW3377` was read as `AXH3377` in 45 frames and right in 7. W becomes H, N or K; O and 0 are one shape; a picture in the middle of a plate is read as a letter; the edge of a recess becomes a leading `F`. More frames make these more certain, not less.
 - **The 2% target was set against photographs.** On photographs about 4% of records are wrong. That number says little about a road: the first driving clips showed a kind of wrong record (signs) that photographs do not contain, and a miss rate twice as high.
-- **Frame rate is worth as much as any rule.** The same clips read at 30 frames a second record about half as many plates again as at 15.
+- **Frame rate matters, and not only for the reader.** The eight test clips give 24 right records at their full rate and 17 at 15 frames a second, with two wrong records at the full rate and none at 15.
 - Rules were loosened or dropped only when a test showed the cost: starting at 90 pixels instead of 100 added one right record and one wrong one, and was not adopted.
 
 ## Limits and what would improve it
 
 - The system's recogniser cannot be retrained. What can change is what it is shown (sharper, larger crops), how often (frame rate), and what is done with its answers.
 - Step 5 drops three readable frames in five. Whether two agreeing readings out of three would do, at what cost in wrong records, has not been measured.
+- Several limits in following a plate are counted in frames (forgotten after 3 unseen frames, whole-frame glance every 3). At 15 to 19 frames a second those are longer gaps than at 30, and plates are lost between looks. Not yet measured.
+- Text recognition returns several candidates for a line. Whether the right number is among them when the first is a steady misreading has not been looked at.
 - A plate's state fixes its pattern (California `0AAA000`, Missouri `AA0 A0A`), which would settle O against 0. Not done.
 - Soft or low-resolution footage is simply not read. Whether the phone's 2x lens at 4K gives crops the recogniser can read has not been measured: nothing here was filmed with the phone.
 - A second, independent reader would catch the consistent mistakes. The one that was trained is not good enough ([experimental.md](experimental.md)).

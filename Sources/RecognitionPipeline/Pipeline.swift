@@ -38,6 +38,17 @@ where Votes.Reading == Recognizer.Content {
     private var misses: [TrackID: (count: Int, wait: Int)] = [:]
     /// At most this many unsettled regions are read per frame, largest first, to bound the work. They are read at the same time.
     public var maximumReadsPerFrame = 8
+    /// A near miss (it passed for what we are looking for, and this frame's reading did not count) makes a region
+    /// wait like any other failure. On by default: on driving footage, looking again at once recorded a third more
+    /// plates and six wrong ones where there had been none. The regions that near-miss most are the ones misread.
+    public var waitsAfterNearMisses = true
+    /// Good readings and near misses per track since it was first read.
+    private var looks: [TrackID: (good: Int, poor: Int)] = [:]
+    /// A track settles only while at least this share of its looks (good readings and near misses) were good readings.
+    /// 0 switches the rule off.
+    public var minimumCleanShare = 0.0
+    /// Told of every look at every track, for measurement.
+    private var observer: (@Sendable (TrackID, TimeInterval, Quad, Attempt<Recognizer.Content>) -> Void)?
     private let makeVotes: @Sendable () -> Votes
 
     /// What the last frame cost.
@@ -64,6 +75,18 @@ where Votes.Reading == Recognizer.Content {
     public func forget(_ key: Key) {
         seenKeys.remove(key)
         for id in Array(settled.keys) where settled[id].map(self.key) == key { settled[id] = nil }
+    }
+
+    public func setMinimumCleanShare(_ value: Double) {
+        minimumCleanShare = value
+    }
+
+    public func setObserver(_ observer: (@Sendable (TrackID, TimeInterval, Quad, Attempt<Recognizer.Content>) -> Void)?) {
+        self.observer = observer
+    }
+
+    public func setWaitsAfterNearMisses(_ value: Bool) {
+        waitsAfterNearMisses = value
     }
 
     public func setMaximumReadsPerFrame(_ value: Int) {
@@ -97,11 +120,11 @@ where Votes.Reading == Recognizer.Content {
 
         // Read them all at once.
         let recognizer = self.recognizer
-        var readings: [TrackID: Recognizer.Content?] = [:]
-        try await withThrowingTaskGroup(of: (TrackID, Recognizer.Content?).self) { group in
+        var readings: [TrackID: Attempt<Recognizer.Content>] = [:]
+        try await withThrowingTaskGroup(of: (TrackID, Attempt<Recognizer.Content>).self) { group in
             for track in toRead {
                 group.addTask {
-                    (track.id, try await recognizer.recognize(Region(quad: track.quad, confidence: track.confidence), in: frame))
+                    (track.id, try await recognizer.attempt(Region(quad: track.quad, confidence: track.confidence), in: frame))
                 }
             }
             for try await (id, reading) in group { readings[id] = reading }
@@ -117,16 +140,28 @@ where Votes.Reading == Recognizer.Content {
             }
             var aggregate = votes[track.id] ?? makeVotes()
             if let attempted = readings[track.id] {
-                if let reading = attempted {
+                switch attempted {
+                case .read(let reading):
                     aggregate.add(reading)
                     misses[track.id] = nil
-                } else {
+                    looks[track.id, default: (0, 0)].good += 1
+                case .notYet:
+                    misses[track.id] = nil
+                case .nearly where !waitsAfterNearMisses:
+                    // Looked at again in the very next frame.
+                    misses[track.id] = nil
+                    looks[track.id, default: (0, 0)].poor += 1
+                case .nearly, .nothing:
                     let count = (misses[track.id]?.count ?? 0) + 1
                     misses[track.id] = (count, min(15, (1 << min(count, 4)) - 1))
                 }
             }
             votes[track.id] = aggregate
-            if let result = aggregate.result {
+            if let attempted = readings[track.id] { observer?(track.id, frame.time, track.quad, attempted) }
+            let tally = looks[track.id] ?? (0, 0)
+            // A plate that reads cleanly in few of its frames is one the reader is guessing at.
+            let clean = tally.good + tally.poor == 0 || Double(tally.good) / Double(tally.good + tally.poor) >= minimumCleanShare
+            if clean, let result = aggregate.result {
                 settled[track.id] = result
                 votes[track.id] = nil
                 if seenKeys.insert(key(result)).inserted {
@@ -142,6 +177,7 @@ where Votes.Reading == Recognizer.Content {
             votes[id] = nil
             settled[id] = nil
             misses[id] = nil
+            looks[id] = nil
             events.append(.lost(id))
         }
         return events
@@ -157,6 +193,7 @@ where Votes.Reading == Recognizer.Content {
         votes.removeAll()
         settled.removeAll()
         misses.removeAll()
+        looks.removeAll()
         seenKeys.removeAll()
     }
 }

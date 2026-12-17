@@ -13,49 +13,46 @@ public enum ReadingLog {
         public var track: Int
         public var time: Double
         public var width: Double
-        /// Nil when the region was looked at and gave no reading.
+        /// Nil when the look gave no reading.
         public var text: String?
+        /// "read", "nearly" (it passed for a plate and the frame's readings disagreed), "notYet" (too small) or "nothing".
+        public var kind: String
     }
 
     final class Sink: @unchecked Sendable {
         private let lock = NSLock()
         private var rows: [Row] = []
-        private var now = 0.0, frameWidth = 0.0, nextTrack = 0
-        func begin(time: Double, frameWidth: Double) { lock.withLock { now = time; self.frameWidth = frameWidth } }
-        func newTrack() -> Int { lock.withLock { nextTrack += 1; return nextTrack } }
-        func add(track: Int, quad: Quad, text: String?) {
-            lock.withLock { rows.append(Row(track: track, time: now, width: Double(quad.boundingBox.width) * frameWidth, text: text)) }
-        }
+        func add(_ row: Row) { lock.withLock { rows.append(row) } }
         func all() -> [Row] { lock.withLock { rows } }
     }
 
-    // One sink for the process: the aggregator has to be created without arguments.
-    nonisolated(unsafe) static var sink = Sink()
-
+    /// Never settles, so a plate goes on being read for as long as it is in view.
     struct Votes: Aggregator {
-        let track = ReadingLog.sink.newTrack()
         init() {}
-        mutating func add(_ reading: PlateRead) { ReadingLog.sink.add(track: track, quad: reading.quad, text: reading.text) }
+        mutating func add(_ reading: PlateRead) {}
         var progress: Double { 0 }
         var result: String? { nil }
     }
 
-    /// Logs the looks that gave nothing, which never reach the aggregator. Track 0: which plate it was is not known here.
-    struct Recognizer: ContentRecognizer {
-        let inner: PlateTextRecognizer
-        func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
-            let read = try await inner.recognize(region, in: frame)
-            if read == nil { ReadingLog.sink.add(track: 0, quad: region.quad, text: nil) }
-            return read
-        }
-    }
-
     public static func run(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, verifier: PlateVerifier?) async throws -> [Row] {
-        sink = Sink()
-        let pipeline = Pipeline<AnyRegionDetector, Recognizer, Votes, String>(
-            detector: AnyRegionDetector(detector), recognizer: Recognizer(inner: PlateTextRecognizer(config: config, verifiedBy: verifier)), key: { $0 })
+        let sink = Sink()
+        let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, Votes, String>(
+            detector: AnyRegionDetector(detector), recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier), key: { $0 })
+        var frameWidth = 0.0
         for try await frame in VideoFileSource(url: video, stride: stride).frames() {
-            sink.begin(time: frame.time, frameWidth: Double(frame.size.width))
+            if frameWidth == 0 {
+                frameWidth = Double(frame.size.width)
+                let width = frameWidth
+                await pipeline.setObserver { track, time, quad, attempt in
+                    let (kind, text): (String, String?) = switch attempt {
+                    case .read(let read): ("read", read.text)
+                    case .nearly: ("nearly", nil)
+                    case .notYet: ("notYet", nil)
+                    case .nothing: ("nothing", nil)
+                    }
+                    sink.add(Row(track: track.rawValue, time: time, width: Double(quad.boundingBox.width) * width, text: text, kind: kind))
+                }
+            }
             _ = try await pipeline.process(frame)
         }
         return sink.all()

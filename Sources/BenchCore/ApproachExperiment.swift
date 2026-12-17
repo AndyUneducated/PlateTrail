@@ -34,6 +34,8 @@ public enum ApproachExperiment {
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
                 detector: AnyRegionDetector(try await makeDetector()), recognizer: PlateTextRecognizer(config: config, agreeingWith: characters, verifiedBy: verifier),
                 makeVotes: { PlateVoter(minimumReadings: minimumReadings) }, key: \.text)
+            await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
+            await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
             var outcome = Outcome(file: item.file, confirmed: [], correct: false, wrong: false, widthAtConfirmation: nil, frames: 0, nothingToRead: item.text.isEmpty ? true : nil)
             let text = CGRect(x: item.x, y: item.y, width: item.width, height: item.height)
             for index in 0..<frames {

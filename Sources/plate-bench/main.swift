@@ -16,7 +16,7 @@ usage:
   plate-bench run <video> [--truth <json>] [--stride N] [--out <json>] [--config <json>] [--detector rect|text|model] [--model <mlmodel>] [--confidence C] [--tile WxH] [--list] [--pipeline]
   plate-bench summarize <directory-of-run-outputs>
   plate-bench approach <photo-dir> --truth <json> [--detector ...] [--model ...] [--readings N] [--tilt DEG] [--yaw 0..1] [--from W] [--confidence C] [--verifier <mlmodel>] [--rectify] [--out <json>]   each photo as a car coming closer, whole pipeline
-  plate-bench harvest <video> --model <mlmodel> --dump <dir> [--verifier <mlmodel>] [--stride N] [--lettering-every N] [--out <json>]   cut-outs of everything in a video that reads as a plate number\n  plate-bench look <cut-out dir>... --verifier <mlmodel> [--out <json>]   how much the verifier takes each cut-out for a plate\n  plate-bench false-finds <photo-dir> (--boxes <csv> | --no-plates) --model <mlmodel> [--verifier <mlmodel>] [--lettering] [--limit N] [--dump <dir>] [--out <json>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
+  plate-bench harvest <video> --model <mlmodel> --dump <dir> [--verifier <mlmodel>] [--stride N] [--lettering-every N] [--tracks] [--out <json>]   cut-outs of everything in a video that reads as a plate number\n  plate-bench look <cut-out dir>... --verifier <mlmodel> [--out <json>]   how much the verifier takes each cut-out for a plate\n  plate-bench why-video <video> --model <mlmodel> [--verifier <mlmodel>] [--config <json>] [--stride N] --out <json>   the step at which each marked region is given up, frame by frame\n  plate-bench false-finds <photo-dir> (--boxes <csv> | --no-plates) --model <mlmodel> [--verifier <mlmodel>] [--lettering] [--limit N] [--dump <dir>] [--out <json>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
   plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
   plate-bench demo-video --out <mov> [--seconds S] [--showcase]                      a made-up road scene for demos and UI tests
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
@@ -221,6 +221,13 @@ case "harvest":
         let (detector, _) = try await Runner.detector(named: "attentive", config: config, tile: nil, model: URL(fileURLWithPath: modelPath), confidence: 0.3, rectify: true)
         let dump = URL(fileURLWithPath: dumpPath)
         try FileManager.default.createDirectory(at: dump, withIntermediateDirectories: true)
+        // --tracks: every mark followed from frame to frame, one cut-out of each at its widest, for counting readable plates.
+        if arguments.firstIndex(of: "--tracks").map({ arguments.remove(at: $0) }) != nil {
+            let found = try await Harvest.tracks(video: URL(fileURLWithPath: arguments.first ?? videoPath), stride: stride, detector: detector, config: config, verifier: verifier, dump: dump)
+            if let outPath { try encoder.encode(found).write(to: URL(fileURLWithPath: outPath)) }
+            print("\(found.count) things followed, \(found.filter { !$0.texts.isEmpty }.count) of them read as a plate number at least once")
+            exit(0)
+        }
         let rows = try await Harvest.run(video: URL(fileURLWithPath: videoPath), stride: stride, letteringEvery: letteringEvery, detector: detector, config: config, verifier: verifier, dump: dump)
         if let outPath { try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath)) }
         print("\(rows.count) cut-outs that read as a plate number, \(rows.filter { $0.kind == "mark" }.count) of them marked by the detector")
@@ -242,6 +249,24 @@ case "look":
         }
         if let outPath { try encoder.encode(scores).write(to: URL(fileURLWithPath: outPath)) }
     } catch { fail(String(describing: error)) }
+case "why-video":
+    // plate-bench why-video <video> --model <detector> [--verifier <model>] [--config <json>] [--stride N] --out <json>
+    guard let modelPath = option("--model"), let outPath = option("--out") else { fail(usage) }
+    let stride = Int(option("--stride") ?? "1") ?? 1, configPath = option("--config")
+    let verifierPath = option("--verifier"), verifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
+    guard let videoPath = arguments.first else { fail(usage) }
+    do {
+        let config = try configPath.map { try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: $0))) } ?? .forModel
+        let verifier = try await verifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0), minimumPlateConfidence: verifierConfidence) }
+        let (detector, _) = try await Runner.detector(named: "attentive", config: config, tile: nil, model: URL(fileURLWithPath: modelPath), confidence: 0.3, rectify: true)
+        let rows = try await WhyVideo.run(video: URL(fileURLWithPath: videoPath), stride: stride, detector: detector, config: config, verifier: verifier)
+        try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath))
+        for (step, group) in Dictionary(grouping: rows, by: \.step).sorted(by: { $0.value.count > $1.value.count }) { print("\(step): \(group.count)") }
+    } catch { fail(String(describing: error)) }
+case "config":
+    // plate-bench config [--relaxed]: the settings the app uses with the trained detector, as JSON, for editing and passing back with --config.
+    let relaxed = arguments.contains("--relaxed")
+    do { print(String(decoding: try encoder.encode(relaxed ? PlateConfig.forModelRelaxed : PlateConfig.forModel), as: UTF8.self)) } catch { fail(String(describing: error)) }
 case "false-finds":
     // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--verifier <model>] [--limit N] [--dump <dir>] [--out <json>]
     // --no-plates stands in for --boxes when the photographs are known to have no plate in them: every mark is then a false one.

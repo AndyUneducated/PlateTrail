@@ -62,4 +62,69 @@ public enum Harvest {
         }
         return rows
     }
+
+    /// One thing the detector went on marking from frame to frame, with its clearest view.
+    public struct Track: Codable, Sendable {
+        public var id: Int
+        /// The cut-out kept: the widest view of it.
+        public var file: String
+        public var width: Int
+        public var firstTime: Double
+        public var lastTime: Double
+        /// How many of the frames visited it was marked in.
+        public var views: Int
+        /// What it read as, most often first; empty when it never read as a plate number.
+        public var texts: [String]
+        public var plateConfidence: Float?
+    }
+
+    /// Everything the detector marks in a video, followed from frame to frame, for counting the plates a person can read.
+    ///
+    /// A mark is taken for the same thing as one in the frames just before when the two boxes overlap. For each thing
+    /// the widest view is written out, flattened and with a little of its surroundings, at `outputHeight` pixels high.
+    public static func tracks(video: URL, stride: Int, detector: any RegionDetector, config: PlateConfig, verifier: PlateVerifier?,
+                              minimumWidth: Double = 60, outputHeight: Int = 220, dump: URL) async throws -> [Track] {
+        struct Open { var track: Track; var box: CGRect; var visit: Int; var counts: [String: Int] }
+        var open: [Open] = [], done: [Track] = []
+        var reading = config
+        reading.minimumReadingWidth = nil
+        let reader = PlateTextRecognizer(config: reading)
+        let name = video.deletingPathExtension().lastPathComponent
+        var visited = 0, next = 0
+        func close(_ o: Open) -> Track {
+            var t = o.track
+            t.texts = o.counts.sorted { $0.value > $1.value }.map(\.key)
+            return t
+        }
+        for try await frame in VideoFileSource(url: video, stride: stride).frames() {
+            defer { visited += 1 }
+            for region in try await detector.detect(in: frame) {
+                let box = region.quad.boundingBox
+                let width = Double(box.width) * Double(frame.size.width)
+                guard width >= minimumWidth else { continue }
+                let text = try await reader.recognize(region, in: frame)?.text
+                var index = open.firstIndex { $0.visit < visited && FalseFindExperiment.overlap($0.box, box) > 0.2 }
+                if index == nil {
+                    next += 1
+                    open.append(Open(track: Track(id: next, file: "\(name)_t\(next).jpg", width: 0, firstTime: frame.time, lastTime: frame.time, views: 0, texts: []), box: box, visit: visited, counts: [:]))
+                    index = open.count - 1
+                }
+                open[index!].box = box
+                open[index!].visit = visited
+                open[index!].track.views += 1
+                open[index!].track.lastTime = frame.time
+                if let text { open[index!].counts[text, default: 0] += 1 }
+                if Int(width) > open[index!].track.width,
+                   let look = PerspectiveCropper.crop(region.quad.scaled(width: 1.3, height: 1.5).clampedToImage, from: frame.pixelBuffer, outputHeight: outputHeight) {
+                    open[index!].track.width = Int(width)
+                    StillExperiment.write(look, to: dump.appendingPathComponent(open[index!].track.file))
+                    if let verifier, let cut = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer) { open[index!].track.plateConfidence = try await verifier.plateConfidence(cut) }
+                }
+            }
+            // A thing not marked for four visits is gone.
+            done += open.filter { visited - $0.visit >= 4 }.map(close)
+            open.removeAll { visited - $0.visit >= 4 }
+        }
+        return (done + open.map(close)).sorted { $0.id < $1.id }
+    }
 }
