@@ -1,6 +1,6 @@
 # The reader and its rules
 
-*Card revision 3 · 2026-12-17 · describes app v0.6.2*
+*Card revision 4 · 2026-12-17 · describes app v0.7.0*
 
 **Job.** Turn a marked region into a plate number, and decide when a number has been seen well enough to go into the trip's list.
 
@@ -12,7 +12,7 @@
 2. **Flatten.** The plate's four corners are found and the plate is straightened before reading.
 3. **First reading.** The tallest line of text must fill enough of the crop and pass for a plate number: 4 to 8 letters and digits, not a year, not a word of the road (`EXIT 12`, `CAUTION`, `22ND`).
 4. **Verifier.** See [verifier.md](verifier.md).
-5. **Second and third reading** (Steady mode). The same frame is read again from a slightly wider and a slightly narrower crop. All three must give the same number.
+5. **A second reader** (Steady mode). The [plate reader](plate-reader.md) reads the same crop and must give the same number. Until v0.7.0, and still when that model is missing, the frame was instead read twice more by the system's recogniser from a wider and a narrower crop, and all three had to agree.
 6. **Agreement between frames.** Five readings of the same plate, each character agreed by four in five, settle it. "As many as possible" mode needs three and skips step 5.
 7. **Joining.** A number that is one end of another number recorded within twenty seconds is taken for the same plate, half hidden.
 
@@ -20,12 +20,11 @@
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|
-| 112 North American plates in photographs, Steady | 82 | 3 | 28 |
+| 112 North American plates in photographs, Steady | 84 | 0 | 28 |
 | The same, "As many as possible" (before verifier v3) | 92 | 7 | 13 |
-| 62 readable plates in eight unseen driving clips, about 15 frames a second | 17 | 0 | 45 |
-| The same clips, every frame (24 to 60 a second) | 24 | 2 | 36 |
+| 62 readable plates in eight unseen driving clips, about 15 frames a second | 22 | 1 | 39 |
 
-## Where plates are lost (eight clips, every frame, 38 plates missed)
+## Where plates were lost before the second reader (eight clips, every frame, 38 plates missed)
 
 Each missed plate was followed frame by frame (`plate-bench why-video`).
 
@@ -55,7 +54,7 @@ Of all frames in which a missed plate was 100 pixels wide or more and its text w
 
 ## A reader made for plates, tried on the bench
 
-An open-source reader trained only on plates (fast-plate-ocr, 5 MB) was run on the same crops and in the same pipeline, on the Mac only. It is not in the app.
+An open-source reader trained only on plates (fast-plate-ocr, 5 MB) was first run on the same crops and in the same pipeline on the Mac only, as a helper program. The agreeing combination is in the app since v0.7.0; its own page is [plate-reader.md](plate-reader.md).
 
 | 25 clips at about 15 frames a second | Records | Right | Wrong or not a plate | Not judged |
 |---|---|---|---|---|

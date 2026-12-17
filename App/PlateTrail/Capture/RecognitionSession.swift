@@ -217,7 +217,8 @@ final class RecognitionSession {
             let (detector, found, config) = await Self.makeDetector(relaxed: mode == .most)
             // The name says whether the second look is at work; it is shown with the performance figures and kept with the trip.
             let verifier = found == RectangleRegionDetector.identifier ? nil : await Self.makeVerifier()
-            let name = verifier == nil ? found : found + "+verifier"
+            let reader = found == RectangleRegionDetector.identifier ? nil : await Self.makeReader()
+            let name = (verifier == nil ? found : found + "+verifier") + (reader != nil && config.secondReader != nil ? "+reader" : "")
             // Ending the trip while it was still starting: stop here, before anything is opened.
             try Task.checkCancellation()
             detectorName = name
@@ -226,7 +227,8 @@ final class RecognitionSession {
             // A test hook: never confirm live, so every plate has to go the long way round, through its pictures.
             let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : mode.agreeingFrames
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-                detector: detector, recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier),
+                detector: detector, recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier).reading(with: reader),
+                tracker: config.tracker,
                 makeVotes: { PlateVoter(minimumReadings: frames) }, key: \.text)
             await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
             await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
@@ -545,6 +547,19 @@ final class RecognitionSession {
     /// On unseen photographs this refuses about four in five such things and about one real plate in forty.
     /// Without the model, or where it cannot run, the app records as it did before it had one.
     /// (`PlateVerifier` alone would mean the class Xcode generates for the model file.)
+    /// The plate reader, when the app has the model and it runs. Without it a frame is read three times by the system's
+    /// recogniser instead, as it was before there was one.
+    private static func makeReader() async -> PlateKit.PlateNumberReader? {
+        guard let url = Bundle.main.url(forResource: "PlateReader", withExtension: "mlmodelc"),
+              let reader = try? await PlateKit.PlateNumberReader(modelURL: url) else { return nil }
+        // Tried once on a blank picture: a model that loads and then cannot run would stop every reading.
+        // A blank picture reads as nothing, which is not a failure; only an error is.
+        guard let blank = CGContext(data: nil, width: 128, height: 64, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage() else { return nil }
+        do { _ = try reader.read(blank) } catch { return nil }
+        return reader
+    }
+
     private static func makeVerifier() async -> PlateKit.PlateVerifier? {
         guard let url = Bundle.main.url(forResource: "PlateVerifier", withExtension: "mlmodelc") else { return nil }
         guard let verifier = try? await PlateKit.PlateVerifier(modelURL: url, minimumPlateConfidence: 0.7) else { return nil }

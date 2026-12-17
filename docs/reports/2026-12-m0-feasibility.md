@@ -896,10 +896,22 @@ On the 112 photographs: the app 82 right and 2 wrong; both readers agreeing 84 r
 
 Not done: the model has not been converted to Core ML or run on the phone; the 62 readable plates are still the only count of what is missed, and they come from eight clips.
 
+### Into the app (2026-12-17)
+
+The reader was converted from ONNX to Core ML by way of PyTorch (`Training/third-party/convert-plate-reader.py`), unchanged otherwise: 5 MB, 81% of views right where the original gives 82%. `PlateNumberReader` runs it; `PlateConfig.secondReader = .agree` and `trackCentreShift = 1.2` are now the settings for Steady mode. Run again with the Core ML model and the app's own settings:
+
+| | Records | Right | Wrong | Not judged | Of the 62 readable |
+|---|---|---|---|---|---|
+| As a helper program (above) | 51 | 48 | 0 | 3 | 23 |
+| As the Core ML model in the app's pipeline | 51 | 47 | 1 | 3 | 22 |
+
+The same 51 records but one: `XHZS43`, right before, is now `XHZ543`, both readers taking the `S` for a `5` once the crop is resized by Core Graphics instead of OpenCV. The 112 photographs give 84 right and none wrong either way. "As many as possible" mode is unchanged and does not use the reader. Without the model file the app reads each frame three times with the system's recogniser, as before.
+
 ## 19. Next
 
 - The verifier has now seen seventeen clips. Fresh footage, from other cities and above all from the phone, is the test that counts; each new batch can be harvested and sorted the same way. A plate frame's lettering (`CCBONO`) and a fleet number on a van still pass.
-- **Decide on the plate reader.** "Both readers agree, with looser following" is better than the app on every row above and puts a third-party model in the app. If it goes in: convert it to Core ML, run it in the app's pipeline, repeat the table, and state the weights' licence in the README. The reader alone, with a state's pattern settling `1` against `I`, could then replace the "As many as possible" mode.
+- **The plate reader alone, for "As many as possible".** Twice as many plates again, one record in twenty wrong, and the wrong ones cluster where a state's pattern fixes letter or digit. Try the reader alone with that check, in the relaxed mode.
+- **Check the reader on the phone**: that it loads (the live screen shows `+reader`), and what it costs per frame.
 - **Following plates at the phone's frame rate.** The same clips give 24 of 62 plates at their full rate and 17 at 15 a second, and several limits are counted in frames, not seconds (a followed region is forgotten after 3 frames, the whole frame is glanced at every 3). Whether those cost plates at 15 to 19 a second has not been measured. Also: where the 41 ms to find and 50 ms to read go, and whether the three readings of a frame can be spread differently.
 - The steady misreadings (W as H, N or K; V as Y; D as O; O as 0) are now the only wrong records on the clips and the reason plates cannot be read more eagerly. Text recognition offers several candidates for a line; whether the right one is among them when the first is wrong has not been looked at.
 - Misreadings that agreement between frames does not catch: W as K or H on Texas and Wisconsin plates, O for 0 where the state's pattern would settle it (Missouri `AA0 A0A`, California `0AAA000`), the edge of a recess read as a leading letter.

@@ -22,7 +22,7 @@ public struct PlateRead: Sendable, Equatable {
 public typealias OtherPlateReader = @Sendable (CGImage) async throws -> (text: String, confidence: Float)?
 
 /// What another reader is used for.
-public enum OtherReaderRole: String, Sendable {
+public enum OtherReaderRole: String, Sendable, Codable {
     /// Its reading is the reading, when it is sure enough. The system's text recognition is not asked.
     case instead
     /// The system's first reading counts only when the other reader reads the same number. The frame's second and
@@ -40,6 +40,12 @@ public struct PlateTextRecognizer: ContentRecognizer {
     private var other: OtherPlateReader?
     private var otherRole = OtherReaderRole.agree
     private var otherMinimumConfidence: Float = 0
+
+    /// The same recognizer with the plate reader put to work as the settings say, or unchanged when they name no role.
+    public func reading(with reader: PlateNumberReader?) -> PlateTextRecognizer {
+        guard let reader, let role = config.secondReader else { return self }
+        return with(other: { try reader.read($0) }, as: role, minimumConfidence: Float(config.secondReaderConfidence ?? 0))
+    }
 
     /// The same recognizer with another reader put to work beside or in place of the system's. For trials.
     public func with(other: @escaping OtherPlateReader, as role: OtherReaderRole, minimumConfidence: Float) -> PlateTextRecognizer {

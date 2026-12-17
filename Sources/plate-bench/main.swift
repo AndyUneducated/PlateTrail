@@ -30,6 +30,16 @@ var arguments = Array(CommandLine.arguments.dropFirst())
 guard let command = arguments.first else { fail(usage) }
 arguments.removeFirst()
 
+// --reader <mlmodel>: the plate reader, used as the settings say (`secondReader`). Without it the settings' role is ignored.
+if let index = arguments.firstIndex(of: "--reader"), index + 1 < arguments.count {
+    let path = arguments[index + 1]
+    arguments.removeSubrange(index...(index + 1))
+    do {
+        let reader = try await PlateNumberReader(modelURL: URL(fileURLWithPath: path))
+        ExternalReader.plateReader.withLock { $0 = reader }
+    } catch { fail(String(describing: error)) }
+}
+
 @MainActor func option(_ name: String) -> String? {
     guard let index = arguments.firstIndex(of: name) else { return nil }
     guard index + 1 < arguments.count else { fail("\(name) needs a value") }

@@ -5,7 +5,8 @@ An iPhone app that reads licence plates from the live camera while you drive and
 [![Release](https://img.shields.io/github/v/release/AndyUneducated/PlateTrail?include_prereleases&label=release)](https://github.com/AndyUneducated/PlateTrail/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-iOS%2027%20%C2%B7%20iPhone-black?logo=apple)
-![Third-party dependencies](https://img.shields.io/badge/third--party%20dependencies-0-brightgreen)
+![Third-party code](https://img.shields.io/badge/third--party%20code-0-brightgreen)
+![Third-party models](https://img.shields.io/badge/third--party%20models-1%20(MIT)-yellow)
 ![On device](https://img.shields.io/badge/recognition-100%25%20on%20device-brightgreen)
 
 <p align="center">
@@ -49,7 +50,7 @@ An iPhone app that reads licence plates from the live camera while you drive and
 | **Reads them carefully** | A plate is recorded only after several frames agree on every character. Missing a plate is preferred over recording a wrong one. |
 | **Shows it happening** | Corner marks follow each plate and close into a box as agreement builds; the number then flies into the tray. |
 | **Keeps a trip log** | Number, a small picture of the plate, time, place, confidence and, when it can be told, the state. |
-| **Stays on the phone** | No account, no server, no third-party code. Trips export to and import from a `.platetrail` file. |
+| **Stays on the phone** | No account, no server, no third-party code. One of its models, a plate reader, is open source and not trained here ([notices](THIRD-PARTY-NOTICES.md)). Trips export to and import from a `.platetrail` file. |
 
 ## How a plate gets recorded
 
@@ -164,7 +165,8 @@ Three sets of photographs, Steady mode unless said. "Wrong among records" is the
 | Close-ups and collector photographs, many of antique plates | 71 | 62 to 64 | 3 | 4 to 6 | 5% |
 | Plates on vehicles in street photographs, North America (2026-12-15) | 53 | 43 | 3 | 7 | 7% |
 | The same source enlarged, with 37 plate holders that carry no number | 112 | 73 | 2 | 37 | 4% (3 of 76) |
-| **The same, with a plate too small to read no longer made to wait (what the app does now)** | 112 | 82 | 2 | 28 | **3.5%** (3 of 85) |
+| The same, with a plate too small to read no longer made to wait | 112 | 82 | 2 | 28 | 3.5% (3 of 85) |
+| **The same, with a second reader that must agree (what the app does now)** | 112 | 84 | 0 | 28 | **0%** (0 of 84) |
 | The same, "As many as possible" mode (reads small plates too) | 112 | 92 | 7 | 13 | 8% (8 of 100) |
 
 The third set is the one to go by: photographs the detector never saw, each plate read by eye, and blank plates, dealers' name plates and plates cut off by the picture's edge counted as things that must not be recorded.
@@ -179,9 +181,10 @@ The third set is the one to go by: photographs the detector never saw, each plat
 | **All 25, as the app is now** (verifier retrained on 17 of them) | 32 | 28 | 0 | 1 | 3 |
 | Of those, the eight clips the verifier never saw: before | 20 | 16 | 0 | 3 | 1 |
 | The same eight: after | 17 | 16 | 0 | 0 | 1 |
-| **All 25 at about 15 frames a second, as the app is now** | 31 | 28 | 0 | 0 | 3 |
+| All 25 at about 15 frames a second, before the second reader | 31 | 28 | 0 | 0 | 3 |
+| **All 25 at about 15 frames a second, as the app is now** | 51 | 47 | 1 | 0 | 3 |
 
-**What it misses.** In the eight clips the verifier never saw, 62 plates can be read by a person in their clearest view (100 pixels wide or more, each read by eye). At about 15 frames a second the app records 17 of them, none wrongly, and misses 45: **73%**, more than twice what the photographs say.
+**What it misses.** In the eight clips the verifier never saw, 62 plates can be read by a person in their clearest view (100 pixels wide or more, each read by eye). At about 15 frames a second the app records 22 of them, one of them wrongly, and misses 39: **63%**, more than twice what the photographs say. Before the second reader it recorded 17 and missed 45.
 
 The first eleven clips looked clean. The next fourteen have freeway signs and trucks in view, and seven of their 25 records were an exit sign, a street sign, a word on a trailer or the lettering on a plate frame. Read on every frame instead of every second one, the same fourteen clips give 53 records, of which 35 are right, 4 are misread and 13 are not plates. Readings that are plainly words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are now refused. The verifier was then retrained with cut-outs from seventeen of the clips, sorted by eye, and tested on the other eight: the three records there that were not plates are gone and no right record was lost. Read on every frame, those eight clips still record one fleet number painted on a van.
 
@@ -214,9 +217,9 @@ Tilted plates, Steady mode, before and after flattening:
 
 What these figures do not show, and what they do:
 
-- **The 2% target is not met.** On photographs about 4% of recorded numbers are wrong. On real footage signs and trucks used to be recorded beside the plates; after retraining the verifier on driving footage one such record is left in 25 clips, but eight clips are a small test and seventeen of the 25 were used in the training.
+- **The 2% target is reached on these tests and not shown to hold.** With two readers that must agree, none of 84 records from photographs is wrong and one of 48 judged records from the clips is (`XHZS43` recorded as `XHZ543`). That is too few records to claim 2%, the clips are web footage, and seventeen of the 25 were used to train the verifier.
 - **Small plates misread the same way in every frame**, so agreement between frames does not catch them. Waiting for 100 pixels does, at a price: Steady records fewer plates than it did (73 of 112 on photographs, where it was 78). Starting at 90 pixels was tried: one more right record on the clips and one more wrong one, so 100 stays.
-- **Most plates on real footage are missed: 45 of 62 at about 15 frames a second.** Twelve of those are never read by text recognition in any frame; the rest are read right in some frames and not in enough. A plate whose readings disagree in one frame is made to wait before it is looked at again. Looking again at once records a third more plates (37 against 28 on the 25 clips) and six wrong ones where there were none, because the plates that disagree with themselves most are the ones being misread; a rule to tell the two apart worked on photographs (80 right and 1 wrong of 112, against 73 and 3) and failed on the clips. So the wait stays. More frames a second record more plates, and more wrong ones with them: an earlier claim here that frame rate costs nothing in wrong records was not borne out. On photographs, taking each of the 112 plates at its clearest (before two rules were loosened), 57 read correctly at every step; 30 are held back because repeated readings disagree, 10 are not read as a number, 6 sit in frames that make the box nearly square, 5 are refused by the verifier, 3 are not found.
+- **Most plates on real footage are still missed: 39 of 62 at about 15 frames a second** (45 before the second reader). Of the 45, twelve were never read by text recognition in any frame; the rest were read right in some frames and not in enough. A plate whose readings disagree in one frame is made to wait before it is looked at again. Looking again at once records a third more plates (37 against 28 on the 25 clips) and six wrong ones where there were none, because the plates that disagree with themselves most are the ones being misread; a rule to tell the two apart worked on photographs (80 right and 1 wrong of 112, against 73 and 3) and failed on the clips. So the wait stays. More frames a second record more plates, and more wrong ones with them: an earlier claim here that frame rate costs nothing in wrong records was not borne out. On photographs, taking each of the 112 plates at its clearest (before two rules were loosened), 57 read correctly at every step; 30 are held back because repeated readings disagree, 10 are not read as a number, 6 sit in frames that make the box nearly square, 5 are refused by the verifier, 3 are not found.
 - **The detector marks many things that are not plates** (road signs, telephone numbers on vans, guard rails). On photographs the reader and the verifier keep nearly all of them out of the list: over 2,065 unseen street photographs the verifier trained on photographs alone refused 19 of the 26 that read like a number, and 21 of 471 real plates. On driving footage the first verifier let through one in eleven of the non-plates that read as a number; the one now shipped, trained with road cut-outs too, lets through one in forty (49 of 2,077 from clips it never saw) and keeps 1,355 of 1,359 plates. It refuses more real plates on photographs than before: about one in eight where it was one in eleven.
 - **A plate half hidden behind another vehicle** reads as one end of its number. If the plate is also seen whole within twenty seconds the two are joined; if it never is, the short number stays. Tested by unit tests only.
 - **Nothing here was filmed with the phone.** The footage is wide-angle and compressed; the app uses the 2x lens. Whether 100 pixels is the right width for the phone's camera is not known.
@@ -232,8 +235,9 @@ The full account, including the approaches that failed, is in [the measurement r
 | `PlateCharacters` | Reads a flattened plate character by character, as a second opinion | 16,000 made-up plates drawn by a script, plus 2,192 real plates | 33 MB | Experimental, not in the app: requiring it to agree removes every wrong record but misses 45 of 71 plates |
 | `PlateStates` | Tells the state from a plate's look when its name can't be read | Collector reference sheets, cut into single plates | 0.3 MB | Experimental, not in the app: 90% right on clean photographs, 38% on plates found on vehicles |
 | `PlateVerifier` | A second look at whatever reads as a plate number: a plate, or a sticker, a badge, a sign? | Cut-outs from Open Images photographs (3,000 plates, 3,375 other things) and from seventeen driving clips (387 plates, 1,060 signs, shop fronts and lettering on trucks that read as a number), sorted by eye | 0.9 MB | Shipped in the app: of non-plates that read as a number it lets through 1 in 40 from unseen driving clips and 1 in 38 from unseen photographs; it refuses 4 of 1,359 plates on the clips and about one in eight on photographs |
+| `PlateReader` | Reads the number on a flattened plate, as a second reader that must agree with the system's | Not trained here: [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) `cct-s-v2-global`, converted to Core ML | 5 MB | Shipped in the app: right on 82% of single views of a plate where the system's recogniser is right on 43%; alone it gets about one record in twenty wrong, so it is only used in agreement |
 
-All are trained with Create ML and run with Core ML through Vision. Training scripts are in [`Training/`](Training); training pictures are not in this repository.
+The first four are trained with Create ML; all run with Core ML. Training scripts are in [`Training/`](Training); training pictures are not in this repository.
 
 ## What leaves the phone
 
@@ -265,6 +269,7 @@ Test photographs and video are not in this repository; `Scripts/fetch-test-data.
 
 ## Acknowledgements
 
+- The plate reader is the `cct-s-v2-global` model of [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) by ankandrew (MIT), converted to Core ML. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 - The plate detector is trained on [Open Images](https://storage.googleapis.com/openimages/web/index.html): annotations © Google LLC, CC BY 4.0; images CC BY 2.0.
 - The Chinese-plate measurement uses a subset of [CCPD](https://github.com/detectRecog/CCPD) (MIT).
 - State reference pictures come from [License Plates of the World](http://www.worldlicenseplates.com/) by Michael Kustermann and from Wikimedia Commons. They are used locally for training and testing and are not redistributed here.

@@ -49,9 +49,14 @@ public actor ExternalReader {
     }
 
     /// The reader the environment asks for, if any, put to work in the recognizer.
+    /// The plate reader given with `--reader`, for the whole run.
+    public static let plateReader = Mutex<PlateNumberReader?>(nil)
+
     public static func applied(to recognizer: PlateTextRecognizer) throws -> PlateTextRecognizer {
         let environment = ProcessInfo.processInfo.environment
-        guard let command = environment["PLATE_OTHER_READER"], !command.isEmpty else { return recognizer }
+        guard let command = environment["PLATE_OTHER_READER"], !command.isEmpty else {
+            return recognizer.reading(with: plateReader.withLock { $0 })
+        }
         // One helper for the whole run, however many recognizers are made.
         let reader = try shared.withLock { cache -> ExternalReader in
             if let existing = cache[command] { return existing }

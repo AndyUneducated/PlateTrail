@@ -82,8 +82,8 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     /// What actually happens, for the information button.
     var explanation: LocalizedStringKey {
         switch self {
-        case .steady: "A plate is not read until it is large enough in the picture, because small plates are misread. Then it is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
-        case .confirmedOnly: "A plate is not read until it is large enough in the picture. Then it is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
+        case .steady: "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by two readers that work differently: the phone's own text recognition, and a reader made only for plates. A frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
+        case .confirmedOnly: "A plate is not read until it is large enough in the picture. Then each frame is read by two readers that work differently, and a frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
         case .most: "Every plate is read as soon as it is found, however small, once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about eight in a hundred records were wrong, against four in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
         }
     }
@@ -109,7 +109,8 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     var speedLabel: LocalizedStringKey { self == .most ? "Quicker" : "Slower" }
 
     enum Measured {
-        static let steadyAccuracy = 96, steadyRecorded = 65
+        // Steady: 47 of 48 judged records right on 25 driving clips (84 of 84 on the photographs); 84 of 112 photographed plates recorded.
+        static let steadyAccuracy = 98, steadyRecorded = 75
         static let relaxedAccuracy = 92, relaxedRecorded = 82
         static let plates = 112
     }

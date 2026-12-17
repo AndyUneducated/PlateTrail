@@ -101,22 +101,22 @@
     }
    }
   },
-  "A plate is not read until it is large enough in the picture, because small plates are misread. Then it is read three ways in each frame: as found, a little wider, and a little narrower. A frame counts only when all three agree. The plate is recorded after five such frames in a row agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
+  "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by two readers that work differently: the phone's own text recognition, and a reader made only for plates. A frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "车牌在画面里足够大之后才开始读，因为太小的车牌容易读错。之后每一帧里，每块车牌会按三种范围各读一遍：原样、放宽一圈、收窄一圈。三遍结果一致，这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
+      "value": "车牌在画面里足够大之后才开始读，因为太小的车牌容易读错。之后每一帧由两个原理不同的读字引擎各读一遍：手机自带的文字识别，和一个专门读车牌的模型。两者读出同一个号码，这一帧才算数。有五帧在每个字符上都一致，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
      }
     }
    }
   },
-  "A plate is not read until it is large enough in the picture. Then it is read three ways in each frame, and a frame counts only when all three agree. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
+  "A plate is not read until it is large enough in the picture. Then each frame is read by two readers that work differently, and a frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "车牌在画面里足够大之后才开始读。之后每一帧里，每块车牌按三种范围各读一遍，三遍一致这一帧才算数。连续五帧在每个字符上都一致，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
+      "value": "车牌在画面里足够大之后才开始读。之后每一帧由两个原理不同的读字引擎各读一遍，两者读出同一个号码这一帧才算数。有五帧在每个字符上都一致，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
      }
     }
    }
@@ -521,12 +521,12 @@
     }
    }
   },
-  "Figures come from a test on %lld plates; real roads will differ. Takes effect on the next trip.": {
+  "Figures come from tests on %lld photographed plates and on driving clips; real roads will differ. Takes effect on the next trip.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "数字来自 %lld 块车牌的测试，实际路况会有出入。下次行程开始时生效。"
+      "value": "数字来自 %lld 块车牌照片和行车视频的测试，实际路况会有出入。下次行程开始时生效。"
      }
     }
    }

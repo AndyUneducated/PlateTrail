@@ -59,6 +59,11 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// Whether a frame whose readings disagree makes the plate wait before it is looked at again, like a region with
     /// nothing in it. Nil for yes, which is what the app does.
     public var waitsAfterNearMisses: Bool?
+    /// What the plate reader (`PlateNumberReader`) is used for, when the app has one. Nil for not at all: the frame is
+    /// then read three times by the system's recogniser, as before.
+    public var secondReader: OtherReaderRole?
+    /// The least the plate reader must give every character for its reading to count. Nil for no limit.
+    public var secondReaderConfidence: Double?
     /// A detection continues a plate already being followed when their centres are within this many plate-widths
     /// (or their boxes overlap). Nil for the tracker's own 0.6. For trials at low frame rates, where a plate moves
     /// further between frames.
@@ -126,6 +131,11 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // Fourteen driving clips from seven cities: of 53 records, seven were an exit sign, a street sign or a word
         // painted on a truck.
         config.refusesRoadWords = true
+        // 25 driving clips at about 15 frames a second, every record checked against its picture: three readings by the
+        // system's recogniser recorded 28 plates and none wrongly; the system's first reading agreeing with the plate
+        // reader's, and plates followed across twice the distance between frames, 48 and none wrongly.
+        config.secondReader = .agree
+        config.trackCentreShift = 1.2
         return config
     }()
 
@@ -133,6 +143,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// instead of three times. Plates are confirmed sooner and more of them are, and more of them are wrong.
     public static let forModelRelaxed: PlateConfig = {
         var config = PlateConfig.forModel
+        // Not measured with the plate reader or the looser following yet: left as it was.
+        config.secondReader = nil
+        config.trackCentreShift = nil
         // "Most plates" reads small plates too, and takes the misreadings that come with them.
         config.minimumReadingWidth = nil
         config.secondOpinionHeight = nil

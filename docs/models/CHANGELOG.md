@@ -3,6 +3,8 @@
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
 ## 2026-12-17
+- PlateReader (fast-plate-ocr `cct-s-v2-global`, converted to Core ML) is in the app. Steady mode counts a frame when it and the system's recogniser read the same number, in place of three readings by the system's. [v0.7.0]
+- Rule: a detection continues a followed plate within 1.2 plate-widths instead of 0.6. [v0.7.0] Together on 25 clips: 47 right records and 1 wrong, where there were 28 and 0; on 112 photographs 84 and 0, where there were 82 and 2.
 - Tried on the bench, not in the app: an open-source plate reader (fast-plate-ocr) beside the system's. Both agreeing, with plates followed more loosely: 48 right records for 28 on 25 clips, none wrong. Alone: 93 right, 5 wrong.
 - Tried on the bench, not adopted yet: a detection continues a followed plate within 1.2 plate-widths instead of 0.6. 33 right for 28, one wrong.
 - App: a "Short exposure" setting caps exposure at 1/500 s. Off by default; not yet tried on a phone.
