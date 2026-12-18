@@ -93,9 +93,9 @@ stateDiagram-v2
 
 | Mode | A frame counts when | Recorded after | A plate that can't be read |
 |---|---|---|---|
-| **Steady** (default) | three readings of it agree | 5 agreeing frames | is kept as a picture |
-| **Confirmed only** | three readings of it agree | 5 agreeing frames | is dropped |
-| **As many as possible** | it is read once | 3 agreeing frames | is kept as a picture |
+| **Steady** (default) | the plate reader is sure of every character | 5 agreeing frames, 3 of them also read the same by the system's recogniser | is kept as a picture |
+| **Confirmed only** | the same | the same | is dropped |
+| **As many as possible** | the same | 5 agreeing frames, 1 of them also read the same by the system's recogniser | is kept as a picture |
 
 ## Architecture
 
@@ -166,7 +166,8 @@ Three sets of photographs, Steady mode unless said. "Wrong among records" is the
 | Plates on vehicles in street photographs, North America (2026-12-15) | 53 | 43 | 3 | 7 | 7% |
 | The same source enlarged, with 37 plate holders that carry no number | 112 | 73 | 2 | 37 | 4% (3 of 76) |
 | The same, with a plate too small to read no longer made to wait | 112 | 82 | 2 | 28 | 3.5% (3 of 85) |
-| **The same, with a second reader that must agree (what the app does now)** | 112 | 84 | 0 | 28 | **0%** (0 of 84) |
+| The same, with a second reader that must agree on every frame | 112 | 84 | 0 | 28 | 0% (0 of 84) |
+| **The same, Steady now: the plate reader leads, the system's recogniser has to agree on three frames** | 112 | 93 | 0 | 19 | **0%** (0 of 93) |
 | The same, "As many as possible" mode before the plate reader (read small plates too) | 112 | 92 | 7 | 13 | 8% (8 of 100) |
 | **The same, "As many as possible" mode now: the plate reader leads, the system's recogniser has to agree once** | 112 | 95 | 0 | 17 | **0%** (0 of 95) |
 
@@ -183,10 +184,11 @@ The third set is the one to go by: photographs the detector never saw, each plat
 | Of those, the eight clips the verifier never saw: before | 20 | 16 | 0 | 3 | 1 |
 | The same eight: after | 17 | 16 | 0 | 0 | 1 |
 | All 25 at about 15 frames a second, before the second reader | 31 | 28 | 0 | 0 | 3 |
-| **All 25 at about 15 frames a second, as the app is now (Steady)** | 51 | 47 | 1 | 0 | 3 |
+| All 25 at about 15 frames a second, both readers agreeing on every frame | 51 | 47 | 1 | 0 | 3 |
+| **The same, as the app is now (Steady)** | 76 | 70 | 2 | 0 | 4 |
 | **The same, "As many as possible" mode** | 93 | 82 | 3 | 0 | 8 |
 
-**What it misses.** In the eight clips the verifier never saw, 62 plates can be read by a person in their clearest view (100 pixels wide or more, each read by eye). At about 15 frames a second the app records 22 of them, one of them wrongly, and misses 39: **63%**, more than twice what the photographs say. Before the second reader it recorded 17 and missed 45.
+**What it misses.** In the eight clips the verifier never saw, 62 plates can be read by a person in their clearest view (100 pixels wide or more, each read by eye). At about 15 frames a second the app records 30 of them rightly and one wrongly, and misses 31: **50%**, three times what the photographs say. With both readers agreeing on every frame it missed 39; before the second reader, 45.
 
 The first eleven clips looked clean. The next fourteen have freeway signs and trucks in view, and seven of their 25 records were an exit sign, a street sign, a word on a trailer or the lettering on a plate frame. Read on every frame instead of every second one, the same fourteen clips give 53 records, of which 35 are right, 4 are misread and 13 are not plates. Readings that are plainly words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are now refused. The verifier was then retrained with cut-outs from seventeen of the clips, sorted by eye, and tested on the other eight: the three records there that were not plates are gone and no right record was lost. Read on every frame, those eight clips still record one fleet number painted on a van.
 

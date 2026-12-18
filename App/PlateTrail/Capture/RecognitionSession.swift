@@ -221,7 +221,12 @@ final class RecognitionSession {
             let reader = found == RectangleRegionDetector.identifier ? nil : await Self.makeReader()
             // "Most plates" lets the plate reader lead when the app has it; without it, the older quick way of reading.
             let led = mode == .most && reader != nil
-            let config = led ? PlateConfig.forModelLed : plain
+            // Without the plate reader every reading is the system's own, read three times: nothing is left to endorse.
+            let config: PlateConfig = {
+                var config = led ? PlateConfig.forModelLed : plain
+                if reader == nil { config.secondReader = nil; config.minimumEndorsedReadings = nil }
+                return config
+            }()
             let name = (verifier == nil ? found : found + "+verifier") + (reader != nil && config.secondReader != nil ? "+reader" : "")
             // Ending the trip while it was still starting: stop here, before anything is opened.
             try Task.checkCancellation()

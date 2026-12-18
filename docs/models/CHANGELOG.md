@@ -3,8 +3,9 @@
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
 ## 2026-12-17
+- Steady and "Confirmed only": PlateReader leads here too, with three of the five frames read the same by the system's recogniser. 25 clips: 70 right records, 2 wrong, 4 not judged (47, 1, 3 with agreement on every frame). 112 photographs: 93 right, none wrong (84). Chosen by the owner knowing it adds one wrong record, `8MQB188`, on a plate whose picture does not settle O or Q. [v0.7.2]
 - "As many as possible" mode: PlateReader leads (0.9 on every character), five frames agree, the system's recogniser has read the same number at least once; plates under 100 pixels are no longer read. 25 clips: 82 right records, 3 wrong, 8 not judged (Steady: 47, 1, 3). 112 photographs: 95 right, none wrong (92 and 7 before). [v0.7.1]
-- Tried and not adopted for Steady: the same lead with one or two endorsements. Two more wrong records either way; with three endorsements, one more wrong (2 for 1) and 70 right for 47.
+- Tried and not adopted for Steady: the same lead with one or two endorsements. Two more wrong records either way.
 - Tried and not adopted: PlateReader first, the system's recogniser only when it is 0.4 sure (one right record lost, no time gained on the Mac); at most four reads a frame, taken in turn (four lost).
 - PlateReader (fast-plate-ocr `cct-s-v2-global`, converted to Core ML) is in the app. Steady mode counts a frame when it and the system's recogniser read the same number, in place of three readings by the system's. [v0.7.0]
 - Rule: a detection continues a followed plate within 1.2 plate-widths instead of 0.6. [v0.7.0] Together on 25 clips: 47 right records and 1 wrong, where there were 28 and 0; on 112 photographs 84 and 0, where there were 82 and 2.

@@ -29,9 +29,9 @@ Steady mode, the default.
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|
-| 112 North American plates in photographs | 84 | 0 | 28 (25%) |
-| 62 readable plates in eight unseen driving clips, at about 15 frames a second | 22 | 1 | 39 (63%) |
-| All 25 clips at about 15 frames a second: 51 records | 47 | 1 | not counted; 3 records could not be judged |
+| 112 North American plates in photographs | 93 | 0 | 19 (17%) |
+| 62 readable plates in eight unseen driving clips, at about 15 frames a second | 30 | 1 | 31 (50%) |
+| All 25 clips at about 15 frames a second: 76 records | 70 | 2 | not counted; 4 records could not be judged |
 
 Before the plate reader (app v0.6.2) the same rows were 82 and 3 wrong records; 17, 0 and 45; and 28 right of 31 records.
 

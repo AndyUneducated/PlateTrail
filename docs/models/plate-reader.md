@@ -1,8 +1,8 @@
 # PlateReader
 
-*Card revision 2 · 2026-12-17 · describes the model shipped since app v0.7.0, and its second use since v0.7.1*
+*Card revision 3 · 2026-12-17 · describes the model shipped since app v0.7.0, leading in every mode since v0.7.2*
 
-**Job.** Read the number on a flattened plate, as a second reader beside the system's text recognition. In Steady mode a frame counts only when the two give the same number. In "As many as possible" mode it leads: its own reading counts when it is sure of every character (0.9), and the system's recogniser has only to have read the same number once before the plate is recorded.
+**Job.** Read the number on a flattened plate, as a second reader beside the system's text recognition. It leads: its own reading counts when it is sure of every character (0.9), and a plate is recorded after five such frames agree, provided the system's recogniser read the same number on three of them (Steady and "Confirmed only") or on one ("As many as possible"). In v0.7.0 and v0.7.1 Steady instead counted a frame only when both readers gave the same number.
 
 **What it is.** Not trained here. It is `cct-s-v2-global` from [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) by ankandrew, a small convolution-and-transformer network trained only on plates, converted from ONNX to Core ML without retraining (`Training/third-party/convert-plate-reader.py`). 5 MB. In: the crop stretched to 128 by 64 pixels. Out: ten character slots, each a probability over 36 characters and padding. Licence and provenance: [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md).
 
@@ -27,10 +27,10 @@ In the whole pipeline, 25 clips at about 15 frames a second, every record checke
 | | Records | Right | Wrong | Not judged | Of 62 readable plates |
 |---|---|---|---|---|---|
 | Three readings by the system's recogniser (app v0.6.2) | 31 | 28 | 0 | 3 | 17 |
-| **Both readers agree, plates followed more loosely (app v0.7.0)** | 51 | 47 | 1 | 3 | 22 |
+| Both readers agree, plates followed more loosely (Steady in app v0.7.0 and v0.7.1) | 51 | 47 | 1 | 3 | 22 |
 | **PlateReader leads, the system's agrees on one frame of the five ("As many as possible", app v0.7.1)** | 93 | 82 | 3 | 8 | 36 |
 | The same, two frames of the five (not shipped) | 80 | 72 | 3 | 5 | 32 |
-| The same, three frames of the five (not shipped) | 76 | 70 | 2 | 4 | 30 |
+| **The same, three frames of the five (Steady from app v0.7.2)** | 76 | 70 | 2 | 4 | 30 |
 | PlateReader alone, 0.9 on every character (not shipped) | 113 | 93 | 5 | 15 | 43 |
 
 On 112 photographed North American plates, agreement on every frame records 84 right and none wrong (82 and 2 before); the reader leading records 95 and none wrong (92 and 7 for the old "As many as possible").
@@ -40,7 +40,7 @@ On 112 photographed North American plates, agreement on every frame records 84 r
 - **It does not know when it cannot see.** Of 1,618 views of plates too blurred for a person, it offers a number for 1,473. Alone it gets about one record in twenty wrong. It is used only where the system's recogniser, which mostly says nothing when it cannot read, has to say the same.
 - **The two readers fail differently, and that is the whole value.** The system reads `W` as `H`; this one reads a Missouri `1` as `I` and a `B` as `8`. Agreement between two different readers does what three readings by one reader were meant to do, and lets many more frames through.
 - **One wrong record came with it.** A New Jersey plate, `XHZS43`, is recorded as `XHZ543`: both readers take the `S` for a `5`. With the reader run from its original ONNX file both took it for an `S`; the difference is how the crop is resized. One character in 48 records, and a reminder that agreement is not proof.
-- **One endorsement is nearly as good as none for the errors that matter, and much better for the rest.** Letting the reader lead adds two wrong records to Steady's one: `8MOB188` as `8MQB188` and Missouri's `NM2M1G` as `NM2MIG`. The system's recogniser made the same mistake on at least two frames of each, so asking for two endorsements removes neither and costs ten right records. What the single endorsement does remove is the reader's guesses at things nobody can read: 15 records that could not be judged fall to 8, and a street number disappears. So the lead is used for the mode that accepts some wrong records, and not for Steady.
+- **One endorsement is nearly as good as none for the errors that matter, and much better for the rest.** Letting the reader lead adds two wrong records to Steady's one: `8MOB188` as `8MQB188` and Missouri's `NM2M1G` as `NM2MIG`. The system's recogniser made the same mistake on at least two frames of each, so asking for two endorsements removes neither and costs ten right records. What the single endorsement does remove is the reader's guesses at things nobody can read: 15 records that could not be judged fall to 8, and a street number disappears. Three endorsements remove the Missouri record and keep `8MQB188`, where the saved picture does not settle O or Q for a person either: 70 right records for 47, two wrong for one. The owner chose that for Steady, counting a missed plate as nearly as bad as a wrong one.
 - **Asking the cheap reader first did not pay on the Mac.** Reading with PlateReader first and calling the system's recogniser only when it was at least 0.4 sure of every character lost one right record (`OASISPA`, a personalised plate it is unsure of) and made no measurable difference to time per frame. Capping reads at four a frame lost four. Neither is in the app. The phone's slow-down with ten or more plates in view has not been reproduced on the Mac.
 - **Measured as a helper first.** The reader was run as a separate program beside the test bench for a night before any conversion or app code was written. Had it been no better, nothing would have needed undoing.
 

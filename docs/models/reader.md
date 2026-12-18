@@ -12,17 +12,17 @@
 2. **Flatten.** The plate's four corners are found and the plate is straightened before reading.
 3. **First reading.** The tallest line of text must fill enough of the crop and pass for a plate number: 4 to 8 letters and digits, not a year, not a word of the road (`EXIT 12`, `CAUTION`, `22ND`).
 4. **Verifier.** See [verifier.md](verifier.md).
-5. **A second reader** (Steady mode). The [plate reader](plate-reader.md) reads the same crop and must give the same number. Until v0.7.0, and still when that model is missing, the frame was instead read twice more by the system's recogniser from a wider and a narrower crop, and all three had to agree.
-6. **Agreement between frames.** Five readings of the same plate, each character agreed by four in five, settle it. "As many as possible" mode needs three and skips step 5.
+5. **A second reader.** The [plate reader](plate-reader.md) reads the same crop, and its reading is the one that counts when it is sure of every character; whether the system's recogniser read the same is noted. Until v0.7.0, and still when that model is missing, the frame was instead read twice more by the system's recogniser from a wider and a narrower crop, and all three had to agree.
+6. **Agreement between frames.** Five readings of the same plate, each character agreed by four in five, settle it, provided the system's recogniser read the same number on three of them (one in "As many as possible" mode).
 7. **Joining.** A number that is one end of another number recorded within twenty seconds is taken for the same plate, half hidden.
 
 ## How good it is
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|
-| 112 North American plates in photographs, Steady | 84 | 0 | 28 |
+| 112 North American plates in photographs, Steady | 93 | 0 | 19 |
 | The same, "As many as possible" (before verifier v3) | 92 | 7 | 13 |
-| 62 readable plates in eight unseen driving clips, about 15 frames a second | 22 | 1 | 39 |
+| 62 readable plates in eight unseen driving clips, about 15 frames a second | 30 | 1 | 31 |
 
 ## Where plates were lost before the second reader (eight clips, every frame, 38 plates missed)
 

@@ -144,7 +144,13 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // 25 driving clips at about 15 frames a second, every record checked against its picture: three readings by the
         // system's recogniser recorded 28 plates and none wrongly; the system's first reading agreeing with the plate
         // reader's, and plates followed across twice the distance between frames, 48 and none wrongly.
-        config.secondReader = .agree
+        // Later, same clips: the plate reader leading (a frame counts when it is sure of every character) with the
+        // system's recogniser having read the same number on three of the frames: 70 right and 2 wrong, where both
+        // readers agreeing on every frame gave 47 and 1. The second wrong one is a California O read as Q, on a plate
+        // where the picture does not settle it either. On 112 photographed plates, 93 right and none wrong for 84.
+        config.secondReader = .lead
+        config.secondReaderConfidence = 0.9
+        config.minimumEndorsedReadings = 3
         config.trackCentreShift = 1.2
         return config
     }()
@@ -155,8 +161,6 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// 3 wrongly, against 47 and 1 when every frame needs both readers; 95 of 112 photographed plates and none wrongly.
     public static let forModelLed: PlateConfig = {
         var config = PlateConfig.forModel
-        config.secondReader = .lead
-        config.secondReaderConfidence = 0.9
         config.minimumEndorsedReadings = 1
         return config
     }()
@@ -167,6 +171,8 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         var config = PlateConfig.forModel
         // Not measured with the plate reader or the looser following yet: left as it was.
         config.secondReader = nil
+        config.secondReaderConfidence = nil
+        config.minimumEndorsedReadings = nil
         config.trackCentreShift = nil
         // "Most plates" reads small plates too, and takes the misreadings that come with them.
         config.minimumReadingWidth = nil

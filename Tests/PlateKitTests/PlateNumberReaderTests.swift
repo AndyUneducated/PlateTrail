@@ -32,8 +32,10 @@ import Testing
         #expect(PlateNumberReader.decode((0..<10).map { _ in slot("_", 0.9) }) == nil)
     }
 
-    @Test func theAppAsksBothReadersToAgreeAndFollowsPlatesFurther() {
-        #expect(PlateConfig.forModel.secondReader == .agree)
+    @Test func thePlateReaderLeadsAndTheSystemsMustEndorseIt() {
+        #expect(PlateConfig.forModel.secondReader == .lead && PlateConfig.forModel.minimumEndorsedReadings == 3)
+        #expect(PlateConfig.forModel.secondReaderConfidence == 0.9)
+        #expect(PlateConfig.forModelRelaxed.minimumEndorsedReadings == nil)
         #expect(PlateConfig.forModel.trackCentreShift == 1.2)
         #expect(PlateConfig.forModelRelaxed.secondReader == nil)
         #expect(PlateConfig.forModelLed.secondReader == .lead && PlateConfig.forModelLed.minimumEndorsedReadings == 1)

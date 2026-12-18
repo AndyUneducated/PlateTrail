@@ -101,32 +101,32 @@
     }
    }
   },
-  "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by two readers that work differently: the phone's own text recognition, and a reader made only for plates. A frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
+  "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition, which works differently, has read the same number on three of them.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "车牌在画面里足够大之后才开始读，因为太小的车牌容易读错。之后每一帧由两个原理不同的读字引擎各读一遍：手机自带的文字识别，和一个专门读车牌的模型。两者读出同一个号码，这一帧才算数。有五帧在每个字符上都一致，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
+      "value": "车牌在画面里足够大之后才开始读，因为太小的车牌容易读错。之后每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有五帧读数一致，并且其中三帧手机自带的文字识别（原理不同）也读出同样的号码，才会记录。\n\n两秒后仍未确认、或先一步离开画面的车牌，会被存成图片。PlateTrail 会继续从这些图片里读它；有两张图片读出同一个号码时，图片就换成这个号码。图片不计入车牌数。"
      }
     }
    }
   },
-  "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition has read the same number at least once.\n\nThat is quicker, and on driving video it recorded about seven plates for every four that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as a 1 recorded as an I. In testing about four in a hundred records were wrong, against two in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
+  "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition has read the same number at least once.\n\nThat is quicker, and on driving video it recorded about seven plates for every six that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as a 1 recorded as an I. In testing about four in a hundred records were wrong, against three in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "车牌在画面里足够大才开始读。之后每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有五帧读数一致，并且手机自带的文字识别至少有一次读出同样的号码，就记下这块车牌。\n\n这样更快；在行车视频上，稳妥档每记下四块，这一档大约能记下七块。\n\n代价：车牌模型有时每一帧都犯同样的错，比如把 1 记成 I。测试中每一百条记录约有四条是错的，稳妥档约两条。每条记录都留有图片，方便你核对。还没读出的车牌会存成图片，一张图片读出号码就会换成文字。"
+      "value": "车牌在画面里足够大才开始读。之后每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有五帧读数一致，并且手机自带的文字识别至少有一次读出同样的号码，就记下这块车牌。\n\n这样更快；在行车视频上，稳妥档每记下六块，这一档大约能记下七块。\n\n代价：车牌模型有时每一帧都犯同样的错，比如把 1 记成 I。测试中每一百条记录约有四条是错的，稳妥档约三条。每条记录都留有图片，方便你核对。还没读出的车牌会存成图片，一张图片读出号码就会换成文字。"
      }
     }
    }
   },
-  "A plate is not read until it is large enough in the picture. Then each frame is read by two readers that work differently, and a frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
+  "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition has read the same number on three of them.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "车牌在画面里足够大之后才开始读。之后每一帧由两个原理不同的读字引擎各读一遍，两者读出同一个号码这一帧才算数。有五帧在每个字符上都一致，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
+      "value": "车牌在画面里足够大之后才开始读。之后每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有五帧读数一致，并且其中三帧手机自带的文字识别也读出同样的号码，才会记录。\n\n没走到这一步的车牌直接丢弃，不存图片。如果你希望列表里每一条都是确认过的号码，用这个。"
      }
     }
    }
