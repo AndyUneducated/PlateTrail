@@ -567,7 +567,7 @@ final class RecognitionSession {
         // A blank picture reads as nothing, which is not a failure; only an error is.
         guard let blank = CGContext(data: nil, width: 128, height: 64, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                     bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage() else { return nil }
-        do { _ = try reader.read(blank) } catch { return nil }
+        do { _ = try await reader.read(blank) } catch { return nil }
         return reader
     }
 

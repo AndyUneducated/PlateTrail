@@ -29,9 +29,13 @@ public struct PlateNumberReader: Sendable {
     }
 
     /// The number on a flattened plate and the probability of its least certain character. Nil when no slot holds a character.
-    public func read(_ crop: CGImage) throws -> (text: String, confidence: Float)? {
+    ///
+    /// Asynchronous on purpose. When the reader leads, every plate in view is read in every frame, several at once;
+    /// the blocking call held one of the few threads Swift's tasks share for each of them, and the phone's screen froze.
+    public func read(_ crop: CGImage) async throws -> (text: String, confidence: Float)? {
         guard let pixels = Self.pixelBuffer(from: crop) else { return nil }
-        let output = try box.model.prediction(from: MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: pixels)]))
+        let input = try MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: pixels)])
+        let output = try await box.model.prediction(from: input, options: MLPredictionOptions())
         guard let plate = output.featureValue(for: "plate")?.multiArrayValue, plate.count == Self.slots * Self.alphabet.count else { return nil }
         var rows: [[Float]] = []
         for slot in 0..<Self.slots {

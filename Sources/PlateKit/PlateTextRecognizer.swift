@@ -51,7 +51,7 @@ public struct PlateTextRecognizer: ContentRecognizer {
     /// The same recognizer with the plate reader put to work as the settings say, or unchanged when they name no role.
     public func reading(with reader: PlateNumberReader?) -> PlateTextRecognizer {
         guard let reader, let role = config.secondReader else { return self }
-        return with(other: { try reader.read($0) }, as: role, minimumConfidence: Float(config.secondReaderConfidence ?? 0))
+        return with(other: { try await reader.read($0) }, as: role, minimumConfidence: Float(config.secondReaderConfidence ?? 0))
     }
 
     /// The same recognizer with another reader put to work beside or in place of the system's. For trials.
