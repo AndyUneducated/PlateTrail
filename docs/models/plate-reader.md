@@ -30,6 +30,7 @@ In the whole pipeline, 25 clips at about 15 frames a second, every record checke
 | **Both readers agree, plates followed more loosely (app v0.7.0)** | 51 | 47 | 1 | 3 | 22 |
 | **PlateReader leads, the system's agrees on one frame of the five ("As many as possible", app v0.7.1)** | 93 | 82 | 3 | 8 | 36 |
 | The same, two frames of the five (not shipped) | 80 | 72 | 3 | 5 | 32 |
+| The same, three frames of the five (not shipped) | 76 | 70 | 2 | 4 | 30 |
 | PlateReader alone, 0.9 on every character (not shipped) | 113 | 93 | 5 | 15 | 43 |
 
 On 112 photographed North American plates, agreement on every frame records 84 right and none wrong (82 and 2 before); the reader leading records 95 and none wrong (92 and 7 for the old "As many as possible").

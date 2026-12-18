@@ -916,11 +916,12 @@ Steady misses 39 of 62 readable plates because every counted frame needs the sys
 | | Records | Right | Wrong | Not judged | Of 62 readable | Photographs: right / wrong of 112 |
 |---|---|---|---|---|---|---|
 | Both agree on every frame (Steady, v0.7.0) | 51 | 47 | 1 | 3 | 22 | 84 / 0 |
+| PlateReader leads, N = 3 | 76 | 70 | 2 | 4 | 30 | 93 / 0 |
 | PlateReader leads, N = 2 | 80 | 72 | 3 | 5 | 32 | 94 / 0 |
 | **PlateReader leads, N = 1 ("As many as possible" from v0.7.1)** | 93 | 82 | 3 | 8 | 36 | 95 / 0 |
 | PlateReader alone (section 18) | 113 | 93 | 5 | 15 | 43 | 90 / 3 |
 
-- **Not for Steady.** Both leads add the same two wrong records, `8MQB188` for `8MOB188` and `NM2MIG` for Missouri's `NM2M1G`; the system's recogniser made the same mistake on two frames or more, so a second endorsement buys nothing. Three wrong in 85 judged is 3.5%, against one in 48.
+- **Not for Steady.** Both leads add the same two wrong records, `8MQB188` for `8MOB188` and `NM2MIG` for Missouri's `NM2M1G`; the system's recogniser made the same mistake on two frames or more, so a second endorsement buys nothing. Three wrong in 85 judged is 3.5%, against one in 48. With N = 3 the Missouri plate goes and `8MQB188` stays: 70 right for Steady's 47, two wrong for one (2.8% of 72 judged against 2.1% of 48). In the saved picture that plate's third character could be either letter, so the second "wrong" may not be one. Left as a choice for the owner; Steady is unchanged.
 - **For "As many as possible", clearly.** That mode read each region once with the system's recogniser, small plates included, and recorded 92 of the 112 photographed plates with 7 wrong. The lead records 95 with none wrong, and on the clips misses 25 of the 62 readable plates (40%) where Steady misses 39. The mode now uses it, with five agreeing frames instead of three and the same 100-pixel floor as Steady; without the model in the app it falls back to what it was.
 - **The frame rate with many plates in view was not improved.** Two things were tried on the Mac: PlateReader first, with the system's recogniser called only when PlateReader is at least 0.4 (or 0.6) sure of every character; and at most four reads a frame, regions taking turns. The cap lost four right records of 47, because most regions on a road are not plates and the plates queue behind them. The floor alone lost one (`OASISPA`, a personalised plate the reader is unsure of) and the busiest clip took 65 and 70 ms a frame with and without it, run side by side: no gain to weigh against the loss. The Mac does not show the phone's slow-down (its busiest clip averages under two reads a frame), so this needs measuring on the phone, not here.
 
