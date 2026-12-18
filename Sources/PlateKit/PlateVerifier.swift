@@ -34,14 +34,23 @@ public struct PlateVerifier: Sendable {
 
     /// How much the model takes the cut-out for a plate, 0...1.
     public func plateConfidence(_ crop: CGImage) async throws -> Float {
-        var request = CoreMLRequest(model: container)
-        request.cropAndScaleAction = .scaleToFill
-        for observation in try await request.perform(on: crop) {
-            if let classification = observation as? ClassificationObservation, classification.identifier == Self.plateLabel {
-                return classification.confidence
+        // Waiting for a turn and being asked are noted apart: six waiting is ordinary, six being asked is not.
+        let waiting = StallRecorder.enter("verifier, waiting and asked")
+        defer { StallRecorder.leave("verifier, waiting and asked", waiting) }
+        let container = self.container
+        // One request at a time: see `Turnstile`.
+        return try await Turnstile.cutOutModels.alone {
+            let asking = StallRecorder.enter("verifier")
+            defer { StallRecorder.leave("verifier", asking) }
+            var request = CoreMLRequest(model: container)
+            request.cropAndScaleAction = .scaleToFill
+            for observation in try await request.perform(on: crop) {
+                if let classification = observation as? ClassificationObservation, classification.identifier == Self.plateLabel {
+                    return classification.confidence
+                }
             }
+            return 0
         }
-        return 0
     }
 
     public func isPlate(_ crop: CGImage) async throws -> Bool {

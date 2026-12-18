@@ -260,7 +260,22 @@ final class RecognitionSession {
             let everyFrame = ProcessInfo.processInfo.arguments.contains("-videoEveryFrame")
             var lastConditionCheck = -10.0
             var failuresInARow = 0
+            // A record of where the time goes and, should the app stop moving, of where it stopped (see StallRecorder).
+            // The main thread's beat comes from a timer on its own queue: a task would need one of the shared threads
+            // to wake it, and would fall silent with them while the main thread was free.
+            StallRecorder.begin()
+            StallRecorder.watch(["frame loop", "main thread"], file: URL.cachesDirectory.appending(path: "stall.txt"))
+            let pulse = DispatchSource.makeTimerSource(queue: .main)
+            pulse.schedule(deadline: .now(), repeating: .milliseconds(250))
+            pulse.setEventHandler { StallRecorder.beat("main thread") }
+            pulse.resume()
+            defer {
+                pulse.cancel()
+                StallRecorder.stopWatching()
+                try? StallRecorder.report().write(to: URL.cachesDirectory.appending(path: "steps.txt"), atomically: true, encoding: .utf8)
+            }
             for try await frame in source.frames() {
+                StallRecorder.beat("frame loop")
                 if Task.isCancelled { break }
                 if paced {
                     // A file plays at its own speed, like the camera would. Tests ask for every frame instead,
@@ -283,12 +298,16 @@ final class RecognitionSession {
                 }
                 if frame.time - lastConditionCheck >= 2 {
                     lastConditionCheck = frame.time
+                    let measuring = StallRecorder.enter("conditions")
                     let conditions = await FrameConditions.measure(frame)
+                    StallRecorder.leave("conditions", measuring)
                     tooDark = conditions.isDark
                     lensSmudged = conditions.isSmudged
                 }
                 let events: [PipelineEvent<ConfirmedPlate>]
                 do {
+                    let processing = StallRecorder.enter("pipeline")
+                    defer { StallRecorder.leave("pipeline", processing) }
                     events = try await pipeline.process(frame)
                     failuresInARow = 0
                 } catch is CancellationError {
@@ -299,7 +318,9 @@ final class RecognitionSession {
                     if failuresInARow >= 30 { throw error }
                     continue
                 }
+                let applying = StallRecorder.enter("apply")
                 await apply(events, frame: frame, trip: trip)
+                StallRecorder.leave("apply", applying)
                 let stats = await pipeline.lastStats
                 let now = ContinuousClock.now
                 if let last = lastFrameInstant {

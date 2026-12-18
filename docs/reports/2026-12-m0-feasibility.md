@@ -927,6 +927,10 @@ Steady misses 39 of 62 readable plates because every counted frame needs the sys
 
 **Later the same day: Steady takes N = 3.** Shown the table, the owner chose three endorsements for Steady and "Confirmed only": 70 right records for 47 and two wrong for one, the added one being `8MQB188`, where the picture does not settle O or Q. Of the 62 readable plates in the eight unseen clips, 30 are now recorded rightly, one wrongly and 31 missed (50%, from 63%). Not run on the phone yet.
 
+**The freeze (2026-12-18).** v0.7.2 stopped dead on the phone about two seconds into every trip. It had passed every test on the Mac and in the simulator, and was released without being run on the phone. Two guesses at the cause were wrong (the progress outline; the plate reader's blocking call). What settled it was a record the app keeps of which step is under way, read back from the phone after a freeze: six verifier requests open, none finished, nothing else moving. Agreement on every frame had asked the verifier only after the system's recogniser had read a number, so rarely for two plates at once; the lead asks it first, for every plate in view. The phone has six cores and Swift's tasks share six threads. The verifier now takes one request at a time, as do the two other models run the same way. Not explained: why six such requests at once never return; only that they do not, and that one at a time does.
+
+Lessons: a rule that changes the order of the steps changes how many run at once, which no accuracy figure shows; nothing is released before it has run on the phone; and a stall is diagnosed from a record, not from a guess.
+
 ## 20. Next
 
 - **Time per frame on the phone with many plates in view**: ten frames a second with ten to twenty plates. Measure where the time goes on the device before changing anything else.

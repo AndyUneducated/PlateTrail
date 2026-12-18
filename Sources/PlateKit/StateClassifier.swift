@@ -24,9 +24,13 @@ public struct StateClassifier: Sendable {
 
     /// The most likely state for a flattened plate, however unsure.
     public func guess(_ plate: CGImage) async throws -> Guess? {
-        var request = CoreMLRequest(model: container)
-        request.cropAndScaleAction = .scaleToFill
-        let ranked = try await request.perform(on: plate).compactMap { $0 as? ClassificationObservation }.sorted { $0.confidence > $1.confidence }
+        let container = self.container
+        // One request at a time: see `Turnstile`.
+        let ranked = try await Turnstile.cutOutModels.alone {
+            var request = CoreMLRequest(model: container)
+            request.cropAndScaleAction = .scaleToFill
+            return try await request.perform(on: plate).compactMap { $0 as? ClassificationObservation }.sorted { $0.confidence > $1.confidence }
+        }
         guard let best = ranked.first else { return nil }
         return Guess(code: best.identifier, confidence: best.confidence, margin: best.confidence - (ranked.dropFirst().first?.confidence ?? 0))
     }

@@ -2,6 +2,9 @@
 
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
+## 2026-12-18
+- Fix: v0.7.2 froze on the phone two seconds into a trip. With the reader leading, the verifier is asked first, for every plate in view at once; six requests at once (the phone has six cores) never came back. The verifier now takes one request at a time. Found from a record the app writes of which step is under way; the same record now gives time per step. [v0.7.3]
+
 ## 2026-12-17
 - Steady and "Confirmed only": PlateReader leads here too, with three of the five frames read the same by the system's recogniser. 25 clips: 70 right records, 2 wrong, 4 not judged (47, 1, 3 with agreement on every frame). 112 photographs: 93 right, none wrong (84). Chosen by the owner knowing it adds one wrong record, `8MQB188`, on a plate whose picture does not settle O or Q. [v0.7.2]
 - "As many as possible" mode: PlateReader leads (0.9 on every character), five frames agree, the system's recogniser has read the same number at least once; plates under 100 pixels are no longer read. 25 clips: 82 right records, 3 wrong, 8 not judged (Steady: 47, 1, 3). 112 photographs: 95 right, none wrong (92 and 7 before). [v0.7.1]

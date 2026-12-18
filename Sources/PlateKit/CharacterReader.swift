@@ -34,13 +34,17 @@ public struct CharacterReader: Sendable {
     }
 
     public func read(_ crop: CGImage) async throws -> Reading? {
-        var request = CoreMLRequest(model: container)
-        request.cropAndScaleAction = .scaleToFill
-        let found: [Character] = try await request.perform(on: crop).compactMap { observation in
-            guard let object = observation as? RecognizedObjectObservation, let label = object.labels.first,
-                  label.confidence >= minimumConfidence else { return nil }
-            let box = object.boundingBox.cgRect
-            return Character(label: label.identifier, box: CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height), confidence: label.confidence)
+        let container = self.container, minimumConfidence = self.minimumConfidence
+        // One request at a time: see `Turnstile`.
+        let found: [Character] = try await Turnstile.cutOutModels.alone {
+            var request = CoreMLRequest(model: container)
+            request.cropAndScaleAction = .scaleToFill
+            return try await request.perform(on: crop).compactMap { observation in
+                guard let object = observation as? RecognizedObjectObservation, let label = object.labels.first,
+                      label.confidence >= minimumConfidence else { return nil }
+                let box = object.boundingBox.cgRect
+                return Character(label: label.identifier, box: CGRect(x: box.minX, y: 1 - box.maxY, width: box.width, height: box.height), confidence: label.confidence)
+            }
         }
         return Self.assemble(found)
     }

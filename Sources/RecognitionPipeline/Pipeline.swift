@@ -104,7 +104,15 @@ where Votes.Reading == Recognizer.Content {
     public func process(_ frame: Frame) async throws -> [PipelineEvent<Votes.Result>] {
         let clock = ContinuousClock()
         let started = clock.now
-        let regions = try await detector.detect(in: frame)
+        let finding = StallRecorder.enter("find")
+        let regions: [Region]
+        do {
+            regions = try await detector.detect(in: frame)
+            StallRecorder.leave("find", finding)
+        } catch {
+            StallRecorder.leave("find", finding)
+            throw error
+        }
         let detected = clock.now
         let (matched, lost) = tracker.update(with: regions, at: frame.time)
         let ordered = matched.sorted { $0.quad.boundingBox.width > $1.quad.boundingBox.width }
@@ -135,6 +143,8 @@ where Votes.Reading == Recognizer.Content {
         // Read them all at once.
         let recognizer = self.recognizer
         var readings: [TrackID: Attempt<Recognizer.Content>] = [:]
+        let reading = StallRecorder.enter("read all")
+        defer { StallRecorder.leave("read all", reading) }
         try await withThrowingTaskGroup(of: (TrackID, Attempt<Recognizer.Content>).self) { group in
             for track in toRead {
                 group.addTask {

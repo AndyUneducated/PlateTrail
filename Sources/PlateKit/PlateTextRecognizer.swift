@@ -88,7 +88,10 @@ public struct PlateTextRecognizer: ContentRecognizer {
             let box = region.quad.boundingBox
             guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return .nothing }
         }
-        guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { return .nothing }
+        let flattening = StallRecorder.enter("flatten")
+        let flat = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight)
+        StallRecorder.leave("flatten", flattening)
+        guard let crop = flat else { return .nothing }
         if let other, otherRole == .lead {
             if let verifier {
                 guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else { return .nothing }
@@ -249,6 +252,8 @@ public struct PlateTextRecognizer: ContentRecognizer {
         request.recognitionLanguages = [Locale.Language(identifier: "en-US")]
         request.minimumTextHeightFraction = Float(config.minimumTextHeightRatio) * 0.5
 
+        let recognising = StallRecorder.enter("system text")
+        defer { StallRecorder.leave("system text", recognising) }
         let observations = try await request.perform(on: crop)
         // The plate number is the tallest line. State names and slogans are much smaller.
         guard let main = observations.max(by: { $0.boundingBox.height < $1.boundingBox.height }),

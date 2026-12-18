@@ -1,4 +1,5 @@
 import CoreGraphics
+import RecognitionPipeline
 import CoreML
 import CoreVideo
 import Foundation
@@ -30,9 +31,12 @@ public struct PlateNumberReader: Sendable {
 
     /// The number on a flattened plate and the probability of its least certain character. Nil when no slot holds a character.
     ///
-    /// Asynchronous on purpose. When the reader leads, every plate in view is read in every frame, several at once;
-    /// the blocking call held one of the few threads Swift's tasks share for each of them, and the phone's screen froze.
+    /// Asynchronous on purpose: when the reader leads, every plate in view is read in every frame, several at once,
+    /// and this form does not hold one of the few threads Swift's tasks share. (It was not what froze the phone in
+    /// December 2026; that was the verifier. See `Turnstile`.)
     public func read(_ crop: CGImage) async throws -> (text: String, confidence: Float)? {
+        let reading = StallRecorder.enter("plate reader")
+        defer { StallRecorder.leave("plate reader", reading) }
         guard let pixels = Self.pixelBuffer(from: crop) else { return nil }
         let input = try MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: pixels)])
         let output = try await box.model.prediction(from: input, options: MLPredictionOptions())
