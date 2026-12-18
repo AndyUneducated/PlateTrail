@@ -27,15 +27,23 @@ public struct PlateVoter: Aggregator {
     /// Older readings are dropped beyond this many, so a bad start can be outvoted.
     public static let window = 30
 
+    /// Of the readings that settle a plate, at least this many must be endorsed (see `PlateRead.endorsed`) and read
+    /// exactly what is settled. 0 asks for none.
+    public let minimumEndorsed: Int
+
     private var readings: [PlateRead] = []
 
     public init() {
         minimumReadings = Self.minimumReadings
+        minimumEndorsed = 0
     }
 
-    /// - Parameter minimumReadings: how many agreeing frames settle a plate. Fewer records sooner; more is safer.
-    public init(minimumReadings: Int) {
+    /// - Parameters:
+    ///   - minimumReadings: how many agreeing frames settle a plate. Fewer records sooner; more is safer.
+    ///   - minimumEndorsed: how many of them both readers must have agreed on.
+    public init(minimumReadings: Int, minimumEndorsed: Int = 0) {
         self.minimumReadings = max(1, minimumReadings)
+        self.minimumEndorsed = max(0, minimumEndorsed)
     }
 
     public mutating func add(_ reading: PlateRead) {
@@ -54,7 +62,8 @@ public struct PlateVoter: Aggregator {
         guard let tally = tally(), let last = readings.last,
               tally.count >= minimumReadings,
               tally.weakest >= Self.minimumAgreement,
-              Double(tally.count) / Double(readings.count) >= Self.minimumLengthShare
+              Double(tally.count) / Double(readings.count) >= Self.minimumLengthShare,
+              readings.filter({ $0.endorsed && $0.text == tally.text }).count >= minimumEndorsed
         else { return nil }
         return ConfirmedPlate(text: tally.text, confidence: tally.mean * Double(tally.ocr), quad: last.quad, readings: readings.count)
     }

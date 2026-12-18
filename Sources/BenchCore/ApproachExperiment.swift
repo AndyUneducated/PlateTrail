@@ -33,8 +33,9 @@ public enum ApproachExperiment {
             let nativePlateWidth = item.width / StillExperiment.textToPlateWidth
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
                 detector: AnyRegionDetector(try await makeDetector()), recognizer: try ExternalReader.applied(to: PlateTextRecognizer(config: config, agreeingWith: characters, verifiedBy: verifier)),
-                tracker: config.tracker, makeVotes: { PlateVoter(minimumReadings: minimumReadings) }, key: \.text)
+                tracker: config.tracker, makeVotes: { PlateVoter(minimumReadings: minimumReadings, minimumEndorsed: config.minimumEndorsedReadings ?? 0) }, key: \.text)
             await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
+            if let reads = config.maximumReadsPerFrame { await pipeline.setMaximumReadsPerFrame(reads) }
             await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
             var outcome = Outcome(file: item.file, confirmed: [], correct: false, wrong: false, widthAtConfirmation: nil, frames: 0, nothingToRead: item.text.isEmpty ? true : nil)
             let text = CGRect(x: item.x, y: item.y, width: item.width, height: item.height)

@@ -36,5 +36,7 @@ import Testing
         #expect(PlateConfig.forModel.secondReader == .agree)
         #expect(PlateConfig.forModel.trackCentreShift == 1.2)
         #expect(PlateConfig.forModelRelaxed.secondReader == nil)
+        #expect(PlateConfig.forModelLed.secondReader == .lead && PlateConfig.forModelLed.minimumEndorsedReadings == 1)
+        #expect(PlateConfig.forModelLed.minimumReadingWidth == PlateConfig.forModel.minimumReadingWidth)
     }
 }

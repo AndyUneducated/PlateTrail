@@ -167,7 +167,8 @@ Three sets of photographs, Steady mode unless said. "Wrong among records" is the
 | The same source enlarged, with 37 plate holders that carry no number | 112 | 73 | 2 | 37 | 4% (3 of 76) |
 | The same, with a plate too small to read no longer made to wait | 112 | 82 | 2 | 28 | 3.5% (3 of 85) |
 | **The same, with a second reader that must agree (what the app does now)** | 112 | 84 | 0 | 28 | **0%** (0 of 84) |
-| The same, "As many as possible" mode (reads small plates too) | 112 | 92 | 7 | 13 | 8% (8 of 100) |
+| The same, "As many as possible" mode before the plate reader (read small plates too) | 112 | 92 | 7 | 13 | 8% (8 of 100) |
+| **The same, "As many as possible" mode now: the plate reader leads, the system's recogniser has to agree once** | 112 | 95 | 0 | 17 | **0%** (0 of 95) |
 
 The third set is the one to go by: photographs the detector never saw, each plate read by eye, and blank plates, dealers' name plates and plates cut off by the picture's edge counted as things that must not be recorded.
 
@@ -182,7 +183,8 @@ The third set is the one to go by: photographs the detector never saw, each plat
 | Of those, the eight clips the verifier never saw: before | 20 | 16 | 0 | 3 | 1 |
 | The same eight: after | 17 | 16 | 0 | 0 | 1 |
 | All 25 at about 15 frames a second, before the second reader | 31 | 28 | 0 | 0 | 3 |
-| **All 25 at about 15 frames a second, as the app is now** | 51 | 47 | 1 | 0 | 3 |
+| **All 25 at about 15 frames a second, as the app is now (Steady)** | 51 | 47 | 1 | 0 | 3 |
+| **The same, "As many as possible" mode** | 93 | 82 | 3 | 0 | 8 |
 
 **What it misses.** In the eight clips the verifier never saw, 62 plates can be read by a person in their clearest view (100 pixels wide or more, each read by eye). At about 15 frames a second the app records 22 of them, one of them wrongly, and misses 39: **63%**, more than twice what the photographs say. Before the second reader it recorded 17 and missed 45.
 

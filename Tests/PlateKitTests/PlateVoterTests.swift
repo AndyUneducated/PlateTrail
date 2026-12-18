@@ -63,4 +63,34 @@ private func read(_ text: String, _ confidence: Float = 1) -> PlateRead { PlateR
     @Test func emptyVoterHasNoProgress() {
         #expect(PlateVoter().progress == 0 && PlateVoter().result == nil)
     }
+
+    private func reading(_ text: String, endorsed: Bool) -> PlateRead {
+        PlateRead(text: text, confidence: 1, quad: Quad(rect: CGRect(x: 0.4, y: 0.4, width: 0.1, height: 0.05)), endorsed: endorsed)
+    }
+
+    /// Five readings by the plate reader alone do not settle a plate that needs two endorsed ones; they do once the
+    /// system's recogniser has read the same number twice.
+    @Test func unendorsedReadingsWaitForEndorsedOnes() {
+        var voter = PlateVoter(minimumReadings: 5, minimumEndorsed: 2)
+        for _ in 0..<6 { voter.add(reading("7ABC123", endorsed: false)) }
+        #expect(voter.result == nil)
+        voter.add(reading("7ABC123", endorsed: true))
+        #expect(voter.result == nil)
+        voter.add(reading("7ABC123", endorsed: true))
+        #expect(voter.result?.text == "7ABC123")
+    }
+
+    /// An endorsed reading of some other number does not count for the number that wins the vote.
+    @Test func theEndorsedReadingMustBeOfTheSameNumber() {
+        var voter = PlateVoter(minimumReadings: 5, minimumEndorsed: 1)
+        voter.add(reading("7ABC128", endorsed: true))
+        for _ in 0..<8 { voter.add(reading("7ABC123", endorsed: false)) }
+        #expect(voter.result == nil)
+    }
+
+    @Test func withNoneAskedForEverythingIsAsBefore() {
+        var voter = PlateVoter(minimumReadings: 5)
+        for _ in 0..<5 { voter.add(reading("7ABC123", endorsed: false)) }
+        #expect(voter.result?.text == "7ABC123")
+    }
 }

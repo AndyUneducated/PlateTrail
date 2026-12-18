@@ -64,6 +64,16 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     public var secondReader: OtherReaderRole?
     /// The least the plate reader must give every character for its reading to count. Nil for no limit.
     public var secondReaderConfidence: Double?
+    /// With the plate reader leading (`secondReader == .lead`), how many of a plate's agreeing readings must also have
+    /// been read the same by the system's recogniser. Nil for none.
+    public var minimumEndorsedReadings: Int?
+    /// With both readers at work, the plate reader goes first because it is ten times cheaper, and the system's
+    /// recogniser is asked only when the plate reader gives every character at least this. Guard rails, signs and
+    /// plates too blurred to read mostly fall below it, so they cost one cheap reading instead of an expensive one.
+    /// Nil for the system's recogniser first, as it was.
+    public var secondReaderFloor: Double?
+    /// At most this many plates are read in one frame; the others take their turn in the next. Nil for the pipeline's 8.
+    public var maximumReadsPerFrame: Int?
     /// A detection continues a plate already being followed when their centres are within this many plate-widths
     /// (or their boxes overlap). Nil for the tracker's own 0.6. For trials at low frame rates, where a plate moves
     /// further between frames.
@@ -136,6 +146,18 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // reader's, and plates followed across twice the distance between frames, 48 and none wrongly.
         config.secondReader = .agree
         config.trackCentreShift = 1.2
+        return config
+    }()
+
+    /// "Most plates" when the plate reader is in the app: the plate reader's own reading counts when it is sure of every
+    /// character, and the system's recogniser has only to have read the same number once.
+    /// 25 driving clips at about 15 frames a second, every record checked against its picture: 82 recorded rightly and
+    /// 3 wrongly, against 47 and 1 when every frame needs both readers; 95 of 112 photographed plates and none wrongly.
+    public static let forModelLed: PlateConfig = {
+        var config = PlateConfig.forModel
+        config.secondReader = .lead
+        config.secondReaderConfidence = 0.9
+        config.minimumEndorsedReadings = 1
         return config
     }()
 

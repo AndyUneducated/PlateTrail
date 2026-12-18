@@ -121,9 +121,12 @@ extension Runner {
     public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil,
                                    pictures: URL? = nil, minimumPictureWidth: Double = 70) async throws -> PipelineRunResult {
         let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
-            detector: AnyRegionDetector(detector), recognizer: try ExternalReader.applied(to: PlateTextRecognizer(config: config, verifiedBy: verifier)), tracker: config.tracker, key: \.text)
+            detector: AnyRegionDetector(detector), recognizer: try ExternalReader.applied(to: PlateTextRecognizer(config: config, verifiedBy: verifier)), tracker: config.tracker,
+            makeVotes: { PlateVoter(minimumReadings: PlateVoter.minimumReadings, minimumEndorsed: config.minimumEndorsedReadings ?? 0) }, key: \.text)
         await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
+        if let reads = config.maximumReadsPerFrame { await pipeline.setMaximumReadsPerFrame(reads) }
         await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
+        var detectTotal = 0.0, readTotal = 0.0, regionTotal = 0, readCount = 0
         var confirmations: [Confirmation] = []
         var frames = 0, settledTracks = Set<TrackID>()
         struct Open { var first: Double, last: Double, frames: Int, width: Double, image: CGImage? }
@@ -155,6 +158,8 @@ extension Runner {
         for try await frame in VideoFileSource(url: video, stride: stride).frames() {
             let started = clock.now
             let events = try await pipeline.process(frame)
+            let stats = await pipeline.lastStats
+            detectTotal += stats.detectMilliseconds; readTotal += stats.readMilliseconds; regionTotal += stats.regions; readCount += stats.reads
             elapsed += clock.now - started
             for event in events {
                 switch event {
@@ -193,6 +198,11 @@ extension Runner {
             unsettled.append(UnsettledTrack(firstTime: track.first, lastTime: track.last, frames: track.frames, widthPixels: track.width, picture: nil))
         }
         let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
+        // PLATE_TIMINGS=1: where the time went, for comparing settings.
+        if ProcessInfo.processInfo.environment["PLATE_TIMINGS"] != nil, frames > 0 {
+            FileHandle.standardError.write(Data(String(format: "per frame: find %.1f ms, read %.1f ms, %.1f regions, %.1f reads\n",
+                                                       detectTotal / Double(frames), readTotal / Double(frames), Double(regionTotal) / Double(frames), Double(readCount) / Double(frames)).utf8))
+        }
         return PipelineRunResult(video: video.lastPathComponent, detector: detectorName, confirmations: confirmations, framesProcessed: frames,
                                  msPerFrame: frames == 0 ? 0 : seconds * 1000 / Double(frames), unsettledTracks: unsettled.count,
                                  unsettled: unsettled.sorted { $0.firstTime < $1.firstTime }, piecesFolded: partsDropped)

@@ -42,6 +42,9 @@ where Votes.Reading == Recognizer.Content {
     /// wait like any other failure. On by default: on driving footage, looking again at once recorded a third more
     /// plates and six wrong ones where there had been none. The regions that near-miss most are the ones misread.
     public var waitsAfterNearMisses = true
+    /// The frame in which each track was last read, so that turns can be taken.
+    private var lastLook: [TrackID: Int] = [:]
+    private var frameNumber = 0
     /// Good readings and near misses per track since it was first read.
     private var looks: [TrackID: (good: Int, poor: Int)] = [:]
     /// A track settles only while at least this share of its looks (good readings and near misses) were good readings.
@@ -108,15 +111,26 @@ where Votes.Reading == Recognizer.Content {
 
         // Decide what to read this frame. Something that keeps yielding nothing readable is probably not what
         // we are looking for: it is tried less and less often, so reading effort goes to the regions that pay off.
-        var toRead: [Track] = []
+        var due: [Track] = []
         for track in ordered where settled[track.id] == nil {
             let backoff = misses[track.id] ?? (0, 0)
             if backoff.wait > 0 {
                 misses[track.id] = (backoff.count, backoff.wait - 1)
-            } else if toRead.count < maximumReadsPerFrame {
-                toRead.append(track)
+            } else {
+                due.append(track)
             }
         }
+        // When more are due than one frame can read, the ones that have waited longest go first, and among those the
+        // largest. Largest first alone would read the same few every frame and never reach the rest.
+        frameNumber += 1
+        var toRead = due
+        if due.count > maximumReadsPerFrame {
+            toRead = Array(due.enumerated().sorted { a, b in
+                let la = lastLook[a.element.id] ?? 0, lb = lastLook[b.element.id] ?? 0
+                return la != lb ? la < lb : a.offset < b.offset
+            }.prefix(maximumReadsPerFrame).map(\.element))
+        }
+        for track in toRead { lastLook[track.id] = frameNumber }
 
         // Read them all at once.
         let recognizer = self.recognizer
@@ -178,6 +192,7 @@ where Votes.Reading == Recognizer.Content {
             settled[id] = nil
             misses[id] = nil
             looks[id] = nil
+            lastLook[id] = nil
             events.append(.lost(id))
         }
         return events
@@ -194,6 +209,7 @@ where Votes.Reading == Recognizer.Content {
         settled.removeAll()
         misses.removeAll()
         looks.removeAll()
+        lastLook.removeAll()
         seenKeys.removeAll()
     }
 }

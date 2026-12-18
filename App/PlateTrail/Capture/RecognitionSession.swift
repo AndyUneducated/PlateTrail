@@ -215,10 +215,13 @@ final class RecognitionSession {
 
             let mode = settings.mode
             self.mode = mode
-            let (detector, found, config) = await Self.makeDetector(relaxed: mode == .most)
+            let (detector, found, plain) = await Self.makeDetector(relaxed: mode == .most)
             // The name says whether the second look is at work; it is shown with the performance figures and kept with the trip.
             let verifier = found == RectangleRegionDetector.identifier ? nil : await Self.makeVerifier()
             let reader = found == RectangleRegionDetector.identifier ? nil : await Self.makeReader()
+            // "Most plates" lets the plate reader lead when the app has it; without it, the older quick way of reading.
+            let led = mode == .most && reader != nil
+            let config = led ? PlateConfig.forModelLed : plain
             let name = (verifier == nil ? found : found + "+verifier") + (reader != nil && config.secondReader != nil ? "+reader" : "")
             // Ending the trip while it was still starting: stop here, before anything is opened.
             try Task.checkCancellation()
@@ -226,11 +229,11 @@ final class RecognitionSession {
             basicDetection = found == RectangleRegionDetector.identifier
             readingConfig = config
             // A test hook: never confirm live, so every plate has to go the long way round, through its pictures.
-            let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : mode.agreeingFrames
+            let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : led ? 5 : mode.agreeingFrames
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
                 detector: detector, recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier).reading(with: reader),
                 tracker: config.tracker,
-                makeVotes: { PlateVoter(minimumReadings: frames) }, key: \.text)
+                makeVotes: { PlateVoter(minimumReadings: frames, minimumEndorsed: config.minimumEndorsedReadings ?? 0) }, key: \.text)
             await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
             await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
             let trip = try await store.startTrip(detector: name)
@@ -240,7 +243,8 @@ final class RecognitionSession {
                 return
             }
             tripID = trip
-            await pipeline.setMaximumReadsPerFrame(Self.readsPerFrame)
+            let readsPerFrame = config.maximumReadsPerFrame ?? Self.readsPerFrame
+            await pipeline.setMaximumReadsPerFrame(readsPerFrame)
             pipelineForget = { [pipeline] key in await pipeline.forget(key) }
             startedAt = .now
             if !ProcessInfo.processInfo.arguments.contains("-noLocation") { location.start() }
@@ -270,7 +274,7 @@ final class RecognitionSession {
                 let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
                 if hot != thermalThrottled {
                     thermalThrottled = hot
-                    await pipeline.setMaximumReadsPerFrame(hot ? 1 : Self.readsPerFrame)
+                    await pipeline.setMaximumReadsPerFrame(hot ? 1 : readsPerFrame)
                 }
                 if frame.time - lastConditionCheck >= 2 {
                     lastConditionCheck = frame.time

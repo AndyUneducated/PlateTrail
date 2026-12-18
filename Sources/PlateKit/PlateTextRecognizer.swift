@@ -9,11 +9,15 @@ public struct PlateRead: Sendable, Equatable {
     public let text: String
     public let confidence: Float
     public let quad: Quad
+    /// False when only the plate reader stands behind this reading: the system's recogniser read something else or
+    /// nothing. Such readings count towards a plate only once enough endorsed ones say the same.
+    public let endorsed: Bool
 
-    public init(text: String, confidence: Float, quad: Quad) {
+    public init(text: String, confidence: Float, quad: Quad, endorsed: Bool = true) {
         self.text = text
         self.confidence = confidence
         self.quad = quad
+        self.endorsed = endorsed
     }
 }
 
@@ -28,6 +32,9 @@ public enum OtherReaderRole: String, Sendable, Codable {
     /// The system's first reading counts only when the other reader reads the same number. The frame's second and
     /// third readings by the system are not taken.
     case agree
+    /// The other reader's reading counts when it is sure enough, and is marked as endorsed when the system's
+    /// recogniser reads the same number. How many endorsed readings a plate needs is the voter's business.
+    case lead
 }
 
 /// Reads the main line of text inside a plate-shaped region.
@@ -82,6 +89,17 @@ public struct PlateTextRecognizer: ContentRecognizer {
             guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return .nothing }
         }
         guard let crop = PerspectiveCropper.crop(region.quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { return .nothing }
+        if let other, otherRole == .lead {
+            if let verifier {
+                guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else { return .nothing }
+            }
+            guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { return .nothing }
+            if let first = try await read(crop), first.text == text {
+                return .read(PlateRead(text: text, confidence: min(first.confidence, theirs.confidence), quad: region.quad))
+            }
+            guard theirs.confidence >= otherMinimumConfidence else { return .nearly }
+            return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad, endorsed: false))
+        }
         if let other, otherRole == .instead {
             // The other reader always offers something, so what keeps a guard rail out is the verifier, asked first.
             if let verifier {
@@ -91,6 +109,12 @@ public struct PlateTextRecognizer: ContentRecognizer {
             guard theirs.confidence >= otherMinimumConfidence else { return .nearly }
             return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad))
         }
+        // The cheap reader first, when the settings say so: what it is unsure of is not worth the expensive one's time.
+        var theirs: (text: String, confidence: Float)?
+        if let other, let floor = config.secondReaderFloor {
+            guard let early = try await other(crop), early.confidence >= Float(floor), USPlateValidator.normalize(early.text, config: config) != nil else { return .nothing }
+            theirs = early
+        }
         guard let first = try await read(crop) else { return .nothing }
         // Asked only once the text passes for a plate number, so most frames never pay for it.
         if let verifier {
@@ -98,7 +122,8 @@ public struct PlateTextRecognizer: ContentRecognizer {
                   try await verifier.isPlate(look) else { return .nothing }
         }
         if let other {
-            guard let theirs = try await other(crop), theirs.confidence >= otherMinimumConfidence,
+            if theirs == nil { theirs = try await other(crop) }
+            guard let theirs, theirs.confidence >= otherMinimumConfidence,
                   USPlateValidator.normalize(theirs.text, config: config) == first.text else { return .nearly }
             return .read(PlateRead(text: first.text, confidence: min(first.confidence, theirs.confidence), quad: region.quad))
         }

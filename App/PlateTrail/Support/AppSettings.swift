@@ -84,7 +84,7 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .steady: "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by two readers that work differently: the phone's own text recognition, and a reader made only for plates. A frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
         case .confirmedOnly: "A plate is not read until it is large enough in the picture. Then each frame is read by two readers that work differently, and a frame counts only when both give the same number. The plate is recorded after five such frames agree on every character.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
-        case .most: "Every plate is read as soon as it is found, however small, once per frame instead of three times, and is recorded after three frames agree instead of five. That is quicker and records more plates.\n\nThe cost: with fewer checks, a character is sometimes wrong, such as an 8 recorded as a B. In testing about eight in a hundred records were wrong, against four in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
+        case .most: "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition has read the same number at least once.\n\nThat is quicker, and on driving video it recorded about seven plates for every four that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as a 1 recorded as an I. In testing about four in a hundred records were wrong, against two in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
         }
     }
 
@@ -111,7 +111,8 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     enum Measured {
         // Steady: 47 of 48 judged records right on 25 driving clips (84 of 84 on the photographs); 84 of 112 photographed plates recorded.
         static let steadyAccuracy = 98, steadyRecorded = 75
-        static let relaxedAccuracy = 92, relaxedRecorded = 82
+        // Most: 82 of 85 judged records right on the same clips (95 of 95 on the photographs); 95 of 112 photographed plates recorded.
+        static let relaxedAccuracy = 96, relaxedRecorded = 85
         static let plates = 112
     }
 
