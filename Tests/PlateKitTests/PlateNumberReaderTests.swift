@@ -1,5 +1,6 @@
 import CoreGraphics
 import RecognitionPipeline
+import Synchronization
 import Testing
 import TestSupport
 @testable import PlateKit
@@ -41,7 +42,11 @@ import TestSupport
         #expect(PlateConfig.forModelRelaxed.minimumEndorsedReadings == nil)
         #expect(PlateConfig.forModel.trackCentreShift == 1.2)
         #expect(PlateConfig.forModelRelaxed.secondReader == nil)
-        #expect(PlateConfig.forModelLed.secondReader == .lead && PlateConfig.forModelLed.minimumEndorsedReadings == 1)
+        #expect(PlateConfig.forModelLed.secondReader == .lead && PlateConfig.forModelLed.minimumEndorsedReadings == 0)
+        #expect(PlateConfig.forModelLed.doubtfulEndorsedReadings == 1 && PlateConfig.forModelLed.agreeingReadings == 3)
+        #expect(PlateConfig.forModelLed.unendorsedReadings == nil)
+        #expect(PlateConfig.forModel.unendorsedReadings == 12 && PlateConfig.forModel.agreeingReadings == 4)
+        #expect(PlateConfig.forModel.doubtfulEndorsedReadings == 3 && PlateConfig.forModel.systemPadding == 0.12)
         #expect(PlateConfig.forModelLed.minimumReadingWidth == PlateConfig.forModel.minimumReadingWidth)
     }
 
@@ -116,5 +121,34 @@ import TestSupport
     @Test func anEndorsementStartsTheCountAgain() async throws {
         let mixed = earlier(endorsed: 0, then: 5) + earlier(endorsed: 1, then: 2)
         #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: mixed)) == true)
+    }
+
+    // MARK: - Where no endorsement is needed, none is asked for
+
+    private func lenient(saying text: String) -> PlateTextRecognizer {
+        var config = PlateConfig.forModel
+        config.minimumEndorsedReadings = 0
+        config.doubtfulEndorsedReadings = 1
+        return PlateTextRecognizer(config: config).with(other: { _ in (text, 0.95) }, as: .lead, minimumConfidence: 0.9)
+    }
+
+    /// The picture is one the system's recogniser reads as 7ABC123, so an unendorsed 7ABC123 was never put to it.
+    @Test func aNumberThatNeedsNoEndorsementIsNotPutToTheSystems() async throws {
+        #expect(endorsed(try await lenient(saying: "7ABC123").attempt(plate, in: frame(), after: [])) == false)
+    }
+
+    /// A doubtful number still is, until it has the endorsement it needs. The stand-in reader calls the plate all digits
+    /// and the system's recogniser reads 7ABC123, so being asked shows as a reading that is not endorsed and being
+    /// spared would show the same; what differs is what the trace says happened.
+    @Test func aDoubtfulNumberIsStillPutToTheSystems() async throws {
+        let steps = Mutex<[String]>([])
+        let moment = 4242.5
+        PlateTrace.set { look in if look.time == moment, look.reader == "7572020" { steps.withLock { $0.append(look.step) } } }
+        defer { PlateTrace.set(nil) }
+        let scene = Frame(pixelBuffer: frame().pixelBuffer, time: moment)
+        _ = try await lenient(saying: "7572020").attempt(plate, in: scene, after: [])
+        let endorsedOnce = [PlateRead(text: "7572020", confidence: 0.95, quad: plate.quad)]
+        _ = try await lenient(saying: "7572020").attempt(plate, in: scene, after: endorsedOnce)
+        #expect(steps.withLock { $0 } == ["unendorsed", "spared"])
     }
 }

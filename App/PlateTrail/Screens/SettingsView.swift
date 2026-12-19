@@ -18,7 +18,7 @@ struct SettingsView: View {
                 ModePicker(selection: $settings.mode) { explaining = settings.mode }
                     .listRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
             } header: { Text("Recording plates") } footer: {
-                Text("Figures come from tests on \(RecognitionMode.Measured.plates) photographed plates and on driving clips; real roads will differ. Takes effect on the next trip.")
+                Text("Figures come from 25 driving clips in which a person could read \(RecognitionMode.Measured.plates) plates, replayed at fifteen frames a second. A phone on a real road will record fewer. Takes effect on the next trip.")
             }
             .listRowBackground(Color(theme.panel))
 

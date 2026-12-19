@@ -2,6 +2,14 @@
 
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
+## 2026-12-19
+Not released: these are in the code and wait for a run on the phone.
+- Measurement: answer sheets for all 25 clips, 134 plates a person can read where there were 62. Steady as released records 43% of them, "As many as possible" 51%. The [scoreboard](../SCOREBOARD.md) now leads.
+- Detector: on the frames between its full searches it still follows the plates it knows, with a budget of five looks a frame instead of eight. Replayed as the phone runs in traffic (ten frames a second), 56 of the 134 recorded where there were 32, for the same number of detector runs.
+- Steady and "Confirmed only": the system's recogniser is shown the plate with 12% of room on every side; four agreeing frames settle a plate instead of five; twelve readings that all say the same settle a plate that never gets its three endorsements; a doubtful number (all digits, or with an I, O or Q) settles only with the endorsements. 71 of 134 for 57, 2 wrong records in 88 for 2 in 72.
+- "As many as possible": three agreeing frames, no endorsement asked for except one for a doubtful number, and the system's recogniser not asked where none is needed. 88 of 134 for 68, 5 wrong records in 129 (3.9%) for 3 in 86; a third fewer calls to the system's recogniser.
+- Tried and not adopted for Steady: three agreeing frames (one more wrong record, nothing gained); a wait of at most two frames after a failed look (one plate, one wrong record, a third more time); reading from 80 pixels (three plates, one wrong record); asking the system's recogniser less after four failures running (same records, 8% fewer calls); counting its second to fifth offers as agreement (the right number is almost never among them).
+
 ## 2026-12-18
 - Fix: v0.7.2 froze on the phone two seconds into a trip. With the reader leading, the verifier is asked first, for every plate in view at once; six requests at once (the phone has six cores) never came back. The verifier now takes one request at a time. Found from a record the app writes of which step is under way; the same record now gives time per step. [v0.7.3]
 

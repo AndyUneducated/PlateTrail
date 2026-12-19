@@ -1,6 +1,6 @@
 # How PlateTrail recognises a plate, and how well
 
-*Revision 4 · 2026-12-17 · describes app v0.7.0*
+*Revision 5 · 2026-12-19 · describes the code after app v0.7.3 (not yet released)*
 
 This folder is the short account of the recognition system: what each part does, how good it is, what went wrong on the way and where the limits are. It is written to be read in ten minutes. The day-by-day record, with every experiment, is the [measurement report](../reports/2026-12-m0-feasibility.md).
 
@@ -25,17 +25,17 @@ flowchart LR
 
 ## Where it stands
 
-Steady mode, the default.
+One number leads: of the plates a person can read in driving footage, how many are recorded correctly. It is kept, with its red lines, on the [scoreboard](../SCOREBOARD.md).
 
-| Test | Recorded right | Recorded wrong | Missed |
-|---|---|---|---|
-| 112 North American plates in photographs | 93 | 0 | 19 (17%) |
-| 62 readable plates in eight unseen driving clips, at about 15 frames a second | 30 | 1 | 31 (50%) |
-| All 25 clips at about 15 frames a second: 76 records | 70 | 2 | not counted; 4 records could not be judged |
+| 134 readable plates in 25 driving clips | Steady | "As many as possible" |
+|---|---|---|
+| Recorded right, bench (15 frames a second, detector on every frame) | 71 (53%) | 88 (66%) |
+| Recorded right, replayed as the phone runs in traffic (10 frames a second) | 56 (42%) | 78 (58%) |
+| Wrong among judged records (bench) | 2 of 88 (2.3%) | 5 of 129 (3.9%) |
+| Red line for wrong records | 2% | 10% |
+| 112 plates in photographs: right, wrong | 99, 1 | 100, 1 |
 
-Before the plate reader (app v0.6.2) the same rows were 82 and 3 wrong records; 17, 0 and 45; and 28 right of 31 records.
-
-The target is that no more than 2% of records are wrong. Photographs now give none in 84 and the clips one in 48; that is at the target and far too few records to call it met.
+The release before (v0.7.3) gives 57 and 68 on the bench and 32 as the phone runs; before the plate reader (v0.6.2) Steady recorded 17 of the 62 plates then on the answer sheet.
 
 ## What matters most
 
@@ -45,15 +45,19 @@ The target is that no more than 2% of records are wrong. Photographs now give no
 4. **Photographs are not the road.** Photographs said a quarter to a third of plates are missed and 4% of records are wrong. The first real clips showed a miss rate more than twice that, and a kind of wrong record (signs, trucks) that photographs do not contain.
 5. **What looked like a bug was a trade.** A rule that makes a failing region wait was found to cost twelve readable plates. Removing it found nine more plates and six wrong numbers. See [reader.md](reader.md).
 6. **A replay is not a run.** Rules tried on logged readings looked better than they were, twice in one evening. Mixed frame rates between clips had made earlier figures incomparable too.
+7. **The second opinion was mostly silence.** Steady waited for the system's recogniser to agree three times. Logged look by look, it offered nothing at all on half the looks where the plate reader was sure; one plate was read rightly 54 times and never endorsed. Agreement between two readers is a strong check only on plates both can read.
+8. **The bench was kinder than the phone, and nobody had written down how.** Fifteen frames a second with the detector on every frame, against ten with the detector on every other. The same settings record 53% one way and 24% the other. A test has to state the conditions it stands in for.
+9. **Frame rate is recall.** 40% of readable plates at ten frames a second, 53% at fifteen, 66% at thirty. No rule tried this month is worth as much as five frames a second.
 
 ## Where the limits are now
 
 | Limit | What would move it |
 |---|---|
-| Three plates in four are missed on real footage, because too few clean frames are read while a plate is in view | Following plates better at the phone's frame rate; telling a plate that is misread from one that is merely blurred |
-| Agreement needs the system's recogniser to read the plate too, and it often cannot | Using the plate reader alone where a rule can check it (a state's letter and digit pattern); measured at twice as many plates again, with one record in twenty wrong |
-| Nothing has been filmed with the phone | A few 4K clips from the 2x lens. This is the largest unknown |
-| The test for wrong records is small | More held-out clips, each record checked by eye |
+| Nothing has been filmed with the phone, and the new settings have not run on it | Ten minutes of 4K from the phone, read by eye; one trip's timings from the new build. The largest unknown |
+| A third of the missed plates are large enough to read for under a second | Frame rate on the phone: the detector's runs and the system's recogniser are nearly all of each frame |
+| The plate reader counts a frame only when it is sure of every character, and counts whole readings | Adding its probabilities over a plate's frames, as the best published systems do. Not tried |
+| The wrong records left are single characters a state's pattern would settle (Missouri `AA0 A0A`) or that nobody can settle from the picture (O against Q) | Knowing the state before settling the number |
+| 134 plates is few, and all from other people's dash cameras | More clips read the same way |
 | A plate's state is known only when its name can be read | Road photographs per state, which no source found so far provides |
 
 ## How these pages are kept

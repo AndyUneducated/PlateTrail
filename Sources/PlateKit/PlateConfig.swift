@@ -174,16 +174,33 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         config.secondReaderConfidence = 0.9
         config.minimumEndorsedReadings = 3
         config.trackCentreShift = 1.2
+        // The night of 2026-12-18, with answer sheets for all 25 clips (134 plates a person can read). Every look was
+        // logged: where the plate reader was sure, the system's recogniser offered nothing at all on half the looks,
+        // so its three endorsements cannot be the only way in. Four things changed together, each tried in a whole run:
+        // it is shown the plate with room around it; four agreeing frames settle a plate instead of five; twelve
+        // readings that all say the same settle one that never gets its endorsements; and a number that is all digits
+        // or holds an I, O or Q is believed only with the endorsements. 71 of the 134 recorded where there were 57,
+        // and 2 wrong records in 88 judged, as before.
+        config.systemPadding = 0.12
+        config.systemHeight = 400
+        config.agreeingReadings = 4
+        config.unendorsedReadings = 12
+        config.doubtfulEndorsedReadings = 3
         return config
     }()
 
-    /// "Most plates" when the plate reader is in the app: the plate reader's own reading counts when it is sure of every
-    /// character, and the system's recogniser has only to have read the same number once.
-    /// 25 driving clips at about 15 frames a second, every record checked against its picture: 82 recorded rightly and
-    /// 3 wrongly, against 47 and 1 when every frame needs both readers; 95 of 112 photographed plates and none wrongly.
+    /// "Most plates" when the plate reader is in the app: three frames on which the plate reader is sure of every
+    /// character and reads the same settle a plate. The system's recogniser is asked only about doubtful numbers
+    /// (all digits, or with an I, O or Q), which need it to have read the same once.
+    /// 25 driving clips at about 15 frames a second, 134 plates a person can read: 88 recorded where one endorsement
+    /// for every number gave 68, with 5 wrong records in 129 judged (3.9%) where there were 3 in 86.
+    /// The mode's red line is one wrong record in ten.
     public static let forModelLed: PlateConfig = {
         var config = PlateConfig.forModel
-        config.minimumEndorsedReadings = 1
+        config.minimumEndorsedReadings = 0
+        config.agreeingReadings = 3
+        config.unendorsedReadings = nil
+        config.doubtfulEndorsedReadings = 1
         return config
     }()
 

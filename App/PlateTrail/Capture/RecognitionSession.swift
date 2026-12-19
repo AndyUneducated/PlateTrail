@@ -609,9 +609,13 @@ final class RecognitionSession {
         if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
             // Vehicles are in the lower three quarters of the picture; the sky is not searched.
-            // The detector runs on every other frame; in between, each plate's corners are found afresh inside its
-            // last box, which keeps up with the plate's movement at a fraction of the cost.
-            let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78), runEvery: 2)
+            // The whole search (a glance at everything, and a scan of a few tiles) runs on every other frame. On the
+            // frames in between, the plates already known are still followed, which is one or two small looks.
+            // Until v0.7.3 those frames repeated the last answer, and a plate read on them was read inside the box
+            // it had a frame ago. Replayed as the phone runs with plates all around (ten frames a second), that
+            // recorded 32 of 134 readable plates; following in between, 56. A budget of five looks a frame instead
+            // of eight pays for the following: the detector runs as often as it did.
+            let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78), runEvery: 2, runBudget: 5, followsBetween: true)
             // The model draws level boxes. Finding each plate's own corners inside its box lets a tilted plate be
             // flattened before it is read, and outlined as it really lies.
             return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", relaxed ? .forModelRelaxed : .forModel)

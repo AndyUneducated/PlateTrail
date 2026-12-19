@@ -82,9 +82,9 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     /// What actually happens, for the information button.
     var explanation: LocalizedStringKey {
         switch self {
-        case .steady: "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition, which works differently, has read the same number on three of them.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
-        case .confirmedOnly: "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition has read the same number on three of them.\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
-        case .most: "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded after five such frames agree, as long as the phone's own text recognition has read the same number at least once.\n\nThat is quicker, and on driving video it recorded about seven plates for every six that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as a 1 recorded as an I. In testing about four in a hundred records were wrong, against three in a hundred for Steady. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
+        case .steady: "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once four such frames agree and the phone's own text recognition, which works differently, has read the same number on three of them.\n\nThe phone's text recognition cannot read some plates at all. Those are recorded once twelve frames running say the same, unless the number is all digits or has an I, O or Q in it: those are the ones most often wrong, and they always need the second opinion.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
+        case .confirmedOnly: "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once four such frames agree and the phone's own text recognition has read the same number on three of them, or once twelve frames running say the same (not for a number that is all digits or has an I, O or Q in it).\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
+        case .most: "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once three such frames agree. A number that is all digits or has an I, O or Q in it must also have been read the same by the phone's own text recognition once.\n\nThat is quicker, and on driving video it recorded about five plates for every four that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as an X recorded as a W. In testing about four in a hundred records were wrong, against two in a hundred for Steady; this mode is held to no more than ten. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
         }
     }
 
@@ -97,8 +97,8 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
         }
     }
 
-    // The figures below come from playing 53 plates on vehicles, from street photographs, as approaching vehicles through the whole pipeline
-    // (see docs/reports). They are re-measured whenever the pipeline changes, and are kept here, in one place.
+    // The figures below are the scoreboard's (docs/SCOREBOARD.md): driving clips, every plate a person can read, every
+    // record checked against its picture. They are re-measured whenever the pipeline changes, and are kept here, in one place.
 
     /// Of the numbers recorded, the share that were right.
     var accuracyPercent: Int { self == .most ? Measured.relaxedAccuracy : Measured.steadyAccuracy }
@@ -109,11 +109,12 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     var speedLabel: LocalizedStringKey { self == .most ? "Quicker" : "Slower" }
 
     enum Measured {
-        // Steady: 70 of 72 judged records right on 25 driving clips (93 of 93 on the photographs); 93 of 112 photographed plates recorded.
-        static let steadyAccuracy = 97, steadyRecorded = 83
-        // Most: 82 of 85 judged records right on the same clips (95 of 95 on the photographs); 95 of 112 photographed plates recorded.
-        static let relaxedAccuracy = 96, relaxedRecorded = 85
-        static let plates = 112
+        // 25 driving clips at about 15 frames a second, in which a person can read 134 plates (docs/SCOREBOARD.md).
+        // Steady: 86 of 88 judged records right; 71 of the 134 recorded.
+        static let steadyAccuracy = 98, steadyRecorded = 53
+        // Most: 124 of 129 judged records right; 88 of the 134 recorded.
+        static let relaxedAccuracy = 96, relaxedRecorded = 66
+        static let plates = 134
     }
 
     var collectsPictures: Bool { self != .confirmedOnly }

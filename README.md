@@ -40,7 +40,7 @@ An iPhone app that reads licence plates from the live camera while you drive and
 ![Swift Package Manager](https://img.shields.io/badge/SwiftPM-package-F05138?logo=swift&logoColor=white)
 ![Mermaid](https://img.shields.io/badge/Mermaid-diagrams-FF3670?logo=mermaid&logoColor=white)
 
-> **North star:** of the plates a person could read in real driving footage, how many the app records correctly. Now **48%** in Steady mode (wrong records: 2.8%, red line 2%) and **58%** in "As many as possible" (3.5%, red line 10%). The [scoreboard](docs/SCOREBOARD.md) is kept at every release.
+> **North star:** of the plates a person could read in real driving footage, how many the app records correctly. In the code now, on 134 such plates: **53%** in Steady mode (wrong records 2.3%, red line 2%) and **66%** in "As many as possible" (3.9%, red line 10%); replayed as a phone runs in traffic, 42%. The released v0.7.3 gives 43%, 51% and 24%. The [scoreboard](docs/SCOREBOARD.md) is kept at every release.
 
 > **Status: pre-release.** The app runs on a phone and its pipeline is measured on photographs, but it has not yet been through a full road test. See [Accuracy](#accuracy) for what has and has not been shown.
 

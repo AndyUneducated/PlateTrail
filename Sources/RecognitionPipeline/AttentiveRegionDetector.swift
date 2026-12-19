@@ -25,7 +25,11 @@ enum TileRunner {
         TileRenderer.context.render(piece, to: buffer)
 
         var result: [Region] = []
-        for region in try await base.detect(in: Frame(pixelBuffer: buffer, time: frame.time)) {
+        // Counted one by one: how many times the detector runs is most of what finding costs.
+        let running = StallRecorder.enter("detector run")
+        let seen: [Region]
+        do { seen = try await base.detect(in: Frame(pixelBuffer: buffer, time: frame.time)); StallRecorder.leave("detector run", running) } catch { StallRecorder.leave("detector run", running); throw error }
+        for region in seen {
             let box = region.quad.boundingBox
             let edge: CGFloat = 0.012
             if let area,
@@ -79,6 +83,10 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         /// The detector runs on one frame in this many; on the others the last answer is repeated, which costs nothing.
         /// 1 runs it on every frame. Anything that refines regions afterwards still sees every frame.
         public var runEvery = 1
+        /// On the frames in between (see `runEvery`), still follow what is already known, and leave only the glance
+        /// and the scan for the full frames. A plate being read then has a fresh box on every frame for a run or two
+        /// of the detector, instead of the box it had a frame ago.
+        public var followsBetween = false
         /// Only this part of the frame is searched, normalized, top-left origin.
         public var regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         public init() {}
@@ -103,7 +111,8 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
 
     public func detect(in frame: Frame) async throws -> [Region] {
         defer { calls += 1 }
-        if settings.runEvery > 1, calls % settings.runEvery != 0 {
+        let between = settings.runEvery > 1 && calls % settings.runEvery != 0
+        if between, !settings.followsBetween {
             lastRunCount = 0
             return lastAnswer
         }
@@ -148,7 +157,7 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         }
 
         // 2. Glance at everything, shrunk.
-        if frameIndex % max(1, settings.glanceEvery) == 0 {
+        if !between, frameIndex % max(1, settings.glanceEvery) == 0 {
             let glance = TiledRegionDetector(base: base, tileSize: CGSize(width: settings.tile, height: settings.tile), overlap: 0.3,
                                              regionOfInterest: settings.regionOfInterest, shrink: settings.glanceShrink)
             for tile in glance.tiles(for: size) {
@@ -162,7 +171,7 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         // 3. Scan the next few full-size tiles.
         let grid = TiledRegionDetector(base: base, tileSize: CGSize(width: settings.tile, height: settings.tile), overlap: 0.3,
                                        regionOfInterest: settings.regionOfInterest).tiles(for: size)
-        if !grid.isEmpty {
+        if !between, !grid.isEmpty {
             let spare = settings.runBudget - runs
             for _ in 0..<min(max(settings.scanTilesPerFrame, spare), grid.count) {
                 let tile = grid[cursor % grid.count]
@@ -180,7 +189,7 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
             next.append(item)
         }
         known = next.sorted { $0.region.quad.boundingBox.width > $1.region.quad.boundingBox.width }
-        frameIndex += 1
+        if !between { frameIndex += 1 }
         lastRunCount = runs
         lastAnswer = found
         return found

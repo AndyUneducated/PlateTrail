@@ -113,8 +113,10 @@ public struct PlateTextRecognizer: ContentRecognizer {
             guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { trace("no reading"); return .nothing }
             // Only a reading that would count either way is spared the question, and the oldest reading is left out
             // because the voter drops it once this one is added.
-            if let needed = config.minimumEndorsedReadings, needed > 0, theirs.confidence >= otherMinimumConfidence,
-               earlier.suffix(PlateVoter.window - 1).count(where: { $0.endorsed && $0.text == text }) >= needed {
+            // A number that needs no endorsement at all is never put to the system's recogniser while the plate reader is sure of it.
+            if let asked = config.minimumEndorsedReadings, theirs.confidence >= otherMinimumConfidence,
+               earlier.suffix(PlateVoter.window - 1).count(where: { $0.endorsed && $0.text == text })
+                >= (config.doubtfulEndorsedReadings.map { PlateVoter.isDoubtful(text) ? max($0, asked) : asked } ?? asked) {
                 StallRecorder.leave("system text, spared", StallRecorder.enter("system text, spared"))
                 trace("spared", reader: (text, theirs.confidence))
                 return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad, endorsed: false))

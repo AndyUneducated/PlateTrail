@@ -1,6 +1,6 @@
 # The reader and its rules
 
-*Card revision 4 · 2026-12-17 · describes app v0.7.0*
+*Card revision 5 · 2026-12-19 · describes the code after app v0.7.3 (not yet released)*
 
 **Job.** Turn a marked region into a plate number, and decide when a number has been seen well enough to go into the trip's list.
 
@@ -12,19 +12,35 @@
 2. **Flatten.** The plate's four corners are found and the plate is straightened before reading.
 3. **First reading.** The tallest line of text must fill enough of the crop and pass for a plate number: 4 to 8 letters and digits, not a year, not a word of the road (`EXIT 12`, `CAUTION`, `22ND`).
 4. **Verifier.** See [verifier.md](verifier.md).
-5. **A second reader.** The [plate reader](plate-reader.md) reads the same crop, and its reading is the one that counts when it is sure of every character; whether the system's recogniser read the same is noted. Until v0.7.0, and still when that model is missing, the frame was instead read twice more by the system's recogniser from a wider and a narrower crop, and all three had to agree.
-6. **Agreement between frames.** Five readings of the same plate, each character agreed by four in five, settle it, provided the system's recogniser read the same number on three of them (one in "As many as possible" mode).
+5. **A second reader.** The [plate reader](plate-reader.md) reads the same crop, and its reading is the one that counts when it is sure of every character. The system's recogniser is then shown the plate with room around it and asked whether it reads the same; a reading it agrees with is *endorsed*. Without the plate-reader model the frame is instead read three times by the system's recogniser, and all three must agree.
+6. **Agreement between frames.** Steady: four readings of the same plate, each character agreed by four in five, settle it once three of them are endorsed, or once twelve readings in the window say exactly the same and nearly nothing else was read. "As many as possible": three readings, no endorsement. In both, a *doubtful* number (all digits, or with an I, O or Q) needs its endorsements whatever else: three in Steady, one in "As many as possible".
 7. **Joining.** A number that is one end of another number recorded within twenty seconds is taken for the same plate, half hidden.
 
 ## How good it is
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|
-| 112 North American plates in photographs, Steady | 93 | 0 | 19 |
-| The same, "As many as possible" (before verifier v3) | 92 | 7 | 13 |
-| 62 readable plates in eight unseen driving clips, about 15 frames a second | 30 | 1 | 31 |
+| 134 readable plates in 25 driving clips, bench, Steady | 71 | 1 misread; 2 of 88 judged records wrong | 62 |
+| The same, "As many as possible" | 88 | 3 misread; 5 of 129 | 43 |
+| 112 North American plates in photographs, Steady | 99 | 1 | 12 |
+| The same, "As many as possible" | 100 | 1 | 11 |
 
-## Where plates were lost before the second reader (eight clips, every frame, 38 plates missed)
+## Where plates are lost now (25 clips, Steady as released in v0.7.3, 77 plates not recorded)
+
+Every look at every plate was logged with what each reader made of it (`plate-bench run --trace`).
+
+| What happened | Plates |
+|---|---|
+| 100 pixels wide or more in fewer than 8 of the frames read | 25 |
+| Read right and surely five times or more; the system's recogniser did not agree three times | 21 |
+| Wide enough for 8 frames or more, looked at in fewer than half: made to wait after a failed look | 14 |
+| The plate reader read some other number most of the time | 10 |
+| Read right five times or more, never surely enough | 3 |
+| Right readings split between two tracks, or never read at all | 4 |
+
+The second row is what the twelve-in-a-row rule and the roomier crop are for; the first is frame rate, and four agreeing frames instead of five.
+
+## Where plates were lost before the second reader (eight clips, every frame, 38 plates missed; kept for the record)
 
 Each missed plate was followed frame by frame (`plate-bench why-video`).
 
@@ -51,6 +67,10 @@ Of all frames in which a missed plate was 100 pixels wide or more and its text w
 - **The 2% target was set against photographs.** On photographs about 4% of records are wrong. That number says little about a road: the first driving clips showed a kind of wrong record (signs) that photographs do not contain, and a miss rate twice as high.
 - **Frame rate matters, and not only for the reader.** The eight test clips give 24 right records at their full rate and 17 at 15 frames a second, with two wrong records at the full rate and none at 15.
 - Rules were loosened or dropped only when a test showed the cost: starting at 90 pixels instead of 100 added one right record and one wrong one, and was not adopted.
+
+- **Asked how often the second reader answers, not only how often it is right.** The system's recogniser endorsed 77 of 545 looks on which the plate reader was sure, read another number on 79, and on 274 offered nothing. A rule that waits for its agreement waits for ever on the plates it cannot see. Its later offers for a line were logged too and are no use: the right number is almost never among them.
+- **The numbers most often wrong can be named.** All digits (a sign, a telephone number) and anything with an I, O or Q: 8 right records and 5 wrong at thirty frames a second, where every other number gave 123 and 4. They now need the second opinion whatever else. The rule was written after seeing all 25 clips, so it has not been confirmed on anything.
+- **Most of what was tried to win plates back did not pay**: a shorter wait after a failed look, reading from 80 pixels, three agreeing frames in Steady. Each bought one to three plates for one wrong record. They are in the [changelog](CHANGELOG.md) so that they are not tried again by accident.
 
 ## A reader made for plates, tried on the bench
 

@@ -1,8 +1,8 @@
 # PlateReader
 
-*Card revision 3 · 2026-12-17 · describes the model shipped since app v0.7.0, leading in every mode since v0.7.2*
+*Card revision 4 · 2026-12-19 · describes the model shipped since app v0.7.0, leading in every mode since v0.7.2; its rules as in the code after v0.7.3*
 
-**Job.** Read the number on a flattened plate, as a second reader beside the system's text recognition. It leads: its own reading counts when it is sure of every character (0.9), and a plate is recorded after five such frames agree, provided the system's recogniser read the same number on three of them (Steady and "Confirmed only") or on one ("As many as possible"). In v0.7.0 and v0.7.1 Steady instead counted a frame only when both readers gave the same number.
+**Job.** Read the number on a flattened plate. It leads: its own reading counts when it is sure of every character (0.9). What settles a plate after that, and where the system's text recognition still has to agree, is in [reader.md](reader.md). In v0.7.0 and v0.7.1 Steady instead counted a frame only when both readers gave the same number; until v0.7.3 every plate needed the system's recogniser to agree on three frames (Steady) or one ("As many as possible").
 
 **What it is.** Not trained here. It is `cct-s-v2-global` from [fast-plate-ocr](https://github.com/ankandrew/fast-plate-ocr) by ankandrew, a small convolution-and-transformer network trained only on plates, converted from ONNX to Core ML without retraining (`Training/third-party/convert-plate-reader.py`). 5 MB. In: the crop stretched to 128 by 64 pixels. Out: ten character slots, each a probability over 36 characters and padding. Licence and provenance: [THIRD-PARTY-NOTICES.md](../../THIRD-PARTY-NOTICES.md).
 
@@ -44,10 +44,13 @@ On 112 photographed North American plates, agreement on every frame records 84 r
 - **Asking the cheap reader first did not pay on the Mac.** Reading with PlateReader first and calling the system's recogniser only when it was at least 0.4 sure of every character lost one right record (`OASISPA`, a personalised plate it is unsure of) and made no measurable difference to time per frame. Capping reads at four a frame lost four. Neither is in the app. The phone's slow-down with ten or more plates in view has not been reproduced on the Mac.
 - **Measured as a helper first.** The reader was run as a separate program beside the test bench for a night before any conversion or app code was written. Had it been no better, nothing would have needed undoing.
 
+- **Its own agreement with itself turned out to be worth something after all.** Alone on five frames it gets one record in twenty wrong. Asked for twelve frames that all say the same, and never believed alone on a number that is all digits or holds an I, O or Q, it added ten plates to Steady's 57 of 134 with no new wrong record (2026-12-19).
+
 ## Limits and what would improve it
 
 - Everything above is web footage. Nothing has been filmed with the phone.
-- Agreement still misses 40 of the 62 readable plates: the system's recogniser has to read the plate too, and often cannot.
-- Alone, the reader would record twice as many plates again. Its wrong records cluster where a state's pattern fixes letter or digit (Missouri `AA0 A0A`), which a rule could settle. Not done; "As many as possible" mode does not use it yet.
+- Its wrong records cluster where a state's pattern fixes letter or digit (Missouri `AA0 A0A`), which only knowing the state would settle.
+- Each frame is still judged alone: a frame on which it is 0.85 sure counts for nothing. Its ten slots of probabilities could be added up over a plate's frames instead; not tried.
+- There is no larger model in the same family to move to.
 - It also names the plate's country, which the app does not use.
 - The weights' licence rests on the author's statements, not on a licence file. If that changes, the model has to come out; the app then falls back to three readings by the system's recogniser, which is still in the code.

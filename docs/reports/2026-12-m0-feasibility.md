@@ -931,7 +931,99 @@ Steady misses 39 of 62 readable plates because every counted frame needs the sys
 
 Lessons: a rule that changes the order of the steps changes how many run at once, which no accuracy figure shows; nothing is released before it has run on the phone; and a stall is diagnosed from a record, not from a guess.
 
-## 20. Next
+## 20. A north star, a bigger ruler, and what the ruler showed (night of 2026-12-18 to 19)
+
+**The north star.** From now on one number leads: of the plates a person could read in real driving footage, how many the app records correctly. Each mode has a red line for wrong records, 2% for Steady and "Confirmed only", 10% for "As many as possible". They are kept on the [scoreboard](../SCOREBOARD.md).
+
+**The ruler.** Until tonight the answer sheet covered the eight held-out clips: 62 readable plates, twenty of them from one clip, one plate worth 1.6 points. The other seventeen clips now have one too, made the same way ([data.md](../models/data.md)): 846 followed things looked at, 72 readable plates. On all 134:
+
+| As the app is (v0.7.3), 15 frames a second | Readable | Recorded right | Misread | Missed | Wrong among judged records |
+|---|---|---|---|---|---|
+| Steady, the eight held-out clips | 62 | 30 (48%) | 1 | 31 | 1 of 39 |
+| Steady, the seventeen tuning clips | 72 | 27 (38%) | 1 | 44 | 1 of 33 |
+| **Steady, all 25** | 134 | **57 (43%)** | 2 | 75 | 2 of 72 (2.8%) |
+| **"As many as possible", all 25** | 134 | **68 (51%)** | 2 | 64 | 3 of 86 (3.5%) |
+
+So the figure quoted yesterday, 48%, was the kinder half. The seventeen clips are harder: more plates that are large for under a second.
+
+### Why plates are missed
+
+Every look at every plate was logged with what each reader made of it (`plate-bench run --trace`), in Steady mode, and each of the 77 plates not recorded was traced through its looks.
+
+| What happened to a missed plate | Plates |
+|---|---|
+| It was 100 pixels wide or more in fewer than 8 of the frames read | 25 |
+| The plate reader read it right and surely five times or more; the system's recogniser did not agree three times | 21 |
+| It was wide enough for 8 frames or more and was looked at in fewer than half of them, having been made to wait after a look that failed | 14 |
+| The plate reader read some other number most of the time | 10 |
+| Read right five times or more, never surely enough | 3 |
+| The right readings were split between two tracks, or no track ever read near it | 4 |
+
+- **The system's recogniser is not a second opinion on half the plates; it is silence.** Of 545 looks where the plate reader was sure, the system's recogniser endorsed 77, read another number on 79, offered something that did not pass for a number on 115, and offered nothing at all on 274. One Texas plate was read rightly and surely by the plate reader in 54 frames while the system's recogniser saw no text in any of them. Its first five offers were logged as well: the right number is almost never among the later ones, so counting those as agreement would gain nothing.
+- **Showing it the plate with room around it helps a little.** General text recognition does better with a margin; the plate reader wants none. With 12% added on every side, at 400 pixels high, two clips went from 8 of their 31 readable plates to 11, and the one misread they had (`XHZ543`) came right. With 25% it did no better.
+- **Most of the rest is time.** A third of the missed plates are readable for well under a second.
+
+### What others do
+
+A search of published work on reading plates in video ([Laroca et al. 2018](https://arxiv.org/abs/1802.09567), [Laroca et al. 2019](https://arxiv.org/abs/1909.01754), a 2025 comparison of ways to fuse five frames, the 2026 low-resolution competition) says the same thing in several ways: vote position by position over the frames of one vehicle, which this app's voter already does; the best entries add the readers' probabilities over the frames instead of counting whole readings; and fixed letter-or-digit patterns are used to settle `B` against `8` only where the layout is fixed, which American plates as a whole are not. Nobody publishes a rule for deciding when a track's reading may be trusted at a stated error rate; that has to be measured on one's own footage. fast-plate-ocr has no larger model than the one in the app. No openly licensed dash-camera footage of American plates with their numbers was found; the nearest thing is 222 still photographs in the OpenALPR benchmark (AGPL).
+
+### Trials
+
+Every row is a whole run of the pipeline over the 25 clips, each new record judged against its picture. Tuning clips were used to choose; the held-out eight to confirm.
+
+| Steady and "Confirmed only" | Recorded right, of 134 | Of the 62 held out | Wrong among judged records | Kept? |
+|---|---|---|---|---|
+| As the app is (v0.7.3) | 57 (43%) | 30 | 2 of 72 (2.8%) | |
+| + the system's recogniser sees the plate with room around it; twelve readings that all say the same settle a plate without its endorsements | 67 (50%) | 40 | 2 of 81 (2.5%) | yes |
+| + four agreeing frames instead of five | **71 (53%)** | 41 | 2 of 88 (2.3%) | **yes** |
+| + three agreeing frames | 71 | 41 | 3 of 90 (3.3%) | no: one more wrong, nothing gained |
+| + a failed look waits at most two frames instead of fifteen | 68 of 132 | 41 | 3 of 83 (3.6%) | no: one plate for one wrong record, and a third more time per frame |
+| + plates read from 80 pixels wide instead of 100 | 70 | 40 | 3 of 93 (3.2%) | no |
+| + the system's recogniser asked every fourth look after four failures running | 67 | 40 | 2 of 81 | no: the same records, 8% fewer calls |
+| + a number that is all digits or holds an I, O or Q needs the endorsements (below) | 71 (53%) | 41 | 2 of 88 (2.3%) | yes: nothing lost at 15 frames a second, and it holds the line where frames are plentiful |
+
+| "As many as possible" | Recorded right, of 134 | Of the 62 held out | Wrong among judged records | Kept? |
+|---|---|---|---|---|
+| As the app is (v0.7.3): five frames, the system's recogniser agreeing once | 68 (51%) | 36 | 3 of 86 (3.5%) | |
+| No endorsement asked for | 79 (59%) | 43 | 5 of 103 (4.9%) | |
+| + three agreeing frames | 88 (66%) | 45 | 7 of 131 (5.3%) | |
+| + doubtful numbers need one endorsement | **88 (66%)** | 45 | 5 of 129 (3.9%) | **yes** |
+| + the system's recogniser not asked where no endorsement is needed | 88 (66%) | 45 | 5 of 129 | yes: the same records, a third fewer calls to the slowest step |
+
+The photographs agree: of 112 North American plates Steady now records 99 rightly and one wrongly, where it recorded 93 and none; "As many as possible" 100 and one, where it recorded 95 and none. The wrong one is the same in both, a personalised plate, `GO2HAL`, recorded with a zero.
+
+**Doubtful numbers.** Replayed at 30 frames a second the twelve-in-a-row rule is met twice as easily, and the wrong records it lets in are of two kinds: numbers with an `I`, `O` or `Q` in them (`NM2MIG` and `RJIP7Z` for Missouri's `NM2M1G` and `RJ1P7Z`, `8MQB188`), and numbers that are all digits and not plates at all (`2200` from a sign, `7572020` from a telephone number on a wall). Numbers of those two kinds were 8 right records and 5 wrong; every other number, 123 right and 4 wrong. So they are believed only with the system's recogniser behind them: three endorsements in Steady, one in "As many as possible". The rule was written after looking at both halves of the clips, so nothing here confirms it; the next footage will.
+
+Not tried, and the first thing to try next: adding the plate reader's probabilities over a plate's frames instead of counting whole readings, which is what the best published systems do.
+
+### The bench is kinder than the phone
+
+Two differences between the test bench and the phone had been sitting in plain sight. The bench reads fifteen frames a second and runs the detector on every one, over the whole picture; the phone, with ten plates in view, manages about ten frames a second, runs the detector on every other, and searches the lower three quarters. The same settings replayed at different rates:
+
+| Steady, new rules, all 25 clips | Recorded right, of 134 | Wrong among judged records | Detector runs a frame |
+|---|---|---|---|
+| 30 frames a second, detector on every frame | 89 (66%) | 7 of 135 (5.2%; before the doubtful-number rule) | |
+| 15 frames a second, detector on every frame (the bench until now) | 71 (53%) | 2 of 88 | 8.9 |
+| 10 frames a second, detector on every frame | 54 (40%) | 2 of 59 | |
+| 10 frames a second, detector on every other frame, the app's part of the picture: **as the phone runs with plates all round it** | **32 (24%)** | 1 of 35 | 4.2 |
+| The same, as the app was (v0.7.3 rules) | 32 (24%) | 2 of 36 | 4.2 |
+
+Two things in that table matter more than everything in the trials above. Sixteen points lie between ten frames a second and fifteen, and thirteen more between fifteen and thirty. And the new rules, worth ten points on the bench, are worth nothing as the phone runs in traffic: when frames are that scarce, a plate is gone before any rule can be met.
+
+**Running the detector on every other frame was the expensive saving.** It was introduced in v0.6 to buy frame rate. On the frames in between, the detector repeated its last answer, so a plate was read inside the box it had a frame ago, a fifth of a second earlier at ten frames a second. A car alongside has moved out of that box. Following the plates already known on those frames as well, which is one or two small looks of the detector where the full search is eight, changes the picture:
+
+| 10 frames a second, the app's part of the picture | Recorded right, of 134 | Detector runs a frame |
+|---|---|---|
+| Detector on every other frame, last answer repeated in between (the app until v0.7.3) | 32 (24%) | 4.2 |
+| The same with a budget of five looks instead of eight | 33 (25%) | 3.2 |
+| **Known plates followed in between** | **56 (42%)** | 5.4 |
+| **Known plates followed in between, budget of five (the app from now)** | **56 (42%)** | 4.3 |
+
+The last row costs the detector what it cost before and records three plates for every two. It is in the app as of this commit, and it has not yet run on the phone.
+
+**Frame rate is recall.** This is now the largest single thing between the app and its north star, and it can only be measured on the phone.
+
+## 21. Next
 
 - **Time per frame on the phone with many plates in view**: ten frames a second with ten to twenty plates. Measure where the time goes on the device before changing anything else.
 - **Missouri and other fixed patterns** would settle `NM2MIG`; nothing settles `8MQB188` but a sharper picture.

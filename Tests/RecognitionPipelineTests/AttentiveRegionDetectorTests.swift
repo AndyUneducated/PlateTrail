@@ -193,3 +193,31 @@ private final class ManySquaresDetector: RegionDetector, @unchecked Sendable {
         #expect(skippedRuns == 0, "the last frame was a skipped one")
     }
 }
+
+@Suite struct AttentiveFollowingBetweenTests {
+    /// A square moving 50 pixels a frame. With the detector repeating its last answer on every other frame the box is
+    /// a frame old on those frames; following in between gives a fresh box for one small look.
+    @Test func followingBetweenFramesKeepsTheBoxOnAMovingThing() async throws {
+        var stale = AttentiveRegionDetector<BrightSquareDetector>.Settings()
+        stale.runEvery = 2
+        var fresh = stale
+        fresh.followsBetween = true
+        let repeating = AttentiveRegionDetector(base: BrightSquareDetector(), settings: stale)
+        let following = AttentiveRegionDetector(base: BrightSquareDetector(), settings: fresh)
+        var staleError = 0.0, freshError = 0.0, runsBetween = 0
+        for index in 0..<40 {
+            let x = 800 + index * 50
+            let scene = frame(squareAt: CGPoint(x: x, y: 1100), time: Double(index) / 30)
+            let old = try await repeating.detect(in: scene).first?.quad.boundingBox
+            let new = try await following.detect(in: scene).first?.quad.boundingBox
+            // The frames in between, once the square has been found.
+            guard index % 2 == 1, index > 20 else { continue }
+            staleError = max(staleError, abs(Double(old?.minX ?? 0) * 3840 - Double(x)))
+            freshError = max(freshError, abs(Double(new?.minX ?? 0) * 3840 - Double(x)))
+            runsBetween = max(runsBetween, await following.lastRunCount)
+        }
+        #expect(staleError > 40, "the repeated answer is a frame behind: \(staleError)")
+        #expect(freshError < 12, "the followed box is on the square: \(freshError)")
+        #expect(runsBetween == 1, "and it cost one look: \(runsBetween)")
+    }
+}

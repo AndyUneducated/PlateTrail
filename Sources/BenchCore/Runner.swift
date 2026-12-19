@@ -31,7 +31,14 @@ public enum Runner {
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)
             // PLATE_RUN_EVERY=2 tries running the detector on every other frame.
             let every = Int(ProcessInfo.processInfo.environment["PLATE_RUN_EVERY"] ?? "1") ?? 1
-            return (base.attentive(runEvery: every), ModelRegionDetector.identifier + "-attentive")
+            // PLATE_RUN_BUDGET, PLATE_SCAN_TILES: how many detector runs a frame aims for, and how many of them scan.
+            let budget = Int(ProcessInfo.processInfo.environment["PLATE_RUN_BUDGET"] ?? "")
+            let scan = Int(ProcessInfo.processInfo.environment["PLATE_SCAN_TILES"] ?? "") ?? 2
+            // PLATE_APP_VIEW=1: only the part of the picture the app searches.
+            let view = ProcessInfo.processInfo.environment["PLATE_APP_VIEW"] != nil ? CGRect(x: 0, y: 0.2, width: 1, height: 0.78) : CGRect(x: 0, y: 0, width: 1, height: 1)
+            // PLATE_FOLLOW_BETWEEN=1: on the frames the detector would skip, it still follows the plates it knows.
+            let follow = ProcessInfo.processInfo.environment["PLATE_FOLLOW_BETWEEN"] != nil
+            return (base.attentive(view, scanTilesPerFrame: scan, runEvery: every, runBudget: budget, followsBetween: follow), ModelRegionDetector.identifier + "-attentive")
         case "model":
             guard let model else { throw BenchError("--detector model needs --model <path>") }
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)

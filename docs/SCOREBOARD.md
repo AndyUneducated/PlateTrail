@@ -21,21 +21,32 @@ A wrong record is a number in the trip list that is not the number on the plate,
 
 ## Where it stands
 
-| Release | Date | Measured on | Steady: recorded right | Steady: wrong among records | Most: recorded right | Most: wrong among records | Phone, busy scene |
-|---|---|---|---|---|---|---|---|
-| v0.6.2 | 2026-12-16 | 62 readable plates, 8 unseen clips; records of 25 clips | 27% (17) | 0 of 28 | not measured | not measured | not measured |
-| v0.7.0 | 2026-12-17 | the same | about 36% (39 missed) | 2% (1 of 48) | not measured | not measured | not measured |
-| v0.7.3 | 2026-12-17 | the same | **48%** (30) | **2.8%** (2 of 72) | **58%** (36) | **3.5%** (3 of 85) | about 10 frames a second |
+The answer sheet: 134 plates a person can read in 25 driving clips (62 in the eight clips held out, 72 in the seventeen used for tuning). Each figure is a whole run of the app's pipeline over all 25, every record checked against its picture.
 
-Steady is over its red line by a hair on 72 judged records; one record is 1.4 points, so this is "at the line", not "met".
+Two ways of replaying the clips are kept side by side, because they differ by a factor of two:
+
+- **Bench**: fifteen frames a second, the detector run on every frame. Comparable with every figure before this page.
+- **As the phone runs in traffic**: ten frames a second, the detector's full search on every other frame, only the part of the picture the app searches. Ten is what the phone managed with ten to twenty plates in view; on an empty road it manages about nineteen, so this is the hard end.
+
+| Release | Replay | Steady: recorded right | Steady: wrong among records | Most: recorded right | Most: wrong among records |
+|---|---|---|---|---|---|
+| v0.7.3 (2026-12-17) | Bench | 43% (57) | 2.8% (2 of 72) | 51% (68) | 3.5% (3 of 86) |
+| v0.7.3 | As the phone runs in traffic | 24% (32) | 2 of 36 | 24% (32) | 2 of 37 |
+| **Next (in the code, not yet run on the phone)** | Bench | **53%** (71) | **2.3%** (2 of 88) | **66%** (88) | **3.9%** (5 of 129) |
+| **Next** | As the phone runs in traffic | **42%** (56) | 2 of 62 | **58%** (78) | 4 of 92 |
+
+Steady is at its red line, not under it: the two wrong records are `8MQB188` and `DNG833`, on plates where a person looking at the saved picture cannot settle O against Q or B against 8 either.
+
+Yesterday's version of this page said 48%. That was the 62 held-out plates alone; the other 72 are harder.
 
 ## What the numbers cannot yet say
 
 | Gap | Why it matters | What closes it |
 |---|---|---|
-| The answer sheet has 62 plates, 20 of them from one clip | One plate is 1.6 points; one clip decides the result | Answer sheets for all 25 clips (in progress) |
-| None of the footage is from the phone | Dash cameras are wider and softer than the phone's 1x and 2x lenses | Ten minutes filmed with the phone, read by eye |
-| Clips are replayed at 15 frames a second | The phone manages about 10 when many plates are in view | Replaying at the phone's measured rate; raising that rate |
+| None of the footage is from the phone | Dash cameras are wider and softer than the phone's 1x and 2x lenses, and every "as the phone runs" figure is a replay on a Mac | Ten minutes filmed with the phone, read by eye. **The largest gap** |
+| The phone's frame rate is assumed, not measured, for the new settings | Frame rate is recall: the same settings record 40% at ten frames a second, 53% at fifteen and 66% at thirty | The app's own timings (`steps.txt`) from one trip with the new build |
+| 134 plates is still few | One plate is 0.75 points; a wrong-record rate of 2% is two or three records | More clips, read the same way |
+| The answer sheet holds only plates the detector marked at 100 pixels or wider | A plate never marked, or never that large, is not counted as missed | Reading whole frames by eye, which nobody has done |
 
 ## How a change earns its place
 
