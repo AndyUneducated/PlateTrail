@@ -1,4 +1,7 @@
+import CoreGraphics
+import RecognitionPipeline
 import Testing
+import TestSupport
 @testable import PlateKit
 
 @Suite struct PlateNumberReaderTests {
@@ -40,5 +43,51 @@ import Testing
         #expect(PlateConfig.forModelRelaxed.secondReader == nil)
         #expect(PlateConfig.forModelLed.secondReader == .lead && PlateConfig.forModelLed.minimumEndorsedReadings == 1)
         #expect(PlateConfig.forModelLed.minimumReadingWidth == PlateConfig.forModel.minimumReadingWidth)
+    }
+
+    // MARK: - Sparing the system's recogniser
+
+    private var plate: Region { Region(quad: Quad(rect: SyntheticScene.frontal(center: CGPoint(x: 0.5, y: 0.55), pixelWidth: 300).boundingBox), confidence: 1) }
+    private func frame() -> Frame {
+        Frame(pixelBuffer: SyntheticScene(items: [.init(kind: .plate(text: "7ABC123", stateName: nil), quad: SyntheticScene.frontal(center: CGPoint(x: 0.5, y: 0.55), pixelWidth: 300))]).render(), time: 0)
+    }
+    /// The Steady settings with a stand-in plate reader that always says "7ABC123" this surely.
+    private func recognizer(sure confidence: Float) -> PlateTextRecognizer {
+        PlateTextRecognizer(config: .forModel).with(other: { _ in ("7ABC123", confidence) }, as: .lead, minimumConfidence: 0.9)
+    }
+    private func earlier(endorsed: Int, then unendorsed: Int = 0) -> [PlateRead] {
+        let quad = plate.quad
+        return (0..<endorsed).map { _ in PlateRead(text: "7ABC123", confidence: 0.95, quad: quad) }
+            + (0..<unendorsed).map { _ in PlateRead(text: "7ABC123", confidence: 0.95, quad: quad, endorsed: false) }
+    }
+    private func endorsed(_ attempt: Attempt<PlateRead>) -> Bool? {
+        if case .read(let read) = attempt, read.text == "7ABC123" { return read.endorsed }
+        return nil
+    }
+
+    @Test func theSystemsRecogniserIsAskedUntilItHasEndorsedEnough() async throws {
+        let reader = recognizer(sure: 0.95)
+        #expect(endorsed(try await reader.attempt(plate, in: frame(), after: [])) == true)
+        #expect(endorsed(try await reader.attempt(plate, in: frame(), after: earlier(endorsed: 2))) == true)
+    }
+
+    @Test func onceItHasEndorsedEnoughItIsNotAskedAgain() async throws {
+        // Unendorsed here means nobody asked: the picture is one the system's recogniser reads.
+        #expect(endorsed(try await recognizer(sure: 0.95).attempt(plate, in: frame(), after: earlier(endorsed: 3))) == false)
+    }
+
+    @Test func endorsementsOfAnotherNumberDoNotSpareIt() async throws {
+        let others = (0..<3).map { _ in PlateRead(text: "7ABC124", confidence: 0.95, quad: plate.quad) }
+        #expect(endorsed(try await recognizer(sure: 0.95).attempt(plate, in: frame(), after: others)) == true)
+    }
+
+    @Test func aReadingThePlateReaderIsUnsureOfIsStillPutToTheSystems() async throws {
+        #expect(endorsed(try await recognizer(sure: 0.5).attempt(plate, in: frame(), after: earlier(endorsed: 3))) == true)
+    }
+
+    @Test func anEndorsementAboutToLeaveTheVotersWindowDoesNotCount() async throws {
+        // A full window whose three endorsements are its oldest readings: adding one more drops the first.
+        let full = earlier(endorsed: 3, then: PlateVoter.window - 3)
+        #expect(endorsed(try await recognizer(sure: 0.95).attempt(plate, in: frame(), after: full)) == true)
     }
 }

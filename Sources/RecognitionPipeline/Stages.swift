@@ -38,11 +38,18 @@ public protocol ContentRecognizer<Content>: Sendable {
     func recognize(_ region: Region, in frame: Frame) async throws -> Content?
     /// As `recognize`, and says whether a failure was a near miss. By default every failure is "nothing".
     func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<Content>
+    /// As `attempt`, told what earlier frames read of the same thing, so that work whose answer is already in hand
+    /// can be left out. By default the earlier readings are ignored.
+    func attempt(_ region: Region, in frame: Frame, after earlier: [Content]) async throws -> Attempt<Content>
 }
 
 public extension ContentRecognizer {
     func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<Content> {
         try await recognize(region, in: frame).map { .read($0) } ?? .nothing
+    }
+
+    func attempt(_ region: Region, in frame: Frame, after earlier: [Content]) async throws -> Attempt<Content> {
+        try await attempt(region, in: frame)
     }
 }
 

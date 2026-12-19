@@ -80,6 +80,13 @@ public struct PlateTextRecognizer: ContentRecognizer {
     /// A region whose first reading passes for a plate number, and which the verifier takes for a plate, is a plate:
     /// if the further readings then disagree, that is a near miss and not "nothing here".
     public func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<PlateRead> {
+        try await attempt(region, in: frame, after: [])
+    }
+
+    /// As `attempt`. When the plate reader leads and the system's recogniser has already endorsed this number in as
+    /// many earlier frames as a plate needs, the system's recogniser is not asked again: its answer could no longer
+    /// change what is recorded, and it is by far the slowest step.
+    public func attempt(_ region: Region, in frame: Frame, after earlier: [PlateRead]) async throws -> Attempt<PlateRead> {
         let size = frame.size
         guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return .nothing }
         // Too small to read yet costs nothing to find out, and the plate is growing: it must not be made to wait.
@@ -97,6 +104,13 @@ public struct PlateTextRecognizer: ContentRecognizer {
                 guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else { return .nothing }
             }
             guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { return .nothing }
+            // Only a reading that would count either way is spared the question, and the oldest reading is left out
+            // because the voter drops it once this one is added.
+            if let needed = config.minimumEndorsedReadings, needed > 0, theirs.confidence >= otherMinimumConfidence,
+               earlier.suffix(PlateVoter.window - 1).count(where: { $0.endorsed && $0.text == text }) >= needed {
+                StallRecorder.leave("system text, spared", StallRecorder.enter("system text, spared"))
+                return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad, endorsed: false))
+            }
             if let first = try await read(crop), first.text == text {
                 return .read(PlateRead(text: text, confidence: min(first.confidence, theirs.confidence), quad: region.quad))
             }

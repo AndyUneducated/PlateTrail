@@ -10,6 +10,12 @@ public protocol Aggregator<Reading, Result>: Sendable {
     var progress: Double { get }
     /// The settled result, once there is one.
     var result: Result? { get }
+    /// The readings still being counted, oldest first, for a recognizer that can use them. None by default.
+    var readings: [Reading] { get }
+}
+
+public extension Aggregator {
+    var readings: [Reading] { [] }
 }
 
 /// What the pipeline reports about one tracked thing in one frame.
@@ -147,8 +153,9 @@ where Votes.Reading == Recognizer.Content {
         defer { StallRecorder.leave("read all", reading) }
         try await withThrowingTaskGroup(of: (TrackID, Attempt<Recognizer.Content>).self) { group in
             for track in toRead {
+                let earlier = votes[track.id]?.readings ?? []
                 group.addTask {
-                    (track.id, try await recognizer.attempt(Region(quad: track.quad, confidence: track.confidence), in: frame))
+                    (track.id, try await recognizer.attempt(Region(quad: track.quad, confidence: track.confidence), in: frame, after: earlier))
                 }
             }
             for try await (id, reading) in group { readings[id] = reading }

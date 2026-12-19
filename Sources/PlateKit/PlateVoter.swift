@@ -31,7 +31,7 @@ public struct PlateVoter: Aggregator {
     /// exactly what is settled. 0 asks for none.
     public let minimumEndorsed: Int
 
-    private var readings: [PlateRead] = []
+    public private(set) var readings: [PlateRead] = []
 
     public init() {
         minimumReadings = Self.minimumReadings

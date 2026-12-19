@@ -77,6 +77,7 @@ case "run":
             print("\(result.video): \(result.framesProcessed) frames, \(String(format: "%.1f", result.msPerFrame)) ms/frame, "
                 + "\(result.confirmations.count) confirmed, \(result.unsettledTracks) tracks never settled")
             if list { for c in result.confirmations { print(String(format: "  %7.1fs  %@  %.0f%%  (%d readings)", c.time, c.text, c.confidence * 100, c.readings)) } }
+            print(StallRecorder.report())
             if let truth {
                 let known = Set(truth.plates.map(\.text)), clear = Set(truth.plates.filter { $0.readability == .clear }.map(\.text))
                 let found = Set(result.confirmations.map(\.text))
