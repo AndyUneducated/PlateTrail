@@ -85,8 +85,12 @@ public struct RectifyingRegionDetector<Base: RegionDetector>: RegionDetector {
     }
 
     public func detect(in frame: Frame) async throws -> [Region] {
-        let regions = try await base.detect(in: frame)
+        let searching = StallRecorder.enter("search")
+        let regions: [Region]
+        do { regions = try await base.detect(in: frame); StallRecorder.leave("search", searching) } catch { StallRecorder.leave("search", searching); throw error }
         // The regions are independent, so their corners are looked for at the same time.
+        let cornering = StallRecorder.enter("corners, all")
+        defer { StallRecorder.leave("corners, all", cornering) }
         return try await withThrowingTaskGroup(of: (Int, Region).self) { group in
             for (index, region) in regions.enumerated() {
                 group.addTask {

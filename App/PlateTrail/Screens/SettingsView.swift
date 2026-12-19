@@ -1,40 +1,80 @@
 import AppCore
 import SwiftUI
 
-/// Settings, ordered by how often each thing is changed: what you might switch before a drive comes first,
-/// what you pick once and forget comes last.
+/// Settings on two levels. What might change before a drive (how plates are recorded, which lens) is on the first
+/// page, as it always was; what is chosen once is one tap further in, under three plain names.
 struct SettingsView: View {
     @Environment(AppSettings.self) private var settings
-    @Environment(Feedback.self) private var feedback
     @Environment(\.theme) private var theme
-    @Environment(\.colorScheme) private var scheme
     @State private var explaining: RecognitionMode?
 
     var body: some View {
         @Bindable var settings = settings
         Form {
-            // 1. How plates are recorded: the choice most likely to change from one drive to the next.
-            Section {
+            Section("Recording plates") {
                 ModePicker(selection: $settings.mode) { explaining = settings.mode }
                     .listRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-            } header: { Text("Recording plates") } footer: {
-                Text("Figures come from 25 driving clips in which a person could read \(RecognitionMode.Measured.plates) plates, replayed at fifteen frames a second. A phone on a real road will record fewer. Takes effect on the next trip.")
             }
             .listRowBackground(Color(theme.panel))
 
-            // 2. Which camera: changes between town and highway.
-            Section {
+            Section("Camera") {
                 LensPicker(selection: $settings.lens)
                     .listRowInsets(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16))
                 Toggle("Short exposure", isOn: $settings.shortExposure)
                     .accessibilityIdentifier("shortExposure")
-            } header: { Text("Camera") } footer: {
-                Text("A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes. Short exposure keeps moving plates from smearing; in poor light the picture gets darker, so turn it off at dusk.")
             }
             .listRowBackground(Color(theme.panel))
 
-            // 3. Sound and vibration.
-            Section {
+            Section("More") {
+                NavigationLink { AlertsSettings() } label: {
+                    row("Alerts", symbol: "bell", value: Text(LocalizedStringKey(settings.sound.displayName)))
+                }
+                .accessibilityIdentifier("settings-alerts")
+                NavigationLink { DisplaySettings() } label: {
+                    row("Display", symbol: "paintpalette", value: Text(LocalizedStringKey(settings.palette.displayName)))
+                }
+                .accessibilityIdentifier("settings-display")
+                NavigationLink { AboutSettings() } label: {
+                    row("About", symbol: "info.circle", value: Text(verbatim: AppVersion.short))
+                }
+                .accessibilityIdentifier("settings-about")
+            }
+            .listRowBackground(Color(theme.panel))
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(theme.background))
+        .navigationTitle("Settings")
+        .sheet(item: $explaining) { mode in
+            ModeExplanation(mode: mode)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, symbol: String, value: Text) -> some View {
+        HStack {
+            Label { Text(title).foregroundStyle(Color(theme.primaryText)) } icon: { Image(systemName: symbol).foregroundStyle(Color(theme.secondaryText)) }
+            Spacer()
+            value.foregroundStyle(Color(theme.secondaryText))
+        }
+    }
+}
+
+/// The app's version as shown to a person: "0.8.0", and with the build, "0.8.0 (12)".
+enum AppVersion {
+    static var short: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
+    static var full: String { "\(short) (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))" }
+}
+
+/// What tells you a plate was recorded: a sound and a tap.
+private struct AlertsSettings: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(Feedback.self) private var feedback
+    @Environment(\.theme) private var theme
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section("Sound") {
                 // Buttons rather than a picker, so tapping the sound already chosen plays it again.
                 ForEach(ConfirmationSound.allCases) { sound in
                     Button {
@@ -55,23 +95,38 @@ struct SettingsView: View {
                 if let problem = feedback.lastProblem {
                     Label(problem, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color(theme.warning))
                 }
-                Toggle("Vibrate", isOn: $settings.haptics)
-            } header: { Text("When a plate is recorded") } footer: {
-                Text("Tap a sound to hear it. It plays alongside music and follows the silent switch: when the phone is on silent you will hear nothing, here or while driving.")
             }
             .listRowBackground(Color(theme.panel))
 
-            // 4. What is drawn over the camera picture.
             Section {
-                Toggle("Show confirmation percentage", isOn: $settings.showLockProgress)
+                Toggle("Vibrate", isOn: $settings.haptics)
+            }
+            .listRowBackground(Color(theme.panel))
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(theme.background))
+        .navigationTitle("Alerts")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// What is drawn over the camera picture, and the app's colours.
+private struct DisplaySettings: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.theme) private var theme
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
+            Section("On the camera picture") {
+                Toggle("Confirmation percentage", isOn: $settings.showLockProgress)
                     .accessibilityIdentifier("showLockProgress")
-                Toggle("Show performance", isOn: $settings.showPerformance)
-            } header: { Text("On the camera picture") } footer: {
-                Text("A plate's outline closes in as frames agree on its number; the percentage says the same in figures and can drop back when frames disagree. Performance shows frame rate and timings.")
+                Toggle("Performance", isOn: $settings.showPerformance)
+                    .accessibilityIdentifier("showPerformance")
             }
             .listRowBackground(Color(theme.panel))
 
-            // 5. Looks: chosen once.
             Section("Colours") {
                 ForEach(Palette.allCases) { palette in
                     Button { settings.palette = palette } label: {
@@ -90,22 +145,56 @@ struct SettingsView: View {
                 }
             }
             .listRowBackground(Color(theme.panel))
+        }
+        .scrollContentBackground(.hidden)
+        .background(Color(theme.background))
+        .navigationTitle("Display")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
 
-            // 6. About.
+/// The version, what stays on the phone, and the debug logs.
+private struct AboutSettings: View {
+    @Environment(AppSettings.self) private var settings
+    @Environment(\.theme) private var theme
+    @State private var saved = TripLog.saved()
+    @State private var confirmDelete = false
+
+    var body: some View {
+        @Bindable var settings = settings
+        Form {
             Section {
-                LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                Text("Plates are read on this iPhone. Nothing is uploaded. Looking at a map asks Apple for map tiles of that area.")
-                    .font(.footnote).foregroundStyle(Color(theme.secondaryText))
-            } header: { Text("About") }
+                LabeledContent("Version", value: AppVersion.full)
+                    .accessibilityIdentifier("version")
+                LabeledContent("Privacy") { Text("Read on this iPhone, never uploaded") }
+            }
+            .listRowBackground(Color(theme.panel))
+
+            Section("Diagnostics") {
+                Toggle("Save debug logs", isOn: $settings.saveDebugLogs)
+                    .accessibilityIdentifier("saveDebugLogs")
+                LabeledContent("Saved logs") {
+                    if saved.trips == 0 { Text("None") } else {
+                        Text("\(saved.trips) trips · \(Int64(saved.bytes).formatted(.byteCount(style: .file)))")
+                    }
+                }
+                Button("Delete logs", role: .destructive) { confirmDelete = true }
+                    .disabled(saved.trips == 0)
+                    .accessibilityIdentifier("deleteLogs")
+            }
             .listRowBackground(Color(theme.panel))
         }
         .scrollContentBackground(.hidden)
         .background(Color(theme.background))
-        .navigationTitle("Settings")
-        .sheet(item: $explaining) { mode in
-            ModeExplanation(mode: mode)
-                .presentationDetents([.medium, .large])
-        }
+        .navigationTitle("About")
+        .navigationBarTitleDisplayMode(.inline)
+        .onAppear { saved = TripLog.saved() }
+        .confirmationDialog("Delete all debug logs?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete logs", role: .destructive) {
+                TripLog.removeAll()
+                saved = TripLog.saved()
+            }
+        } message: { Text("The trips themselves stay. This can't be undone.") }
     }
 }
 
@@ -275,6 +364,9 @@ private struct ModeExplanation: View {
                     Divider()
                     Text("What happens").font(.headline)
                     Text(mode.explanation).font(.body)
+                    Divider()
+                    Text("Figures come from 25 driving clips in which a person could read \(RecognitionMode.Measured.plates) plates, replayed at fifteen frames a second. A phone on a real road will record fewer. Takes effect on the next trip.")
+                        .font(.footnote).foregroundStyle(Color(theme.secondaryText))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(20)

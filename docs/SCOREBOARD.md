@@ -39,6 +39,8 @@ Steady is at its red line, not under it. Its wrong records are `8MQB188` and `DN
 
 Yesterday's version of this page said 48%. That was the 62 held-out plates alone; the other 72 are harder.
 
+The first run of the new code on the phone, in traffic, came to about six frames a second, not ten: the "as the phone runs" rows are kinder than the phone was that day. Two changes made since then to win the time back are not in these rows; replayed, they record as many plates (65 and 83).
+
 The "Next" rows are the best of some thirty settings tried on these same 25 clips in one night, so they flatter themselves: the held-out clips were looked at along with the rest and no longer confirm anything. On footage nobody has tuned on, expect less.
 
 ## What the numbers cannot yet say

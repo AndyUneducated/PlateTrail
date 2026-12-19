@@ -91,32 +91,12 @@
     }
    }
   },
-  "A plate has to be large enough in the picture to be read. More zoom reads cars farther ahead but sees fewer lanes. Short exposure keeps moving plates from smearing; in poor light the picture gets darker, so turn it off at dusk.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "车牌在画面里要足够大才能读出。倍数越高，读得越远，但看到的车道越少。短曝光让移动中的车牌不拖影；光线差时画面会变暗，傍晚请关闭。"
-     }
-    }
-   }
-  },
   "A plate that can't be read": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "读不出的车牌"
-     }
-    }
-   }
-  },
-  "A plate's outline closes in as frames agree on its number; the percentage says the same in figures and can drop back when frames disagree. Performance shows frame rate and timings.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "各帧读数越一致，车牌的边框越合拢；百分比用数字表示同一件事，读数不一致时会回落。性能数据显示帧率和各环节耗时。"
      }
     }
    }
@@ -851,16 +831,6 @@
     }
    }
   },
-  "Plates are read on this iPhone. Nothing is uploaded. Looking at a map asks Apple for map tiles of that area.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "车牌在这台 iPhone 上识别，不会上传任何内容。查看地图时会向 Apple 请求该区域的地图。"
-     }
-    }
-   }
-  },
   "Plates in all trips": {
    "localizations": {
     "zh-Hans": {
@@ -1021,32 +991,12 @@
     }
    }
   },
-  "Show confirmation percentage": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "显示确认百分比"
-     }
-    }
-   }
-  },
   "Show on map": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
       "value": "在地图上显示"
-     }
-    }
-   }
-  },
-  "Show performance": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "显示性能数据"
      }
     }
    }
@@ -1147,16 +1097,6 @@
      "stringUnit": {
       "state": "translated",
       "value": "稳妥"
-     }
-    }
-   }
-  },
-  "Tap a sound to hear it. It plays alongside music and follows the silent switch: when the phone is on silent you will hear nothing, here or while driving.": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "点一下即可试听。提示音会与音乐同时播放，并跟随静音开关：手机静音时，这里和行车中都不会出声。"
      }
     }
    }
@@ -1431,16 +1371,6 @@
     }
    }
   },
-  "When a plate is recorded": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "记录到车牌时"
-     }
-    }
-   }
-  },
   "Where it was first seen": {
    "localizations": {
     "zh-Hans": {
@@ -1587,6 +1517,156 @@
      "stringUnit": {
       "state": "translated",
       "value": "这一档从比稳妥档稍远一点的距离就开始读。每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有三帧读数一致，就记下这块车牌。纯数字、或含有 I、O、Q 的号码，还需要手机自带的文字识别至少有一次读出同样的号码。\n\n这样更快；在行车视频上，稳妥档每记下五块，这一档大约能记下六块。\n\n代价：车牌模型有时每一帧都犯同样的错，比如把 X 记成 W。测试中每一百条记录约有五条是错的，稳妥档约两条；这一档的上限是十条。每条记录都留有图片，方便你核对。还没读出的车牌会存成图片，一张图片读出号码就会换成文字。"
+     }
+    }
+   }
+  },
+  "Alerts": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "提示"
+     }
+    }
+   }
+  },
+  "Display": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "显示"
+     }
+    }
+   }
+  },
+  "Confirmation percentage": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "确认进度百分比"
+     }
+    }
+   }
+  },
+  "Performance": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "性能"
+     }
+    }
+   }
+  },
+  "Privacy": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "隐私"
+     }
+    }
+   }
+  },
+  "Read on this iPhone, never uploaded": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "只在本机读取，不上传"
+     }
+    }
+   }
+  },
+  "Diagnostics": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "诊断"
+     }
+    }
+   }
+  },
+  "Save debug logs": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "保存调试日志"
+     }
+    }
+   }
+  },
+  "Saved logs": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "已存日志"
+     }
+    }
+   }
+  },
+  "%lld trips · %@": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$lld 趟 · %2$@"
+     }
+    }
+   }
+  },
+  "Delete logs": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "清空日志"
+     }
+    }
+   }
+  },
+  "Delete all debug logs?": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "清空全部调试日志？"
+     }
+    }
+   }
+  },
+  "The trips themselves stay. This can't be undone.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "行程本身会保留。此操作无法撤销。"
+     }
+    }
+   }
+  },
+  "Export debug log": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "导出调试日志"
+     }
+    }
+   }
+  },
+  "None": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "无"
      }
     }
    }

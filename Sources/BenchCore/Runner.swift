@@ -38,7 +38,7 @@ public enum Runner {
             let view = ProcessInfo.processInfo.environment["PLATE_APP_VIEW"] != nil ? CGRect(x: 0, y: 0.2, width: 1, height: 0.78) : CGRect(x: 0, y: 0, width: 1, height: 1)
             // PLATE_FOLLOW_BETWEEN=1: on the frames the detector would skip, it still follows the plates it knows.
             let follow = ProcessInfo.processInfo.environment["PLATE_FOLLOW_BETWEEN"] != nil
-            return (base.attentive(view, scanTilesPerFrame: scan, runEvery: every, runBudget: budget, followsBetween: follow), ModelRegionDetector.identifier + "-attentive")
+            return (base.attentive(view, scanTilesPerFrame: scan, runEvery: every, runBudget: budget, followsBetween: follow, maximumFollowedBetween: Int(ProcessInfo.processInfo.environment["PLATE_FOLLOW_BETWEEN_MAX"] ?? "")), ModelRegionDetector.identifier + "-attentive")
         case "model":
             guard let model else { throw BenchError("--detector model needs --model <path>") }
             let base = try await ModelRegionDetector(modelURL: model, minimumConfidence: confidence)

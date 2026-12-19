@@ -139,6 +139,10 @@ final class AppSettings {
     /// Shows frame rate and timings on the live screen, for tuning on a real phone.
     var showPerformance: Bool { didSet { defaults.set(showPerformance, forKey: "showPerformance") } }
 
+    /// Keeps a debug log with every trip from now on: what each frame cost and what each look at a plate read.
+    /// On while the app is in pre-release, so that a drive that went badly can be looked into afterwards.
+    var saveDebugLogs: Bool { didSet { defaults.set(saveDebugLogs, forKey: "saveDebugLogs") } }
+
     @ObservationIgnored private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -152,6 +156,7 @@ final class AppSettings {
         shortExposure = defaults.object(forKey: "shortExposure") as? Bool ?? false
         showLockProgress = defaults.object(forKey: "showLockProgress") as? Bool ?? true
         showPerformance = defaults.object(forKey: "showPerformance") as? Bool ?? true
+        saveDebugLogs = defaults.object(forKey: "saveDebugLogs") as? Bool ?? true
     }
 
     var colorScheme: ColorScheme? {

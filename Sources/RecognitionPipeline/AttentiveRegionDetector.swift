@@ -22,7 +22,9 @@ enum TileRunner {
         let piece = CIImage(cvPixelBuffer: frame.pixelBuffer).cropped(to: ciRect)
             .transformed(by: CGAffineTransform(translationX: -ciRect.minX, y: -ciRect.minY))
             .transformed(by: CGAffineTransform(scaleX: 1 / shrink, y: 1 / shrink))
+        let rendering = StallRecorder.enter("tile render")
         TileRenderer.context.render(piece, to: buffer)
+        StallRecorder.leave("tile render", rendering)
 
         var result: [Region] = []
         // Counted one by one: how many times the detector runs is most of what finding costs.
@@ -87,6 +89,9 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         /// and the scan for the full frames. A plate being read then has a fresh box on every frame for a run or two
         /// of the detector, instead of the box it had a frame ago.
         public var followsBetween = false
+        /// On the frames in between, at most this many known regions are followed, the largest first; the rest keep
+        /// the box they had. Following is what those frames cost, and with a street full of plates it is most of it.
+        public var maximumFollowedBetween = 12
         /// Only this part of the frame is searched, normalized, top-left origin.
         public var regionOfInterest = CGRect(x: 0, y: 0, width: 1, height: 1)
         public init() {}
@@ -125,7 +130,9 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
         // 1. Follow what is already known. Regions near each other and of similar size share one window,
         //    so a line of cars costs a few looks, not one per car.
         var windows: [FollowWindow] = []
-        let followed = Array(known.prefix(settings.maximumFollowed))
+        let followed = Array(known.prefix(between ? min(settings.maximumFollowed, settings.maximumFollowedBetween) : settings.maximumFollowed))
+        // Known regions left alone this frame keep their box and are not counted as missed.
+        let leftAlone = between ? Array(known.dropFirst(followed.count)) : []
         for (index, item) in followed.enumerated() {
             let box = item.region.quad.boundingBox
             let pixels = CGRect(x: box.minX * size.width, y: box.minY * size.height, width: box.width * size.width, height: box.height * size.height)
@@ -183,8 +190,9 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
             }
         }
 
+        for item in leftAlone where !found.contains(where: { sameThing($0, item.region) }) { found.append(item.region) }
         // Remember everything seen now, plus known regions being given another chance.
-        var next = found.map { (region: $0, misses: 0) }
+        var next = found.map { region in (region: region, misses: leftAlone.first { $0.region == region }?.misses ?? 0) }
         for item in stillKnown where item.misses > 0 && !found.contains(where: { sameThing($0, item.region) }) {
             next.append(item)
         }

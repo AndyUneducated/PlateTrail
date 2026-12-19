@@ -265,7 +265,14 @@ final class RecognitionSession {
             // The main thread's beat comes from a timer on its own queue: a task would need one of the shared threads
             // to wake it, and would fall silent with them while the main thread was free.
             StallRecorder.begin()
-            StallRecorder.watch(["frame loop", "main thread"], file: URL.cachesDirectory.appending(path: "stall.txt"))
+            // With debug logs on, the trip keeps its own account of every frame and every look (see TripLog).
+            let log: TripLog? = settings.saveDebugLogs ? TripLog(trip: trip, info: TripLog.environment + [
+                ("mode", mode.rawValue), ("lens", settings.lens.rawValue), ("short exposure", settings.shortExposure ? "on" : "off"),
+                ("detector", name), ("reads a frame", "\(readsPerFrame)"),
+                ("settings", (try? JSONEncoder().encode(config)).map { String(decoding: $0, as: UTF8.self) } ?? "?"),
+            ]) : nil
+            if let log { PlateTrace.set { log.look($0) } }
+            StallRecorder.watch(["frame loop", "main thread"], file: log?.folder.appendingPathComponent("stall.txt") ?? URL.cachesDirectory.appending(path: "stall.txt"))
             let pulse = DispatchSource.makeTimerSource(queue: .main)
             pulse.schedule(deadline: .now(), repeating: .milliseconds(250))
             pulse.setEventHandler { StallRecorder.beat("main thread") }
@@ -273,7 +280,12 @@ final class RecognitionSession {
             defer {
                 pulse.cancel()
                 StallRecorder.stopWatching()
-                try? StallRecorder.report().write(to: URL.cachesDirectory.appending(path: "steps.txt"), atomically: true, encoding: .utf8)
+                let steps = StallRecorder.report()
+                try? steps.write(to: URL.cachesDirectory.appending(path: "steps.txt"), atomically: true, encoding: .utf8)
+                if let log {
+                    PlateTrace.set(nil)
+                    log.close(steps: steps)
+                }
             }
             for try await frame in source.frames() {
                 StallRecorder.beat("frame loop")
@@ -292,6 +304,8 @@ final class RecognitionSession {
                     previewImage = imageContext.createCGImage(CIImage(cvPixelBuffer: frame.pixelBuffer), from: CGRect(origin: .zero, size: frame.size))
                 }
                 frameSize = frame.size
+                log?.frameWidth = frame.size.width
+                let frameBegan = ContinuousClock.now
                 let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
                 if hot != thermalThrottled {
                     thermalThrottled = hot
@@ -335,6 +349,21 @@ final class RecognitionSession {
                 }
                 performance.regions = stats.regions
                 performance.reads = stats.reads
+                if let log {
+                    let spent = now - frameBegan
+                    var confirmed = 0, again = 0, unsettled = 0
+                    for event in events {
+                        switch event {
+                        case .confirmed: confirmed += 1
+                        case .recorded: again += 1
+                        case .locking: unsettled += 1
+                        case .lost: break
+                        }
+                    }
+                    log.frame(seconds: frame.time, total: Double(spent.components.seconds) * 1000 + Double(spent.components.attoseconds) / 1e15,
+                              find: stats.detectMilliseconds, read: stats.readMilliseconds, regions: stats.regions, reads: stats.reads,
+                              confirmed: confirmed, recordedAgain: again, unsettled: unsettled, hot: hot)
+                }
                 lastFrameInstant = now
                 // When hot, leave gaps between frames so the phone can cool.
                 if hot { try await Task.sleep(for: .milliseconds(120)) }
@@ -615,7 +644,10 @@ final class RecognitionSession {
             // it had a frame ago. Replayed as the phone runs with plates all around (ten frames a second), that
             // recorded 32 of 134 readable plates; following in between, 56. A budget of five looks a frame instead
             // of eight pays for the following: the detector runs as often as it did.
-            let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78), runEvery: 2, runBudget: 5, followsBetween: true)
+            // On the phone, in a street full of plates, following every one of them in between came to seven runs a
+            // frame where the replays had said four. The four largest are the ones being read; following only those
+            // in between records as many (65 of 134 for 64). Following only two loses eight.
+            let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78), runEvery: 2, runBudget: 5, followsBetween: true, maximumFollowedBetween: 4)
             // The model draws level boxes. Finding each plate's own corners inside its box lets a tilted plate be
             // flattened before it is read, and outlined as it really lies.
             return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", relaxed ? .forModelRelaxed : .forModel)

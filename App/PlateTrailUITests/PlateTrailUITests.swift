@@ -59,6 +59,8 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["7ABC123"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["KLM4821"].exists)
         XCTAssertFalse(app.staticTexts["EXIT25"].exists)
+        // Debug logs are on unless switched off, so the trip has one to export.
+        XCTAssertTrue(app.buttons["exportLog"].exists, "the trip kept no debug log")
         attach(app, "trip-detail")
 
         app.staticTexts["7ABC123"].tap()
@@ -117,9 +119,9 @@ final class PlateTrailUITests: XCTestCase {
     func testEveryPaletteCanBeChosenInBothAppearances() {
         let app = launch(video: false)
         app.buttons["settings"].tap()
+        openSettingsPage(app, "settings-display")
         for palette in ["amber", "signal", "plate", "ember", "graphite"] {
             let button = app.buttons["palette-\(palette)"]
-            // Colours are near the bottom of Settings.
             for _ in 0..<6 where !(button.exists && button.isHittable) { app.swipeUp() }
             XCTAssertTrue(button.waitForExistence(timeout: 5))
             button.tap()
@@ -198,9 +200,32 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Not read yet"].exists)
     }
 
+    /// The rows under "More" on the first page of Settings lead one level in.
+    private func openSettingsPage(_ app: XCUIApplication, _ identifier: String) {
+        let row = app.buttons[identifier]
+        for _ in 0..<4 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(identifier) row in Settings")
+        row.tap()
+    }
+
+    func testAboutShowsTheVersionAndKeepsTheDebugLogSwitch() {
+        let app = launch(video: false)
+        app.buttons["settings"].tap()
+        // The first page holds what changes between drives and three rows; nothing else.
+        XCTAssertTrue(app.buttons["mode-steady"].isHittable)
+        XCTAssertFalse(app.switches["saveDebugLogs"].exists)
+        openSettingsPage(app, "settings-about")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "0.8.0", "0.8.0")).firstMatch.waitForExistence(timeout: 5), "the version is not shown")
+        let logs = app.switches["saveDebugLogs"]
+        XCTAssertTrue(logs.waitForExistence(timeout: 5))
+        XCTAssertEqual(logs.value as? String, "1", "debug logs are kept unless switched off")
+        attach(app, "settings-about")
+    }
+
     func testTappingASoundSelectsItAndTappingAgainKeepsIt() {
         let app = launch(video: false)
         app.buttons["settings"].tap()
+        openSettingsPage(app, "settings-alerts")
         for sound in ["chime", "radar", "shutter", "tick", "off"] {
             let button = app.buttons["sound-\(sound)"]
             if !button.isHittable { app.swipeUp() }

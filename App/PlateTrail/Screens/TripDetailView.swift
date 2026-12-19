@@ -56,6 +56,10 @@ struct TripDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                if TripLog.hasLog(for: tripID) {
+                    Button { shareURL = (try? TripLog.exportFile(for: tripID)).map { ShareItem(url: $0) } } label: { Image(systemName: "stethoscope") }
+                        .accessibilityLabel("Export debug log").accessibilityIdentifier("exportLog")
+                }
                 Button { Task { shareURL = await model.exportFile([tripID]) } } label: { Image(systemName: "square.and.arrow.up") }
                     .accessibilityLabel("Export trip").accessibilityIdentifier("exportTrip")
                 Button(role: .destructive) { confirmDelete = true } label: { Image(systemName: "trash") }

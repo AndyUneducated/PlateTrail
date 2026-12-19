@@ -183,7 +183,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // recorded where there were 57, and 2 wrong records in 88 judged, as before. Eight was chosen as the phone
         // runs in traffic, ten frames a second, where twelve is more than a second: 62 for 56, the same 2 wrong.
         config.systemPadding = 0.12
-        config.systemHeight = 400
+        // 300 pixels high, not 400: on the phone each call to the system's recogniser took 80 ms with the larger
+        // picture where the tight one had taken 53, and as the phone runs the smaller one records as many (64 for 62).
+        config.systemHeight = 300
         config.agreeingReadings = 4
         config.unendorsedReadings = 8
         config.doubtfulEndorsedReadings = 3

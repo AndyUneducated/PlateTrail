@@ -39,7 +39,10 @@ final class AppModel {
     }
 
     func delete(_ ids: [UUID]) async {
-        for id in ids { try? await store.deleteTrip(id) }
+        for id in ids {
+            try? await store.deleteTrip(id)
+            TripLog.remove(id)
+        }
         await refresh()
     }
 
@@ -63,6 +66,7 @@ final class AppModel {
 
     func deleteAll() async {
         try? await store.deleteEverything()
+        TripLog.removeAll()
         await refresh()
     }
 
