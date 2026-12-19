@@ -1047,6 +1047,8 @@ Twelve frames at ten a second is more than a second, longer than a third of the 
 
 **Frame rate is recall.** This is now the largest single thing between the app and its north star, and it can only be measured on the phone.
 
+The settings measured are the settings shipped: `plate-bench config` and `plate-bench config --most` print what the app uses, and they were compared key by key with the files the runs used. One difference remains between the bench and the app that is not in those files: the bench keeps detector marks from a confidence of 0.3, the app from 0.35.
+
 ## 21. Next
 
 In order.

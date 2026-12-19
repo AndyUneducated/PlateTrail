@@ -206,6 +206,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // 134 for 78, with 5 wrong records in 113 judged for 4 in 92. For Steady the same change bought three plates
         // for one wrong record and was left out.
         config.minimumReadingWidth = 80
+        // As measured: in this mode the system's recogniser saw the tight crop on the few looks it is asked about.
+        config.systemPadding = nil
+        config.systemHeight = nil
         return config
     }()
 

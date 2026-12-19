@@ -278,9 +278,10 @@ case "why-video":
         for (step, group) in Dictionary(grouping: rows, by: \.step).sorted(by: { $0.value.count > $1.value.count }) { print("\(step): \(group.count)") }
     } catch { fail(String(describing: error)) }
 case "config":
-    // plate-bench config [--relaxed]: the settings the app uses with the trained detector, as JSON, for editing and passing back with --config.
-    let relaxed = arguments.contains("--relaxed")
-    do { print(String(decoding: try encoder.encode(relaxed ? PlateConfig.forModelRelaxed : PlateConfig.forModel), as: UTF8.self)) } catch { fail(String(describing: error)) }
+    // plate-bench config [--most | --relaxed]: the settings the app uses with the trained detector, as JSON, for editing and passing back with --config.
+    // Steady by default; --most is "As many as possible" with the plate reader, --relaxed the same mode without it.
+    let relaxed = arguments.contains("--relaxed"), most = arguments.contains("--most")
+    do { print(String(decoding: try encoder.encode(relaxed ? PlateConfig.forModelRelaxed : most ? PlateConfig.forModelLed : PlateConfig.forModel), as: UTF8.self)) } catch { fail(String(describing: error)) }
 case "false-finds":
     // plate-bench false-finds <photo-dir> --boxes <open-images csv> --model <detector> [--verifier <model>] [--limit N] [--dump <dir>] [--out <json>]
     // --no-plates stands in for --boxes when the photographs are known to have no plate in them: every mark is then a false one.
