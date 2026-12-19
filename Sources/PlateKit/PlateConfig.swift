@@ -177,14 +177,15 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         // The night of 2026-12-18, with answer sheets for all 25 clips (134 plates a person can read). Every look was
         // logged: where the plate reader was sure, the system's recogniser offered nothing at all on half the looks,
         // so its three endorsements cannot be the only way in. Four things changed together, each tried in a whole run:
-        // it is shown the plate with room around it; four agreeing frames settle a plate instead of five; twelve
+        // it is shown the plate with room around it; four agreeing frames settle a plate instead of five; eight
         // readings that all say the same settle one that never gets its endorsements; and a number that is all digits
-        // or holds an I, O or Q is believed only with the endorsements. 71 of the 134 recorded where there were 57,
-        // and 2 wrong records in 88 judged, as before.
+        // or holds an I, O or Q is believed only with the endorsements. With twelve such readings, 71 of the 134
+        // recorded where there were 57, and 2 wrong records in 88 judged, as before. Eight was chosen as the phone
+        // runs in traffic, ten frames a second, where twelve is more than a second: 62 for 56, the same 2 wrong.
         config.systemPadding = 0.12
         config.systemHeight = 400
         config.agreeingReadings = 4
-        config.unendorsedReadings = 12
+        config.unendorsedReadings = 8
         config.doubtfulEndorsedReadings = 3
         return config
     }()
@@ -201,6 +202,10 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         config.agreeingReadings = 3
         config.unendorsedReadings = nil
         config.doubtfulEndorsedReadings = 1
+        // Read from 80 pixels wide, where Steady waits for 100. As the phone runs in traffic that records 83 of the
+        // 134 for 78, with 5 wrong records in 113 judged for 4 in 92. For Steady the same change bought three plates
+        // for one wrong record and was left out.
+        config.minimumReadingWidth = 80
         return config
     }()
 

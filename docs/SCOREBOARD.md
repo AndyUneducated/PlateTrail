@@ -32,10 +32,10 @@ Two ways of replaying the clips are kept side by side, because they differ by a 
 |---|---|---|---|---|---|
 | v0.7.3 (2026-12-17) | Bench | 43% (57) | 2.8% (2 of 72) | 51% (68) | 3.5% (3 of 86) |
 | v0.7.3 | As the phone runs in traffic | 24% (32) | 2 of 36 | 24% (32) | 2 of 37 |
-| **Next (in the code, not yet run on the phone)** | Bench | **53%** (71) | **2.3%** (2 of 88) | **66%** (88) | **3.9%** (5 of 129) |
-| **Next** | As the phone runs in traffic | **42%** (56) | 2 of 62 | **58%** (78) | 4 of 92 |
+| **Next (in the code, not yet run on the phone)** | Bench | **57%** (76) | **2.2%** (2 of 93) | **68%** (91) | **5.3%** (8 of 151) |
+| **Next** | As the phone runs in traffic | **46%** (62) | 2 of 68 | **62%** (83) | 5 of 113 |
 
-Steady is at its red line, not under it: the two wrong records are `8MQB188` and `DNG833`, on plates where a person looking at the saved picture cannot settle O against Q or B against 8 either.
+Steady is at its red line, not under it. Its wrong records are `8MQB188` and `DNG833`, on plates where a person looking at the saved picture cannot settle O against Q or B against 8 either; at more frames a second two more of the same kind appear. Both readers agree on every one of them.
 
 Yesterday's version of this page said 48%. That was the 62 held-out plates alone; the other 72 are harder.
 
@@ -44,7 +44,7 @@ Yesterday's version of this page said 48%. That was the 62 held-out plates alone
 | Gap | Why it matters | What closes it |
 |---|---|---|
 | None of the footage is from the phone | Dash cameras are wider and softer than the phone's 1x and 2x lenses, and every "as the phone runs" figure is a replay on a Mac | Ten minutes filmed with the phone, read by eye. **The largest gap** |
-| The phone's frame rate is assumed, not measured, for the new settings | Frame rate is recall: the same settings record 40% at ten frames a second, 53% at fifteen and 66% at thirty | The app's own timings (`steps.txt`) from one trip with the new build |
+| The phone's frame rate is assumed, not measured, for the new settings | Frame rate is recall: one set of rules recorded 40% at ten frames a second, 53% at fifteen and 66% at thirty | The app's own timings (`steps.txt`) from one trip with the new build |
 | 134 plates is still few | One plate is 0.75 points; a wrong-record rate of 2% is two or three records | More clips, read the same way |
 | The answer sheet holds only plates the detector marked at 100 pixels or wider | A plate never marked, or never that large, is not counted as missed | Reading whole frames by eye, which nobody has done |
 

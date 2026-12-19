@@ -45,6 +45,7 @@ public struct PlateNumberReader: Sendable {
         for slot in 0..<Self.slots {
             rows.append((0..<Self.alphabet.count).map { plate[slot * Self.alphabet.count + $0].floatValue })
         }
+        PlateTrace.box?.slots = rows
         return Self.decode(rows)
     }
 

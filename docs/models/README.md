@@ -29,11 +29,11 @@ One number leads: of the plates a person can read in driving footage, how many a
 
 | 134 readable plates in 25 driving clips | Steady | "As many as possible" |
 |---|---|---|
-| Recorded right, bench (15 frames a second, detector on every frame) | 71 (53%) | 88 (66%) |
-| Recorded right, replayed as the phone runs in traffic (10 frames a second) | 56 (42%) | 78 (58%) |
-| Wrong among judged records (bench) | 2 of 88 (2.3%) | 5 of 129 (3.9%) |
+| Recorded right, bench (15 frames a second, detector on every frame) | 76 (57%) | 91 (68%) |
+| Recorded right, replayed as the phone runs in traffic (10 frames a second) | 62 (46%) | 83 (62%) |
+| Wrong among judged records (bench) | 2 of 93 (2.2%) | 8 of 151 (5.3%) |
 | Red line for wrong records | 2% | 10% |
-| 112 plates in photographs: right, wrong | 99, 1 | 100, 1 |
+| 112 plates in photographs: right, wrong | 100, 1 | 99, 1 |
 
 The release before (v0.7.3) gives 57 and 68 on the bench and 32 as the phone runs; before the plate reader (v0.6.2) Steady recorded 17 of the 62 plates then on the answer sheet.
 
@@ -55,7 +55,6 @@ The release before (v0.7.3) gives 57 and 68 on the bench and 32 as the phone run
 |---|---|
 | Nothing has been filmed with the phone, and the new settings have not run on it | Ten minutes of 4K from the phone, read by eye; one trip's timings from the new build. The largest unknown |
 | A third of the missed plates are large enough to read for under a second | Frame rate on the phone: the detector's runs and the system's recogniser are nearly all of each frame |
-| The plate reader counts a frame only when it is sure of every character, and counts whole readings | Adding its probabilities over a plate's frames, as the best published systems do. Not tried |
 | The wrong records left are single characters a state's pattern would settle (Missouri `AA0 A0A`) or that nobody can settle from the picture (O against Q) | Knowing the state before settling the number |
 | 134 plates is few, and all from other people's dash cameras | More clips read the same way |
 | A plate's state is known only when its name can be read | Road photographs per state, which no source found so far provides |

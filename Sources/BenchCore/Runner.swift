@@ -186,7 +186,8 @@ extension Runner {
                     let look = seen.first { $0.quad == quad }
                     let box = quad.boundingBox
                     traced.append(TraceRow(time: frame.time, track: id.rawValue, x: Double(box.midX), y: Double(box.midY), width: Double(box.width * frame.size.width), state: state,
-                                           step: look?.step, reader: look?.reader, readerConfidence: look?.readerConfidence, system: look?.system, systemAccepted: look?.systemAccepted))
+                                           step: look?.step, reader: look?.reader, readerConfidence: look?.readerConfidence, system: look?.system, systemAccepted: look?.systemAccepted,
+                                           slotCharacters: look?.slotCharacters, slotProbabilities: look?.slotProbabilities))
                 }
             }
             for event in events {
@@ -249,6 +250,8 @@ public struct TraceRow: Codable, Sendable {
     public var readerConfidence: Float?
     public var system: [String]?
     public var systemAccepted: [String]?
+    public var slotCharacters: [String]?
+    public var slotProbabilities: [[Float]]?
 }
 
 final class LookSink: @unchecked Sendable {

@@ -40,7 +40,7 @@ An iPhone app that reads licence plates from the live camera while you drive and
 ![Swift Package Manager](https://img.shields.io/badge/SwiftPM-package-F05138?logo=swift&logoColor=white)
 ![Mermaid](https://img.shields.io/badge/Mermaid-diagrams-FF3670?logo=mermaid&logoColor=white)
 
-> **North star:** of the plates a person could read in real driving footage, how many the app records correctly. In the code now, on 134 such plates: **53%** in Steady mode (wrong records 2.3%, red line 2%) and **66%** in "As many as possible" (3.9%, red line 10%); replayed as a phone runs in traffic, 42%. The released v0.7.3 gives 43%, 51% and 24%. The [scoreboard](docs/SCOREBOARD.md) is kept at every release.
+> **North star:** of the plates a person could read in real driving footage, how many the app records correctly. In the code now, on 134 such plates: **57%** in Steady mode (wrong records 2.2%, red line 2%) and **68%** in "As many as possible" (5.3%, red line 10%); replayed as a phone runs in traffic, 46% and 62%. The released v0.7.3 gives 43% and 51%, and 24% as a phone runs. The [scoreboard](docs/SCOREBOARD.md) is kept at every release.
 
 > **Status: pre-release.** The app runs on a phone and its pipeline is measured on photographs, but it has not yet been through a full road test. See [Accuracy](#accuracy) for what has and has not been shown.
 
@@ -190,7 +190,7 @@ The third set is the one to go by: photographs the detector never saw, each plat
 | **The same, as the app is now (Steady)** | 76 | 70 | 2 | 0 | 4 |
 | **The same, "As many as possible" mode** | 93 | 82 | 3 | 0 | 8 |
 
-**What it misses.** In the eight clips the verifier never saw, 62 plates can be read by a person in their clearest view (100 pixels wide or more, each read by eye). At about 15 frames a second the app records 30 of them rightly and one wrongly, and misses 31: **50%**, three times what the photographs say. With both readers agreeing on every frame it missed 39; before the second reader, 45.
+**What it misses.** This is now the number the project steers by, and it has its own page: the [scoreboard](docs/SCOREBOARD.md). In the 25 clips a person can read 134 plates in their clearest view (100 pixels wide or more, each read by eye). The released app (v0.7.3) records 57 of them in Steady mode at about 15 frames a second, and 32 replayed the way a phone runs in traffic: ten frames a second, with the detector's full search on every other frame. The code after v0.7.3, not yet run on a phone, records 76 and 62; "As many as possible" mode 91 and 83.
 
 The first eleven clips looked clean. The next fourteen have freeway signs and trucks in view, and seven of their 25 records were an exit sign, a street sign, a word on a trailer or the lettering on a plate frame. Read on every frame instead of every second one, the same fourteen clips give 53 records, of which 35 are right, 4 are misread and 13 are not plates. Readings that are plainly words of the road (`EXIT 12`, `CAUTION`, `22ND`, `U-HAUL`) are now refused. The verifier was then retrained with cut-outs from seventeen of the clips, sorted by eye, and tested on the other eight: the three records there that were not plates are gone and no right record was lost. Read on every frame, those eight clips still record one fleet number painted on a van.
 

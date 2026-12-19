@@ -45,9 +45,9 @@ import TestSupport
         #expect(PlateConfig.forModelLed.secondReader == .lead && PlateConfig.forModelLed.minimumEndorsedReadings == 0)
         #expect(PlateConfig.forModelLed.doubtfulEndorsedReadings == 1 && PlateConfig.forModelLed.agreeingReadings == 3)
         #expect(PlateConfig.forModelLed.unendorsedReadings == nil)
-        #expect(PlateConfig.forModel.unendorsedReadings == 12 && PlateConfig.forModel.agreeingReadings == 4)
+        #expect(PlateConfig.forModel.unendorsedReadings == 8 && PlateConfig.forModel.agreeingReadings == 4)
         #expect(PlateConfig.forModel.doubtfulEndorsedReadings == 3 && PlateConfig.forModel.systemPadding == 0.12)
-        #expect(PlateConfig.forModelLed.minimumReadingWidth == PlateConfig.forModel.minimumReadingWidth)
+        #expect(PlateConfig.forModelLed.minimumReadingWidth == 80 && PlateConfig.forModel.minimumReadingWidth == 100)
     }
 
     // MARK: - Sparing the system's recogniser

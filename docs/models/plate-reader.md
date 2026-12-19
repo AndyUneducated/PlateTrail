@@ -44,13 +44,13 @@ On 112 photographed North American plates, agreement on every frame records 84 r
 - **Asking the cheap reader first did not pay on the Mac.** Reading with PlateReader first and calling the system's recogniser only when it was at least 0.4 sure of every character lost one right record (`OASISPA`, a personalised plate it is unsure of) and made no measurable difference to time per frame. Capping reads at four a frame lost four. Neither is in the app. The phone's slow-down with ten or more plates in view has not been reproduced on the Mac.
 - **Measured as a helper first.** The reader was run as a separate program beside the test bench for a night before any conversion or app code was written. Had it been no better, nothing would have needed undoing.
 
-- **Its own agreement with itself turned out to be worth something after all.** Alone on five frames it gets one record in twenty wrong. Asked for twelve frames that all say the same, and never believed alone on a number that is all digits or holds an I, O or Q, it added ten plates to Steady's 57 of 134 with no new wrong record (2026-12-19).
+- **Its own agreement with itself turned out to be worth something after all.** Alone on five frames it gets one record in twenty wrong. Asked for eight frames that all say the same, and never believed alone on a number that is all digits or holds an I, O or Q, it is most of what took Steady from 57 of 134 plates to 76 with no new wrong record (2026-12-19).
 
 ## Limits and what would improve it
 
 - Everything above is web footage. Nothing has been filmed with the phone.
 - Its wrong records cluster where a state's pattern fixes letter or digit (Missouri `AA0 A0A`), which only knowing the state would settle.
-- Each frame is still judged alone: a frame on which it is 0.85 sure counts for nothing. Its ten slots of probabilities could be added up over a plate's frames instead; not tried.
+- Each frame is still judged alone: a frame on which it is 0.85 sure counts for nothing. Adding its ten slots of probabilities up over a plate's frames, as the best published systems do, was replayed on logged looks and gained one plate in 84; not built.
 - There is no larger model in the same family to move to.
 - It also names the plate's country, which the app does not use.
 - The weights' licence rests on the author's statements, not on a licence file. If that changes, the model has to come out; the app then falls back to three readings by the system's recogniser, which is still in the code.

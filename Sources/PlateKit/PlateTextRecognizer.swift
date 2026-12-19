@@ -106,11 +106,21 @@ public struct PlateTextRecognizer: ContentRecognizer {
                     return .nothing
                 }
             }
+            let box = PlateTrace.isOn ? PlateTrace.SlotBox() : nil
             func trace(_ step: String, reader: (text: String, confidence: Float)? = nil, system: SystemReading? = nil) {
-                PlateTrace.note(.init(time: frame.time, quad: region.quad, step: step, reader: reader?.text, readerConfidence: reader?.confidence,
-                                      system: system?.offered ?? [], systemAccepted: system?.accepted.map(\.text) ?? []))
+                PlateTrace.note({
+                    var look = PlateTrace.Look(time: frame.time, quad: region.quad, step: step, reader: reader?.text, readerConfidence: reader?.confidence,
+                                               system: system?.offered ?? [], systemAccepted: system?.accepted.map(\.text) ?? [])
+                    if let slots = box?.slots {
+                        let top = slots.map { row in row.indices.sorted { row[$0] > row[$1] }.prefix(3) }
+                        look.slotCharacters = top.map { String($0.map { PlateNumberReader.alphabet[$0] }) }
+                        look.slotProbabilities = zip(slots, top).map { row, best in best.map { row[$0] } }
+                    }
+                    return look
+                }())
             }
-            guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { trace("no reading"); return .nothing }
+            let answer = try await PlateTrace.$box.withValue(box) { try await other(crop) }
+            guard let theirs = answer, let text = USPlateValidator.normalize(theirs.text, config: config) else { trace("no reading", reader: answer); return .nothing }
             // Only a reading that would count either way is spared the question, and the oldest reading is left out
             // because the voter drops it once this one is added.
             // A number that needs no endorsement at all is never put to the system's recogniser while the plate reader is sure of it.

@@ -981,6 +981,7 @@ Every row is a whole run of the pipeline over the 25 clips, each new record judg
 | + plates read from 80 pixels wide instead of 100 | 70 | 40 | 3 of 93 (3.2%) | no |
 | + the system's recogniser asked every fourth look after four failures running | 67 | 40 | 2 of 81 | no: the same records, 8% fewer calls |
 | + a number that is all digits or holds an I, O or Q needs the endorsements (below) | 71 (53%) | 41 | 2 of 88 (2.3%) | yes: nothing lost at 15 frames a second, and it holds the line where frames are plentiful |
+| + eight readings that all say the same instead of twelve (chosen as the phone runs, below) | **76 (57%)** | 44 | 2 of 93 (2.2%) | **yes** |
 
 | "As many as possible" | Recorded right, of 134 | Of the 62 held out | Wrong among judged records | Kept? |
 |---|---|---|---|---|
@@ -989,12 +990,21 @@ Every row is a whole run of the pipeline over the 25 clips, each new record judg
 | + three agreeing frames | 88 (66%) | 45 | 7 of 131 (5.3%) | |
 | + doubtful numbers need one endorsement | **88 (66%)** | 45 | 5 of 129 (3.9%) | **yes** |
 | + the system's recogniser not asked where no endorsement is needed | 88 (66%) | 45 | 5 of 129 | yes: the same records, a third fewer calls to the slowest step |
+| + plates read from 80 pixels wide instead of 100 (chosen as the phone runs, below) | **91 (68%)** | 47 | 8 of 151 (5.3%) | **yes** |
 
-The photographs agree: of 112 North American plates Steady now records 99 rightly and one wrongly, where it recorded 93 and none; "As many as possible" 100 and one, where it recorded 95 and none. The wrong one is the same in both, a personalised plate, `GO2HAL`, recorded with a zero.
+The photographs agree: of 112 North American plates Steady now records 100 rightly and one wrongly, where it recorded 93 and none; "As many as possible" 99 and one, where it recorded 95 and none. The wrong one is the same in both, a personalised plate, `GO2HAL`, recorded with a zero.
 
 **Doubtful numbers.** Replayed at 30 frames a second the twelve-in-a-row rule is met twice as easily, and the wrong records it lets in are of two kinds: numbers with an `I`, `O` or `Q` in them (`NM2MIG` and `RJIP7Z` for Missouri's `NM2M1G` and `RJ1P7Z`, `8MQB188`), and numbers that are all digits and not plates at all (`2200` from a sign, `7572020` from a telephone number on a wall). Numbers of those two kinds were 8 right records and 5 wrong; every other number, 123 right and 4 wrong. So they are believed only with the system's recogniser behind them: three endorsements in Steady, one in "As many as possible". The rule was written after looking at both halves of the clips, so nothing here confirms it; the next footage will.
 
-Not tried, and the first thing to try next: adding the plate reader's probabilities over a plate's frames instead of counting whole readings, which is what the best published systems do.
+**Adding up probabilities, looked at and not built.** The best published systems add the reader's probabilities over a vehicle's frames instead of counting whole readings. To see what that would be worth here, every plate was read on every frame without ever being settled, as the phone runs in traffic, with the plate reader's ten slots of probabilities logged (`cfg/n-never.json`, `out/sim-pool.py`), and the looks were replayed through both ways of deciding:
+
+| Replay of the same looks, 134 plates | Recorded right | Wrong among judged records |
+|---|---|---|
+| Three frames the reader is sure of, as "As many as possible" does now | 84 | 5 of 102 |
+| Probabilities added over three frames or more, every slot's winner ahead by a factor of 20 a frame | 85 | 3 of 101, and 3 nobody has judged |
+| The same, ahead by a factor of 7 | 87 | 6 of 108, and 12 not judged |
+
+One more plate and two fewer wrong records at the strict setting, in a replay, and replays have flattered rules twice before. It is not built. The reason it gains so little is probably that this reader is rarely half-sure: its frames are mostly either sure and right, or unsure and wrong.
 
 ### The bench is kinder than the phone
 
@@ -1019,14 +1029,35 @@ Two things in that table matter more than everything in the trials above. Sixtee
 | **Known plates followed in between** | **56 (42%)** | 5.4 |
 | **Known plates followed in between, budget of five (the app from now)** | **56 (42%)** | 4.3 |
 
-The last row costs the detector what it cost before and records three plates for every two. It is in the app as of this commit, and it has not yet run on the phone.
+The last row costs the detector what it cost before and records three plates for every two. It is in the app, and it has not yet run on the phone. Running the full search on every third or fourth frame instead, with the following in between, saves a fifth to a third of the detector's runs and moved the count by two or three plates either way (58 and 54 for Steady's 56; 74 for the other mode's 78); it stays at every other frame until the phone says what a run costs.
+
+**Choosing as the phone runs.** With the detector settled, the last two choices were made at ten frames a second instead of on the bench, and checked at nineteen, which is about what the phone manages on an emptier road:
+
+| As the phone runs, 134 plates | 10 frames a second | 19 frames a second |
+|---|---|---|
+| Steady, twelve alike | 56 (42%), 2 wrong of 62 | 77 (57%), 4 wrong of 98 |
+| **Steady, eight alike** | **62 (46%)**, 2 wrong of 68 | **80 (60%)**, 4 wrong of 102 |
+| "As many as possible", read from 100 pixels | 78 (58%), 4 wrong of 92 | |
+| **"As many as possible", read from 80 pixels** | **83 (62%)**, 5 wrong of 113 | |
+| "As many as possible", the reader believed at 0.8 instead of 0.9 | 81, 7 wrong of 101 | not kept |
+
+Twelve frames at ten a second is more than a second, longer than a third of the missed plates are readable for. A replay of logged looks (`out/sim-steady.py`) had put eight at 54 plates to twelve's 40 with the same one wrong record, and six at 58 with two; the real runs gave eight a smaller gain, as replays do, and the same wrong records.
+
+**Steady is not under its red line.** Two wrong records in 93 on the bench is 2.2%; as the phone runs it is 2 in 68 and 4 in 102. The four are `8MQB188` (the plate says `8MOB188` or that; the picture does not settle it for a person), `DNG833` (`DNGB33` or that, likewise), `BEOG8N` for Missouri's `BE0G8N`, and `1424788`, digits on the side of a truck that the system's recogniser endorsed three times. Both readers agree on all four. No rule about agreement will remove them; knowing the state would remove one.
 
 **Frame rate is recall.** This is now the largest single thing between the app and its north star, and it can only be measured on the phone.
 
 ## 21. Next
 
-- **Time per frame on the phone with many plates in view**: ten frames a second with ten to twenty plates. Measure where the time goes on the device before changing anything else.
-- **Missouri and other fixed patterns** would settle `NM2MIG`; nothing settles `8MQB188` but a sharper picture.
+In order.
+
+1. **Run the new build on the phone.** Nothing in section 20 has. One trip gives the app's own timings (`steps.txt`): whether following between searches costs what the bench says, and what the roomier crop costs the system's recogniser.
+2. **Ten minutes filmed with the phone**, 1x and 2x, read by eye into an answer sheet. Every "as the phone runs" figure is a replay of somebody else's dash camera on a Mac.
+3. **Frame rate.** Ten frames a second records 40% of readable plates, fifteen 53%, thirty 66%. The detector's runs and the system's recogniser are nearly all of each frame.
+4. **Fewer frames for Steady where the readers agree with themselves**, measured as the phone runs, not on the bench (section 20).
+5. **The state before the number.** Missouri's pattern would settle `NM2MIG`, `VB6KIR` and `RJIP7Z`; nothing settles `8MQB188` but a sharper picture.
+
+Older notes, still open:
 
 - The verifier has now seen seventeen clips. Fresh footage, from other cities and above all from the phone, is the test that counts; each new batch can be harvested and sorted the same way. A plate frame's lettering (`CCBONO`) and a fleet number on a van still pass.
 - (Done in section 19, with one endorsement.) **The plate reader alone, for "As many as possible".** Twice as many plates again, one record in twenty wrong, and the wrong ones cluster where a state's pattern fixes letter or digit. Try the reader alone with that check, in the relaxed mode.

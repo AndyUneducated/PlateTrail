@@ -15,7 +15,16 @@ public enum PlateTrace {
         public var system: [String]
         /// Those of them that pass for a plate number, normalised.
         public var systemAccepted: [String]
+        /// The plate reader's three likeliest characters for each of its ten slots, likeliest first, and their probabilities.
+        public var slotCharacters: [String]? = nil
+        public var slotProbabilities: [[Float]]? = nil
     }
+
+    /// Carries the plate reader's whole answer out of the call that made it, while a trace is being taken.
+    final class SlotBox: @unchecked Sendable {
+        var slots: [[Float]]?
+    }
+    @TaskLocal static var box: SlotBox?
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var sink: (@Sendable (Look) -> Void)?

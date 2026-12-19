@@ -13,17 +13,19 @@
 3. **First reading.** The tallest line of text must fill enough of the crop and pass for a plate number: 4 to 8 letters and digits, not a year, not a word of the road (`EXIT 12`, `CAUTION`, `22ND`).
 4. **Verifier.** See [verifier.md](verifier.md).
 5. **A second reader.** The [plate reader](plate-reader.md) reads the same crop, and its reading is the one that counts when it is sure of every character. The system's recogniser is then shown the plate with room around it and asked whether it reads the same; a reading it agrees with is *endorsed*. Without the plate-reader model the frame is instead read three times by the system's recogniser, and all three must agree.
-6. **Agreement between frames.** Steady: four readings of the same plate, each character agreed by four in five, settle it once three of them are endorsed, or once twelve readings in the window say exactly the same and nearly nothing else was read. "As many as possible": three readings, no endorsement. In both, a *doubtful* number (all digits, or with an I, O or Q) needs its endorsements whatever else: three in Steady, one in "As many as possible".
+6. **Agreement between frames.** Steady: four readings of the same plate, each character agreed by four in five, settle it once three of them are endorsed, or once eight readings in the window say exactly the same and nearly nothing else was read. "As many as possible": three readings, no endorsement, and plates are read from 80 pixels wide. In both, a *doubtful* number (all digits, or with an I, O or Q) needs its endorsements whatever else: three in Steady, one in "As many as possible".
 7. **Joining.** A number that is one end of another number recorded within twenty seconds is taken for the same plate, half hidden.
 
 ## How good it is
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|
-| 134 readable plates in 25 driving clips, bench, Steady | 71 | 1 misread; 2 of 88 judged records wrong | 62 |
-| The same, "As many as possible" | 88 | 3 misread; 5 of 129 | 43 |
-| 112 North American plates in photographs, Steady | 99 | 1 | 12 |
-| The same, "As many as possible" | 100 | 1 | 11 |
+| 134 readable plates in 25 driving clips, bench, Steady | 76 | 1 misread; 2 of 93 judged records wrong | 57 |
+| The same, "As many as possible" | 91 | 5 misread; 8 of 151 | 38 |
+| The same replayed as the phone runs in traffic, Steady | 62 | 2 of 68 | 71 |
+| The same replayed as the phone runs in traffic, "As many as possible" | 83 | 5 of 113 | 48 |
+| 112 North American plates in photographs, Steady | 100 | 1 | 11 |
+| The same, "As many as possible" | 99 | 1 | 12 |
 
 ## Where plates are lost now (25 clips, Steady as released in v0.7.3, 77 plates not recorded)
 
@@ -38,7 +40,7 @@ Every look at every plate was logged with what each reader made of it (`plate-be
 | Read right five times or more, never surely enough | 3 |
 | Right readings split between two tracks, or never read at all | 4 |
 
-The second row is what the twelve-in-a-row rule and the roomier crop are for; the first is frame rate, and four agreeing frames instead of five.
+The second row is what the eight-alike rule and the roomier crop are for; the first is frame rate, and four agreeing frames instead of five.
 
 ## Where plates were lost before the second reader (eight clips, every frame, 38 plates missed; kept for the record)
 
