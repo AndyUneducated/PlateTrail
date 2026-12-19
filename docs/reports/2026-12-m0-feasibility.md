@@ -969,7 +969,7 @@ A search of published work on reading plates in video ([Laroca et al. 2018](http
 
 ### Trials
 
-Every row is a whole run of the pipeline over the 25 clips, each new record judged against its picture. Tuning clips were used to choose; the held-out eight to confirm.
+Every row is a whole run of the pipeline over the 25 clips, each new record judged against its picture. The plan was to choose on the seventeen tuning clips and confirm on the eight held out. That is not what happened: every run was scored on all 25 and the choices were made looking at both columns. The held-out column is given so that it can be seen to move the same way, and it does, but nothing here has been confirmed on footage that was not looked at. Some thirty settings were run; the ones kept are the best of them on these clips, and will do less well on others.
 
 | Steady and "Confirmed only" | Recorded right, of 134 | Of the 62 held out | Wrong among judged records | Kept? |
 |---|---|---|---|---|
@@ -1040,6 +1040,10 @@ The last row costs the detector what it cost before and records three plates for
 | "As many as possible", read from 100 pixels | 78 (58%), 4 wrong of 92 | |
 | **"As many as possible", read from 80 pixels** | **83 (62%)**, 5 wrong of 113 | |
 | "As many as possible", the reader believed at 0.8 instead of 0.9 | 81, 7 wrong of 101 | not kept |
+| Steady, eight alike, read from 80 pixels | 68 (51%), 1 wrong of 77 | 83 (62%), 5 wrong of 116 |
+| Steady, eight alike, read from 90 pixels | 65 (49%), 1 wrong of 71 | 83 (62%), 4 wrong of 110 |
+
+Reading from 80 pixels in Steady too is the nearest thing to a free gain left on the table: six more plates and one wrong record fewer at ten frames a second. At nineteen it is three more plates and one more wrong record, a small plate misread (`770MHV`), and Steady is the mode that promises a list to be trusted; "As many as possible" already reads from 80. From 90 pixels it is three more plates at either rate and no more wrong records; on the bench, one more plate and one more wrong record (3 in 98), and on the photographs 98 right for 100. Both are left out until footage from the phone can say which of these conditions the phone is nearest to. They are the first thing to try then.
 
 Twelve frames at ten a second is more than a second, longer than a third of the missed plates are readable for. A replay of logged looks (`out/sim-steady.py`) had put eight at 54 plates to twelve's 40 with the same one wrong record, and six at 58 with two; the real runs gave eight a smaller gain, as replays do, and the same wrong records.
 
@@ -1049,6 +1053,22 @@ Twelve frames at ten a second is more than a second, longer than a third of the 
 
 The settings measured are the settings shipped: `plate-bench config` and `plate-bench config --most` print what the app uses, and they were compared key by key with the files the runs used. One difference remains between the bench and the app that is not in those files: the bench keeps detector marks from a confidence of 0.3, the app from 0.35.
 
+### What is still missed
+
+The two modes as they now stand were run once more as the phone runs in traffic, traced, and every plate still not recorded was followed through its looks (`out/why-final.py`).
+
+| What happened to a plate still missed | Steady (72 of 134) | "As many as possible" (51 of 134) |
+|---|---|---|
+| Large enough to read in no more frames than the mode needs | 31 | 10 |
+| The plate reader read some other number most of the time | 12 | 20 |
+| Read right and surely often enough, and still not settled: no endorsements and no run of eight | 10 | 1 |
+| Read right often enough, the reader never sure | 3 | 7 |
+| Made to wait after a failed look for most of its time in view | 5 | 6 |
+| Right readings split between two tracks | 3 | 4 |
+| Never marked, never read as anything like its number, or hardly read at all | 8 | 3 |
+
+The two modes now have different problems. Steady's is still time: nearly half of what it misses is large enough to read (100 pixels) in four frames or fewer at ten frames a second. "As many as possible" reads from 80 pixels and needs three frames, and what it misses most is plates the reader gets wrong more often than right. For that mode the next gain is a better reader, not a looser rule.
+
 ## 21. Next
 
 In order.
@@ -1057,7 +1077,8 @@ In order.
 2. **Ten minutes filmed with the phone**, 1x and 2x, read by eye into an answer sheet. Every "as the phone runs" figure is a replay of somebody else's dash camera on a Mac.
 3. **Frame rate.** Ten frames a second records 40% of readable plates, fifteen 53%, thirty 66%. The detector's runs and the system's recogniser are nearly all of each frame.
 4. **Fewer frames for Steady where the readers agree with themselves**, measured as the phone runs, not on the bench (section 20).
-5. **The state before the number.** Missouri's pattern would settle `NM2MIG`, `VB6KIR` and `RJIP7Z`; nothing settles `8MQB188` but a sharper picture.
+5. **A better plate reader for soft and small views.** Twenty of the 51 plates "As many as possible" still misses are read as some other number most of the time. The model in the app is the largest of its family and was not trained on road footage; its training code is open.
+6. **The state before the number.** Missouri's pattern would settle `NM2MIG`, `VB6KIR` and `RJIP7Z`; nothing settles `8MQB188` but a sharper picture.
 
 Older notes, still open:
 

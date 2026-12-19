@@ -55,6 +55,7 @@ The release before (v0.7.3) gives 57 and 68 on the bench and 32 as the phone run
 |---|---|
 | Nothing has been filmed with the phone, and the new settings have not run on it | Ten minutes of 4K from the phone, read by eye; one trip's timings from the new build. The largest unknown |
 | A third of the missed plates are large enough to read for under a second | Frame rate on the phone: the detector's runs and the system's recogniser are nearly all of each frame |
+| In "As many as possible", 20 of the 51 plates still missed are ones the plate reader reads wrongly more often than rightly | A reader trained on road footage; the one in the app is the largest of its family and was not |
 | The wrong records left are single characters a state's pattern would settle (Missouri `AA0 A0A`) or that nobody can settle from the picture (O against Q) | Knowing the state before settling the number |
 | 134 plates is few, and all from other people's dash cameras | More clips read the same way |
 | A plate's state is known only when its name can be read | Road photographs per state, which no source found so far provides |
