@@ -224,7 +224,7 @@ final class RecognitionSession {
             // Without the plate reader every reading is the system's own, read three times: nothing is left to endorse.
             let config: PlateConfig = {
                 var config = led ? PlateConfig.forModelLed : plain
-                if reader == nil { config.secondReader = nil; config.minimumEndorsedReadings = nil }
+                if reader == nil { config.secondReader = nil; config.minimumEndorsedReadings = nil; config.unendorsedReadings = nil; config.agreeingReadings = nil; config.doubtfulEndorsedReadings = nil }
                 return config
             }()
             let name = (verifier == nil ? found : found + "+verifier") + (reader != nil && config.secondReader != nil ? "+reader" : "")
@@ -234,13 +234,14 @@ final class RecognitionSession {
             basicDetection = found == RectangleRegionDetector.identifier
             readingConfig = config
             // A test hook: never confirm live, so every plate has to go the long way round, through its pictures.
-            let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : led ? 5 : mode.agreeingFrames
+            let frames = ProcessInfo.processInfo.arguments.contains("-neverConfirmLive") ? 1_000_000 : config.agreeingReadings ?? (led ? 5 : mode.agreeingFrames)
             let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
                 detector: detector, recognizer: PlateTextRecognizer(config: config, verifiedBy: verifier).reading(with: reader),
                 tracker: config.tracker,
-                makeVotes: { PlateVoter(minimumReadings: frames, minimumEndorsed: config.minimumEndorsedReadings ?? 0) }, key: \.text)
+                makeVotes: { PlateVoter(minimumReadings: frames, minimumEndorsed: config.minimumEndorsedReadings ?? 0, unendorsedReadings: config.unendorsedReadings, doubtfulEndorsed: config.doubtfulEndorsedReadings) }, key: \.text)
             await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
             await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
+            if let wait = config.maximumWait { await pipeline.setMaximumWait(wait) }
             let trip = try await store.startTrip(detector: name)
             if Task.isCancelled {
                 try? await store.endTrip(trip)

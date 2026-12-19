@@ -119,13 +119,18 @@ public struct PipelineRunResult: Codable, Sendable {
 extension Runner {
     /// Runs the whole pipeline (detect, track, read, vote) the way the app does, and lists what it would record.
     public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil,
-                                   pictures: URL? = nil, minimumPictureWidth: Double = 70) async throws -> PipelineRunResult {
+                                   pictures: URL? = nil, minimumPictureWidth: Double = 70, trace: URL? = nil) async throws -> PipelineRunResult {
+        let looks = LookSink()
+        if trace != nil { PlateTrace.set { looks.add($0) } }
+        defer { PlateTrace.set(nil) }
+        var traced: [TraceRow] = []
         let pipeline = Pipeline<AnyRegionDetector, PlateTextRecognizer, PlateVoter, String>(
             detector: AnyRegionDetector(detector), recognizer: try ExternalReader.applied(to: PlateTextRecognizer(config: config, verifiedBy: verifier)), tracker: config.tracker,
-            makeVotes: { PlateVoter(minimumReadings: PlateVoter.minimumReadings, minimumEndorsed: config.minimumEndorsedReadings ?? 0) }, key: \.text)
+            makeVotes: { PlateVoter(minimumReadings: config.agreeingReadings ?? PlateVoter.minimumReadings, minimumEndorsed: config.minimumEndorsedReadings ?? 0, unendorsedReadings: config.unendorsedReadings, doubtfulEndorsed: config.doubtfulEndorsedReadings) }, key: \.text)
         await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
         if let reads = config.maximumReadsPerFrame { await pipeline.setMaximumReadsPerFrame(reads) }
         await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
+        if let wait = config.maximumWait { await pipeline.setMaximumWait(wait) }
         var detectTotal = 0.0, readTotal = 0.0, regionTotal = 0, readCount = 0
         var confirmations: [Confirmation] = []
         var frames = 0, settledTracks = Set<TrackID>()
@@ -161,6 +166,22 @@ extension Runner {
             let stats = await pipeline.lastStats
             detectTotal += stats.detectMilliseconds; readTotal += stats.readMilliseconds; regionTotal += stats.regions; readCount += stats.reads
             elapsed += clock.now - started
+            if trace != nil {
+                let seen = looks.take()
+                for event in events {
+                    let (id, quad, state): (TrackID, Quad, String)
+                    switch event {
+                    case let .locking(i, q, _): (id, quad, state) = (i, q, "locking")
+                    case let .confirmed(i, q, plate): (id, quad, state) = (i, q, "confirmed " + plate.text)
+                    case let .recorded(i, q, plate): (id, quad, state) = (i, q, "recorded " + plate.text)
+                    case .lost: continue
+                    }
+                    let look = seen.first { $0.quad == quad }
+                    let box = quad.boundingBox
+                    traced.append(TraceRow(time: frame.time, track: id.rawValue, x: Double(box.midX), y: Double(box.midY), width: Double(box.width * frame.size.width), state: state,
+                                           step: look?.step, reader: look?.reader, readerConfidence: look?.readerConfidence, system: look?.system, systemAccepted: look?.systemAccepted))
+                }
+            }
             for event in events {
                 switch event {
                 case let .confirmed(id, quad, plate):
@@ -197,6 +218,7 @@ extension Runner {
         for (id, track) in open where !settledTracks.contains(id) {
             unsettled.append(UnsettledTrack(firstTime: track.first, lastTime: track.last, frames: track.frames, widthPixels: track.width, picture: nil))
         }
+        if let trace { try JSONEncoder().encode(traced).write(to: trace) }
         let seconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
         // PLATE_TIMINGS=1: where the time went, for comparing settings.
         if ProcessInfo.processInfo.environment["PLATE_TIMINGS"] != nil, frames > 0 {
@@ -207,6 +229,26 @@ extension Runner {
                                  msPerFrame: frames == 0 ? 0 : seconds * 1000 / Double(frames), unsettledTracks: unsettled.count,
                                  unsettled: unsettled.sorted { $0.firstTime < $1.firstTime }, piecesFolded: partsDropped)
     }
+}
+
+/// One followed thing in one frame of a traced run: where it was, how it stood, and what the readers made of it if it was looked at.
+public struct TraceRow: Codable, Sendable {
+    public var time: Double
+    public var track: Int
+    public var x: Double, y: Double, width: Double
+    public var state: String
+    public var step: String?
+    public var reader: String?
+    public var readerConfidence: Float?
+    public var system: [String]?
+    public var systemAccepted: [String]?
+}
+
+final class LookSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var looks: [PlateTrace.Look] = []
+    func add(_ look: PlateTrace.Look) { lock.withLock { looks.append(look) } }
+    func take() -> [PlateTrace.Look] { lock.withLock { defer { looks = [] }; return looks } }
 }
 
 public struct BenchError: Error, CustomStringConvertible {

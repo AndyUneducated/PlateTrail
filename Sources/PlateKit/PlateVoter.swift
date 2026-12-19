@@ -30,20 +30,45 @@ public struct PlateVoter: Aggregator {
     /// Of the readings that settle a plate, at least this many must be endorsed (see `PlateRead.endorsed`) and read
     /// exactly what is settled. 0 asks for none.
     public let minimumEndorsed: Int
+    /// Without enough endorsed readings, a plate still settles once this many readings say exactly what is settled
+    /// and they are nearly all there are (`unendorsedShare`). Nil: never without the endorsements.
+    ///
+    /// On driving footage the system's recogniser offers nothing at all for half the plates the plate reader reads
+    /// rightly, frame after frame, so its agreement cannot be the only way in. A long, nearly unanimous run by the
+    /// plate reader is the other.
+    public let unendorsedReadings: Int?
+    /// The share of the readings in the window that must say exactly what is settled, for a plate settled without endorsements.
+    public static let unendorsedShare = 0.9
+    /// A doubtful number (see `isDoubtful`) settles only with at least this many endorsed readings, whatever else is
+    /// asked, and never by a unanimous run alone. Nil: doubtful numbers are treated like any other.
+    public let doubtfulEndorsed: Int?
+
+    /// Numbers the plate reader should not be believed on alone: all digits, which on the road is more often a sign
+    /// or a telephone number than a plate, and anything with an I, an O or a Q, the letters it gives for 1 and 0.
+    /// On driving footage at 30 frames a second these were 8 right records and 5 wrong; all other numbers, 123 and 4.
+    public static func isDoubtful(_ text: String) -> Bool {
+        !text.contains(where: \.isLetter) || text.contains(where: { "IOQ".contains($0) })
+    }
 
     public private(set) var readings: [PlateRead] = []
 
     public init() {
         minimumReadings = Self.minimumReadings
         minimumEndorsed = 0
+        unendorsedReadings = nil
+        doubtfulEndorsed = nil
     }
 
     /// - Parameters:
     ///   - minimumReadings: how many agreeing frames settle a plate. Fewer records sooner; more is safer.
     ///   - minimumEndorsed: how many of them both readers must have agreed on.
-    public init(minimumReadings: Int, minimumEndorsed: Int = 0) {
+    ///   - unendorsedReadings: how many readings of exactly the settled number settle it without them.
+    ///   - doubtfulEndorsed: how many endorsed readings a doubtful number needs, with no other way in.
+    public init(minimumReadings: Int, minimumEndorsed: Int = 0, unendorsedReadings: Int? = nil, doubtfulEndorsed: Int? = nil) {
+        self.doubtfulEndorsed = doubtfulEndorsed.map { max(0, $0) }
         self.minimumReadings = max(1, minimumReadings)
         self.minimumEndorsed = max(0, minimumEndorsed)
+        self.unendorsedReadings = unendorsedReadings.map { max(1, $0) }
     }
 
     public mutating func add(_ reading: PlateRead) {
@@ -62,9 +87,16 @@ public struct PlateVoter: Aggregator {
         guard let tally = tally(), let last = readings.last,
               tally.count >= minimumReadings,
               tally.weakest >= Self.minimumAgreement,
-              Double(tally.count) / Double(readings.count) >= Self.minimumLengthShare,
-              readings.filter({ $0.endorsed && $0.text == tally.text }).count >= minimumEndorsed
+              Double(tally.count) / Double(readings.count) >= Self.minimumLengthShare
         else { return nil }
+        let exact = readings.filter { $0.text == tally.text }
+        let endorsements = exact.count(where: \.endorsed)
+        if let needed = doubtfulEndorsed, Self.isDoubtful(tally.text) {
+            guard endorsements >= max(needed, minimumEndorsed) else { return nil }
+        } else {
+            let unanimous = unendorsedReadings.map { exact.count >= $0 && Double(exact.count) / Double(readings.count) >= Self.unendorsedShare } ?? false
+            guard endorsements >= minimumEndorsed || unanimous else { return nil }
+        }
         return ConfirmedPlate(text: tally.text, confidence: tally.mean * Double(tally.ocr), quad: last.quad, readings: readings.count)
     }
 

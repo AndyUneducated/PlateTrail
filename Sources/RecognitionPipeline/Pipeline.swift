@@ -48,6 +48,8 @@ where Votes.Reading == Recognizer.Content {
     /// wait like any other failure. On by default: on driving footage, looking again at once recorded a third more
     /// plates and six wrong ones where there had been none. The regions that near-miss most are the ones misread.
     public var waitsAfterNearMisses = true
+    /// The longest a region that keeps failing is left alone, in frames. The wait doubles with each failure up to this.
+    public var maximumWait = 15
     /// The frame in which each track was last read, so that turns can be taken.
     private var lastLook: [TrackID: Int] = [:]
     private var frameNumber = 0
@@ -96,6 +98,10 @@ where Votes.Reading == Recognizer.Content {
 
     public func setWaitsAfterNearMisses(_ value: Bool) {
         waitsAfterNearMisses = value
+    }
+
+    public func setMaximumWait(_ value: Int) {
+        maximumWait = max(0, value)
     }
 
     public func setMaximumReadsPerFrame(_ value: Int) {
@@ -184,7 +190,7 @@ where Votes.Reading == Recognizer.Content {
                     looks[track.id, default: (0, 0)].poor += 1
                 case .nearly, .nothing:
                     let count = (misses[track.id]?.count ?? 0) + 1
-                    misses[track.id] = (count, min(15, (1 << min(count, 4)) - 1))
+                    misses[track.id] = (count, min(maximumWait, (1 << min(count, 4)) - 1))
                 }
             }
             votes[track.id] = aggregate

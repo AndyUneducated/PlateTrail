@@ -59,6 +59,8 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// Whether a frame whose readings disagree makes the plate wait before it is looked at again, like a region with
     /// nothing in it. Nil for yes, which is what the app does.
     public var waitsAfterNearMisses: Bool?
+    /// The longest a region that keeps failing is left alone, in frames. Nil for the pipeline's 15.
+    public var maximumWait: Int?
     /// What the plate reader (`PlateNumberReader`) is used for, when the app has one. Nil for not at all: the frame is
     /// then read three times by the system's recogniser, as before.
     public var secondReader: OtherReaderRole?
@@ -67,6 +69,26 @@ public struct PlateConfig: Sendable, Codable, Equatable {
     /// With the plate reader leading (`secondReader == .lead`), how many of a plate's agreeing readings must also have
     /// been read the same by the system's recogniser. Nil for none.
     public var minimumEndorsedReadings: Int?
+    /// With the plate reader leading, how many of the system recogniser's offers for the line may endorse a number.
+    /// Nil or 1: only its first.
+    /// With the plate reader leading, a plate without its endorsements still settles once this many readings say exactly
+    /// the same and nearly nothing else was read (`PlateVoter.unendorsedReadings`). Nil: never.
+    public var unendorsedReadings: Int?
+    /// How many agreeing frames settle a plate, for trials. Nil: what the caller chooses (five).
+    public var agreeingReadings: Int?
+    /// How many endorsed readings a doubtful number needs (`PlateVoter.isDoubtful`): all digits, or with an I, O or Q. Nil: no such rule.
+    public var doubtfulEndorsedReadings: Int?
+    /// With the plate reader leading: once this many readings in a row went unendorsed, the system's recogniser is
+    /// asked only on every `systemRetryEvery`th look at that plate. It is the slowest step, and a plate it has
+    /// failed on several times running is usually one it cannot read at all. Nil: asked on every look.
+    public var systemPatience: Int?
+    /// See `systemPatience`. Nil for every fourth.
+    public var systemRetryEvery: Int?
+    public var systemCandidates: Int?
+    /// With the plate reader leading, the system's recogniser is shown the plate with this much of its width and height
+    /// added on every side, and (when given) at this height in pixels. Nil: the same tight picture the plate reader gets.
+    public var systemPadding: Double?
+    public var systemHeight: Int?
     /// With both readers at work, the plate reader goes first because it is ten times cheaper, and the system's
     /// recogniser is asked only when the plate reader gives every character at least this. Guard rails, signs and
     /// plates too blurred to read mostly fall below it, so they cost one cheap reading instead of an expensive one.

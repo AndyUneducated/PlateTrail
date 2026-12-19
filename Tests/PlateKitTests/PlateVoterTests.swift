@@ -93,4 +93,62 @@ private func read(_ text: String, _ confidence: Float = 1) -> PlateRead { PlateR
         for _ in 0..<5 { voter.add(reading("7ABC123", endorsed: false)) }
         #expect(voter.result?.text == "7ABC123")
     }
+
+    /// A long run by the plate reader alone settles a plate that never gets its endorsements, and not before it is long enough.
+    @Test func aLongUnanimousRunSettlesWithoutEndorsements() {
+        var voter = PlateVoter(minimumReadings: 5, minimumEndorsed: 3, unendorsedReadings: 12)
+        for _ in 0..<11 { voter.add(reading("7ABC123", endorsed: false)) }
+        #expect(voter.result == nil)
+        voter.add(reading("7ABC123", endorsed: false))
+        #expect(voter.result?.text == "7ABC123")
+    }
+
+    /// The run has to be nearly all there is: twelve readings of one number among others that say something else do not settle it.
+    @Test func aRunThatIsNotNearlyUnanimousDoesNotSettle() {
+        var voter = PlateVoter(minimumReadings: 5, minimumEndorsed: 3, unendorsedReadings: 12)
+        for index in 0..<16 { voter.add(reading(index % 4 == 3 ? "7ABC128" : "7ABC123", endorsed: false)) }
+        #expect(voter.result == nil)
+    }
+
+    /// The endorsements still settle a plate early, long before the run is long enough.
+    @Test func endorsementsStillSettleEarly() {
+        var voter = PlateVoter(minimumReadings: 5, minimumEndorsed: 3, unendorsedReadings: 12)
+        for index in 0..<5 { voter.add(reading("7ABC123", endorsed: index < 3)) }
+        #expect(voter.result?.text == "7ABC123")
+    }
+
+    @Test func withoutTheRuleALongRunNeverSettles() {
+        var voter = PlateVoter(minimumReadings: 5, minimumEndorsed: 3)
+        for _ in 0..<30 { voter.add(reading("7ABC123", endorsed: false)) }
+        #expect(voter.result == nil)
+    }
+
+    @Test func whatCountsAsDoubtful() {
+        #expect(PlateVoter.isDoubtful("7572020"))
+        #expect(PlateVoter.isDoubtful("NM2MIG"))
+        #expect(PlateVoter.isDoubtful("8MQB188"))
+        #expect(PlateVoter.isDoubtful("JOY326"))
+        #expect(!PlateVoter.isDoubtful("7ABC123"))
+    }
+
+    /// A number with an I in it does not settle on a unanimous run alone; it does with its endorsements.
+    @Test func aDoubtfulNumberNeedsItsEndorsements() {
+        var voter = PlateVoter(minimumReadings: 4, minimumEndorsed: 3, unendorsedReadings: 12, doubtfulEndorsed: 3)
+        for _ in 0..<20 { voter.add(reading("NM2MIG", endorsed: false)) }
+        #expect(voter.result == nil)
+        for _ in 0..<3 { voter.add(reading("NM2MIG", endorsed: true)) }
+        #expect(voter.result?.text == "NM2MIG")
+    }
+
+    /// Where no endorsements are asked for at all, a doubtful number still needs the ones named for it.
+    @Test func aDoubtfulNumberNeedsAnEndorsementEvenWhereNoneAreAsked() {
+        var voter = PlateVoter(minimumReadings: 3, minimumEndorsed: 0, doubtfulEndorsed: 1)
+        for _ in 0..<5 { voter.add(reading("2200", endorsed: false)) }
+        #expect(voter.result == nil)
+        voter.add(reading("2200", endorsed: true))
+        #expect(voter.result?.text == "2200")
+        var other = PlateVoter(minimumReadings: 3, minimumEndorsed: 0, doubtfulEndorsed: 1)
+        for _ in 0..<3 { other.add(reading("7ABC123", endorsed: false)) }
+        #expect(other.result?.text == "7ABC123")
+    }
 }

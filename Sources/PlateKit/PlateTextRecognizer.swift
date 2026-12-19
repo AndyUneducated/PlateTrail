@@ -101,20 +101,54 @@ public struct PlateTextRecognizer: ContentRecognizer {
         guard let crop = flat else { return .nothing }
         if let other, otherRole == .lead {
             if let verifier {
-                guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else { return .nothing }
+                guard let look = PlateVerifier.cutOut(region.quad, from: frame.pixelBuffer), try await verifier.isPlate(look) else {
+                    PlateTrace.note(.init(time: frame.time, quad: region.quad, step: "verifier", reader: nil, readerConfidence: nil, system: [], systemAccepted: []))
+                    return .nothing
+                }
             }
-            guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { return .nothing }
+            func trace(_ step: String, reader: (text: String, confidence: Float)? = nil, system: SystemReading? = nil) {
+                PlateTrace.note(.init(time: frame.time, quad: region.quad, step: step, reader: reader?.text, readerConfidence: reader?.confidence,
+                                      system: system?.offered ?? [], systemAccepted: system?.accepted.map(\.text) ?? []))
+            }
+            guard let theirs = try await other(crop), let text = USPlateValidator.normalize(theirs.text, config: config) else { trace("no reading"); return .nothing }
             // Only a reading that would count either way is spared the question, and the oldest reading is left out
             // because the voter drops it once this one is added.
             if let needed = config.minimumEndorsedReadings, needed > 0, theirs.confidence >= otherMinimumConfidence,
                earlier.suffix(PlateVoter.window - 1).count(where: { $0.endorsed && $0.text == text }) >= needed {
                 StallRecorder.leave("system text, spared", StallRecorder.enter("system text, spared"))
+                trace("spared", reader: (text, theirs.confidence))
                 return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad, endorsed: false))
             }
-            if let first = try await read(crop), first.text == text {
-                return .read(PlateRead(text: text, confidence: min(first.confidence, theirs.confidence), quad: region.quad))
+            // A plate the system's recogniser has failed on several times running is left to the plate reader, and the
+            // system's is tried again only now and then: the plate may have come close enough for it since.
+            if let patience = config.systemPatience, patience > 0, theirs.confidence >= otherMinimumConfidence {
+                let run = earlier.reversed().prefix { !$0.endorsed }.count
+                if run >= patience, (run - patience) % max(1, config.systemRetryEvery ?? 4) != max(1, config.systemRetryEvery ?? 4) - 1 {
+                    StallRecorder.leave("system text, left out", StallRecorder.enter("system text, left out"))
+                    trace("left out", reader: (text, theirs.confidence))
+                    return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad, endorsed: false))
+                }
             }
-            guard theirs.confidence >= otherMinimumConfidence else { return .nearly }
+            // The system's recogniser endorses the number when it is among the first few it offers for the line.
+            let offers = max(1, config.systemCandidates ?? 1)
+            // General text recognition wants room around a line; the plate reader wants none.
+            var systemCrop = crop, systemLimits = config
+            if let padding = config.systemPadding {
+                guard let roomy = PerspectiveCropper.crop(region.quad.scaled(width: 1 + 2 * padding, height: 1 + 2 * padding).clampedToImage, from: frame.pixelBuffer,
+                                                          outputHeight: config.systemHeight ?? config.cropHeight) else { return .nearly }
+                let grow = 1 + 2 * padding
+                systemCrop = roomy
+                systemLimits.minimumTextHeightRatio = config.minimumTextHeightRatio / grow
+                systemLimits.minimumTextWidthRatio = config.minimumTextWidthRatio / grow
+                systemLimits.maximumTextSideMargin = (config.maximumTextSideMargin + padding) / grow
+            }
+            let system = try await readCandidates(systemCrop, count: PlateTrace.isOn ? max(offers, 5) : offers, limits: systemLimits)
+            if let same = system.accepted.first(where: { $0.rank < offers && $0.text == text }) {
+                trace("endorsed", reader: (text, theirs.confidence), system: system)
+                return .read(PlateRead(text: text, confidence: min(same.confidence, theirs.confidence), quad: region.quad))
+            }
+            guard theirs.confidence >= otherMinimumConfidence else { trace("unsure", reader: (text, theirs.confidence), system: system); return .nearly }
+            trace("unendorsed", reader: (text, theirs.confidence), system: system)
             return .read(PlateRead(text: text, confidence: theirs.confidence, quad: region.quad, endorsed: false))
         }
         if let other, otherRole == .instead {
@@ -260,6 +294,23 @@ public struct PlateTextRecognizer: ContentRecognizer {
 
     /// As `read`, judged by the limits given: the wider second reading has its own.
     func read(_ crop: CGImage, level: RecognizeTextRequest.RecognitionLevel = .accurate, limits config: PlateConfig) async throws -> (text: String, confidence: Float)? {
+        // Only the recogniser's first offer is a reading; a later one that passes is not.
+        let system = try await readCandidates(crop, count: 1, level: level, limits: config)
+        return system.firstPasses ? system.accepted.first.map { ($0.text, $0.confidence) } : nil
+    }
+
+    /// What the system's recogniser offers for the plate's main line.
+    struct SystemReading {
+        /// Its offers as written, most likely first.
+        var offered: [String] = []
+        /// Those that pass for a plate number, normalised, in the same order.
+        var accepted: [(text: String, confidence: Float, rank: Int)] = []
+        /// Whether the first offer is among the accepted.
+        var firstPasses = false
+    }
+
+    /// The first `count` things the system's recogniser offers for the tallest line of a rectified plate.
+    func readCandidates(_ crop: CGImage, count: Int, level: RecognizeTextRequest.RecognitionLevel = .accurate, limits config: PlateConfig) async throws -> SystemReading {
         var request = RecognizeTextRequest()
         request.recognitionLevel = level
         request.usesLanguageCorrection = false
@@ -270,17 +321,21 @@ public struct PlateTextRecognizer: ContentRecognizer {
         defer { StallRecorder.leave("system text", recognising) }
         let observations = try await request.perform(on: crop)
         // The plate number is the tallest line. State names and slogans are much smaller.
-        guard let main = observations.max(by: { $0.boundingBox.height < $1.boundingBox.height }),
-              Double(main.boundingBox.height) >= config.minimumTextHeightRatio,
+        guard let main = observations.max(by: { $0.boundingBox.height < $1.boundingBox.height }) else { return SystemReading() }
+        let candidates = main.topCandidates(max(1, count))
+        var reading = SystemReading(offered: candidates.map(\.string))
+        guard Double(main.boundingBox.height) >= config.minimumTextHeightRatio,
               Double(main.boundingBox.height) <= config.maximumTextHeightRatio,
               Double(main.boundingBox.width) >= config.minimumTextWidthRatio,
               Double(main.boundingBox.origin.x) <= config.maximumTextSideMargin,
-              Double(1 - main.boundingBox.origin.x - main.boundingBox.width) <= config.maximumTextSideMargin,
-              let candidate = main.topCandidates(1).first,
-              candidate.confidence >= config.minimumTextConfidence,
-              let text = USPlateValidator.normalize(candidate.string, config: config)
-        else { return nil }
-        return (text, candidate.confidence)
+              Double(1 - main.boundingBox.origin.x - main.boundingBox.width) <= config.maximumTextSideMargin
+        else { return reading }
+        for (index, candidate) in candidates.enumerated() where candidate.confidence >= config.minimumTextConfidence {
+            guard let text = USPlateValidator.normalize(candidate.string, config: config), !reading.accepted.contains(where: { $0.text == text }) else { continue }
+            reading.accepted.append((text, candidate.confidence, index))
+            if index == 0 { reading.firstPasses = true }
+        }
+        return reading
     }
 }
 

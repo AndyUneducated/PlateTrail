@@ -90,4 +90,31 @@ import TestSupport
         let full = earlier(endorsed: 3, then: PlateVoter.window - 3)
         #expect(endorsed(try await recognizer(sure: 0.95).attempt(plate, in: frame(), after: full)) == true)
     }
+
+    // MARK: - Asking the system's recogniser less about a plate it keeps failing on
+
+    private func patient(_ patience: Int, every: Int = 4) -> PlateTextRecognizer {
+        var config = PlateConfig.forModel
+        config.systemPatience = patience
+        config.systemRetryEvery = every
+        return PlateTextRecognizer(config: config).with(other: { _ in ("7ABC123", 0.95) }, as: .lead, minimumConfidence: 0.9)
+    }
+
+    /// The picture is one the system's recogniser reads, so "not endorsed" here means it was not asked.
+    @Test func afterSeveralUnendorsedReadingsRunningItIsLeftOut() async throws {
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: earlier(endorsed: 0, then: 3))) == true)
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: earlier(endorsed: 0, then: 4))) == false)
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: earlier(endorsed: 0, then: 6))) == false)
+    }
+
+    @Test func itIsTriedAgainEveryFewLooks() async throws {
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: earlier(endorsed: 0, then: 7))) == true)
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: earlier(endorsed: 0, then: 8))) == false)
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: earlier(endorsed: 0, then: 11))) == true)
+    }
+
+    @Test func anEndorsementStartsTheCountAgain() async throws {
+        let mixed = earlier(endorsed: 0, then: 5) + earlier(endorsed: 1, then: 2)
+        #expect(endorsed(try await patient(4).attempt(plate, in: frame(), after: mixed)) == true)
+    }
 }
