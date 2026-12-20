@@ -50,15 +50,13 @@ enum TrayItem: Identifiable, Equatable {
 
 /// What is remembered about a plate that is being watched but is not confirmed yet.
 private struct Watch {
-    var firstSeen: TimeInterval
+    var snapshots: PlateSnapshots
     var lastQuad: Quad
-    var lockingFrames = 0
-    /// Up to four rectified pictures, the largest ones seen.
-    var crops: [(width: CGFloat, image: CGImage)] = []
     /// Set once the plate has been saved as a picture.
     var pictureID: UUID?
-    /// Whether one quick look found plate-like text. Nil until checked.
+    /// Without a verifier: whether one quick look found plate-like text. Nil until checked.
     var looksLikeAPlate: Bool?
+    var firstSeen: TimeInterval { snapshots.firstSeen }
 }
 
 /// Runs recognition for one trip: feeds frames through the pipeline, records what is confirmed and publishes what to draw.
@@ -81,6 +79,12 @@ final class RecognitionSession {
     /// Recorded plates whose state is still being looked for: votes so far, and whether a look is in progress.
     @ObservationIgnored private var stateSearch: [TrackID: (text: String, votes: [String: Int], lastTry: TimeInterval, busy: Bool)] = [:]
     @ObservationIgnored private var mode: RecognitionMode = .steady
+    /// The verifier and the plate reader, kept for reading pictures and deciding which regions go into the list as pictures.
+    @ObservationIgnored private var verifier: PlateKit.PlateVerifier?
+    @ObservationIgnored private var plateReader: PlateKit.PlateNumberReader?
+    @ObservationIgnored private let pictureRules = PictureRules.standard
+    /// The trip's debug log, when debug logs are on.
+    @ObservationIgnored private var tripLog: TripLog?
     @ObservationIgnored private var readingConfig: PlateConfig = .forModel
     private(set) var startedAt: Date?
     private(set) var frameSize = CGSize(width: 16, height: 9)
@@ -215,7 +219,7 @@ final class RecognitionSession {
 
             let mode = settings.mode
             self.mode = mode
-            let (detector, found, plain) = await Self.makeDetector(relaxed: mode == .most)
+            let (detector, found, plain, effort) = await Self.makeDetector(relaxed: mode == .most)
             // The name says whether the second look is at work; it is shown with the performance figures and kept with the trip.
             let verifier = found == RectangleRegionDetector.identifier ? nil : await Self.makeVerifier()
             let reader = found == RectangleRegionDetector.identifier ? nil : await Self.makeReader()
@@ -228,6 +232,8 @@ final class RecognitionSession {
                 return config
             }()
             let name = (verifier == nil ? found : found + "+verifier") + (reader != nil && config.secondReader != nil ? "+reader" : "")
+            self.verifier = verifier
+            self.plateReader = reader
             // Ending the trip while it was still starting: stop here, before anything is opened.
             try Task.checkCancellation()
             detectorName = name
@@ -251,6 +257,9 @@ final class RecognitionSession {
             tripID = trip
             let readsPerFrame = config.maximumReadsPerFrame ?? Self.readsPerFrame
             await pipeline.setMaximumReadsPerFrame(readsPerFrame)
+            var coolPolicy = HeatPolicy.normal
+            coolPolicy.readsPerFrame = readsPerFrame
+            var policy = coolPolicy
             pipelineForget = { [pipeline] key in await pipeline.forget(key) }
             startedAt = .now
             if !ProcessInfo.processInfo.arguments.contains("-noLocation") { location.start() }
@@ -272,6 +281,7 @@ final class RecognitionSession {
                 ("settings", (try? JSONEncoder().encode(config)).map { String(decoding: $0, as: UTF8.self) } ?? "?"),
             ]) : nil
             if let log { PlateTrace.set { log.look($0) } }
+            tripLog = log
             StallRecorder.watch(["frame loop", "main thread"], file: log?.folder.appendingPathComponent("stall.txt") ?? URL.cachesDirectory.appending(path: "stall.txt"))
             let pulse = DispatchSource.makeTimerSource(queue: .main)
             pulse.schedule(deadline: .now(), repeating: .milliseconds(250))
@@ -284,6 +294,7 @@ final class RecognitionSession {
                 try? steps.write(to: URL.cachesDirectory.appending(path: "steps.txt"), atomically: true, encoding: .utf8)
                 if let log {
                     PlateTrace.set(nil)
+                    // Pictures still being read after the trip ends are logged as they finish; closing waits for none.
                     log.close(steps: steps)
                 }
             }
@@ -306,10 +317,14 @@ final class RecognitionSession {
                 frameSize = frame.size
                 log?.frameWidth = frame.size.width
                 let frameBegan = ContinuousClock.now
-                let hot = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
-                if hot != thermalThrottled {
+                let heat = HeatPolicy.forState(ProcessInfo.processInfo.thermalState, normal: coolPolicy)
+                let hot = heat.sparing
+                if heat != policy {
+                    policy = heat
                     thermalThrottled = hot
-                    await pipeline.setMaximumReadsPerFrame(hot ? 1 : readsPerFrame)
+                    await pipeline.setMaximumReadsPerFrame(heat.readsPerFrame)
+                    await effort?(heat.runBudget, heat.followedBetween)
+                    log?.event(seconds: frame.time, kind: "heat", track: 0, text: "", detail: "\(ProcessInfo.processInfo.thermalState.rawValue): budget \(heat.runBudget), reads \(heat.readsPerFrame), pause \(heat.pauseMilliseconds) ms")
                 }
                 if frame.time - lastConditionCheck >= 2 {
                     lastConditionCheck = frame.time
@@ -365,8 +380,8 @@ final class RecognitionSession {
                               confirmed: confirmed, recordedAgain: again, unsettled: unsettled, hot: hot)
                 }
                 lastFrameInstant = now
-                // When hot, leave gaps between frames so the phone can cool.
-                if hot { try await Task.sleep(for: .milliseconds(120)) }
+                // Only when the heat is critical: a gap between frames so the phone can cool. See `HeatPolicy`.
+                if policy.pauseMilliseconds > 0 { try await Task.sleep(for: .milliseconds(policy.pauseMilliseconds)) }
             }
             if !Task.isCancelled { stop() }
         } catch {
@@ -422,6 +437,8 @@ final class RecognitionSession {
                         // The store could not save it. Let the plate be confirmed again rather than shown as recorded and lost.
                         await pipelineForget?(confirmed.text)
                     }
+                    tripLog?.event(seconds: frame.time, kind: "number", track: id.rawValue, text: plate.text,
+                                   detail: String(format: "%.1f s after first seen", frame.time - (watches[id]?.firstSeen ?? frame.time)))
                     if outcome == .added {
                         plateCount += 1
                         if let earlier = try? await store.otherTrips(with: plate.text, excluding: trip), !earlier.isEmpty { metBefore.insert(plate.text) }
@@ -498,57 +515,62 @@ final class RecognitionSession {
         if recent.count > 6 { recent.removeLast() }
     }
 
-    // MARK: Plates that cannot be confirmed in time
+    // MARK: Plates that are not confirmed yet
 
-    /// Seconds a plate may stay unconfirmed before it is saved as a picture.
+    /// Seconds a plate may stay unconfirmed before it is saved as a picture, when there is no verifier to say sooner.
     private static let patience = 2.0
-    /// A plate narrower than this many pixels makes a picture nobody could read.
-    private static let minimumPictureWidth: CGFloat = 80
 
-    /// Follows an unconfirmed plate: keeps its best pictures and, once it has waited long enough, saves it as a picture.
+    /// Follows a plate that is not confirmed yet: keeps its best pictures and, as soon as it is known to be a plate,
+    /// puts it into the list as a picture. Its number fills in later, from the frames or from the pictures.
     private func watch(_ id: TrackID, quad: Quad, shown: Quad, frame: Frame, trip: UUID) async {
-        var watch = watches[id] ?? Watch(firstSeen: frame.time, lastQuad: shown)
+        var watch = watches[id] ?? Watch(snapshots: PlateSnapshots(firstSeen: frame.time), lastQuad: shown)
         watch.lastQuad = shown
-        watch.lockingFrames += 1
-        let size = frame.size
-        let width = quad.boundingBox.width * size.width
-        let box = quad.boundingBox
-        let whole = box.minX > 0.006 && box.minY > 0.006 && box.maxX < 0.994 && box.maxY < 0.994
-        // Keep a picture whenever the plate is noticeably larger than in the last one kept.
-        if whole, width >= Self.minimumPictureWidth, readingConfig.aspectRatioRange.contains(Double(quad.aspectRatio(imageSize: size))),
-           width > (watch.crops.last?.width ?? 0) * 1.12,
-           let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160) {
-            watch.crops.append((width, crop))
-            if watch.crops.count > 4 { watch.crops.removeFirst() }
+        _ = watch.snapshots.see(quad, in: frame, rules: pictureRules, config: readingConfig)
+        // A region counts as a plate when the verifier says so and the plate reader makes out plate-like text on one of
+        // its pictures: the verifier alone lets guardrails and signs through. See `PictureRules.minimumTextLength`.
+        if let plateReader, watch.pictureID == nil, !thermalThrottled, let picture = watch.snapshots.pictureForTextCheck(pictureRules) {
+            watch.snapshots.noteText((try? await plateReader.read(picture)) ?? nil, at: frame.time, rules: pictureRules, config: readingConfig)
+        }
+        if let verifier, watch.pictureID == nil, watch.snapshots.shouldAsk(pictureRules), !thermalThrottled,
+           let look = PlateKit.PlateVerifier.cutOut(quad, from: frame.pixelBuffer), let confidence = try? await verifier.plateConfidence(look) {
+            watch.snapshots.noteVerifier(confidence, at: frame.time, rules: pictureRules, textNeeded: plateReader != nil)
         }
         watches[id] = watch
-        if watch.pictureID == nil, frame.time - watch.firstSeen >= Self.patience, !watch.crops.isEmpty {
-            await collect(id, trip: trip)
+        guard watch.pictureID == nil, !watch.snapshots.pictures.isEmpty else { return }
+        if verifier != nil {
+            if watch.snapshots.isKnownPlate { await collect(id, trip: trip, at: frame.time) }
+        } else if frame.time - watch.firstSeen >= Self.patience {
+            await collect(id, trip: trip, at: frame.time)
         }
     }
 
-    /// Saves the plate as a picture, if one quick look says it is a plate at all.
-    private func collect(_ id: TrackID, trip: UUID) async {
-        guard var watch = watches[id], watch.pictureID == nil, let best = watch.crops.last else { return }
-        if watch.looksLikeAPlate == nil {
-            // The detector sometimes outlines other things. A picture is kept only when something plate-like can be made out on it.
-            watch.looksLikeAPlate = ((try? await PlateTextRecognizer(config: .forModelRelaxed).read(best.image)) ?? nil) != nil
-            watches[id] = watch
+    /// Puts the plate into the list as a picture.
+    private func collect(_ id: TrackID, trip: UUID, at time: TimeInterval) async {
+        guard var watch = watches[id], watch.pictureID == nil, let best = watch.snapshots.pictures.last else { return }
+        if verifier == nil {
+            // Without the verifier, a picture is kept only when something plate-like can be made out on it.
+            if watch.looksLikeAPlate == nil {
+                watch.looksLikeAPlate = ((try? await PlateTextRecognizer(config: .forModelRelaxed).read(best.image)) ?? nil) != nil
+                watches[id] = watch
+            }
+            guard watch.looksLikeAPlate == true else { return }
         }
-        guard watch.looksLikeAPlate == true, let data = Self.jpeg(best.image),
-              let picture = try? await store.addPicture(data, coordinate: location.coordinate, in: trip) else { return }
+        guard let data = Self.jpeg(best.image), let picture = try? await store.addPicture(data, coordinate: location.coordinate, in: trip) else { return }
         watch.pictureID = picture
         watches[id] = watch
+        tripLog?.event(seconds: time, kind: "picture", track: id.rawValue, text: "", detail: String(format: "verifier %.2f, %.1f s after first seen",
+                                                                                                    watch.snapshots.plateConfidence ?? 0, time - watch.firstSeen))
         pictureCount += 1
         push(.picture(id: picture, image: best.image))
         flights.append(Flight(text: "", image: best.image, quad: watch.lastQuad))
         feedback.confirm(sound: settings.sound, haptics: settings.haptics)
     }
 
-    /// The plate has left the picture unconfirmed. Save it if it was watched long enough, then keep trying to read it from its pictures.
+    /// The plate has left the picture unconfirmed. If it went into the list as a picture, its kept pictures are read.
     private func finish(_ watch: Watch, trip: UUID) async {
         var watch = watch
-        if watch.pictureID == nil, watch.lockingFrames >= 8, let best = watch.crops.last {
+        // Without the verifier, the rule before 2026-12-20: a plate followed long enough is saved as it leaves.
+        if verifier == nil, watch.pictureID == nil, watch.snapshots.frames >= 8, let best = watch.snapshots.pictures.last {
             let plausible = ((try? await PlateTextRecognizer(config: .forModelRelaxed).read(best.image)) ?? nil) != nil
             if plausible, let data = Self.jpeg(best.image),
                let picture = try? await store.addPicture(data, coordinate: location.coordinate, in: trip) {
@@ -562,13 +584,32 @@ final class RecognitionSession {
             }
         }
         guard let picture = watch.pictureID else { return }
-        let pictures = watch.crops.map(\.image)
-        let reader = StillPlateReader(config: readingConfig, minimumAgreeing: mode.agreeingPictures)
+        let pictures = watch.snapshots.images
+        let config = readingConfig
+        // Pictures are read the way frames are: by the plate reader, with the system's recogniser asked to agree. Steady
+        // wants two pictures and one agreement; "As many as possible" one picture, and agreement only for a doubtful number.
+        var other: OtherPlateReader?
+        if let plateReader { other = { crop in try await plateReader.read(crop) } }
+        let reader = StillPlateReader(config: config, minimumAgreeing: mode.agreeingPictures, plateReader: other,
+                                      minimumEndorsed: mode == .most ? 0 : 1, doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+        let log = tripLog, track = watch.snapshots.firstSeen
         // Off the frame loop: reading old pictures must never slow down the live picture.
         let earlier = stillReads
         stillReads = Task { [weak self] in
             await earlier?.value
-            guard let result = try? await reader.read(pictures) else { return }
+            guard let result = try? await reader.read(pictures) else {
+                // What each picture read as, for seeing why none settled. Only when debug logs are on.
+                var seen: [String] = []
+                if let log, let other {
+                    for picture in pictures {
+                        let theirs = (try? await other(picture)) ?? nil
+                        seen.append(theirs.map { String(format: "%@ %.2f", $0.text, $0.confidence) } ?? "-")
+                    }
+                    log.event(seconds: track, kind: "picture unread", track: 0, text: "", detail: "\(pictures.count) pictures: " + seen.joined(separator: " / "))
+                }
+                return
+            }
+            log?.event(seconds: track, kind: "picture read", track: 0, text: result.text, detail: "\(result.agreeing) of \(pictures.count) pictures")
             await self?.resolve(picture, text: result.text, confidence: result.confidence, trip: trip)
         }
     }
@@ -634,7 +675,8 @@ final class RecognitionSession {
 
     /// The trained plate detector when the app has one, searching the part of the picture where vehicles are.
     /// Without it, the system rectangle detector with its strict shape rules.
-    private static func makeDetector(relaxed: Bool) async -> (AnyRegionDetector, String, PlateConfig) {
+    /// Also returns how to make the search smaller when the phone is hot, when the detector can.
+    private static func makeDetector(relaxed: Bool) async -> (AnyRegionDetector, String, PlateConfig, (@Sendable (Int, Int) async -> Void)?) {
         if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
            let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
             // Vehicles are in the lower three quarters of the picture; the sky is not searched.
@@ -650,9 +692,10 @@ final class RecognitionSession {
             let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78), runEvery: 2, runBudget: 5, followsBetween: true, maximumFollowedBetween: 4)
             // The model draws level boxes. Finding each plate's own corners inside its box lets a tilted plate be
             // flattened before it is read, and outlined as it really lies.
-            return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", relaxed ? .forModelRelaxed : .forModel)
+            let effort: @Sendable (Int, Int) async -> Void = { budget, followed in await tiled.setEffort(runBudget: budget, maximumFollowedBetween: followed) }
+            return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", relaxed ? .forModelRelaxed : .forModel, effort)
         }
-        return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial)
+        return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial, nil)
     }
 }
 

@@ -45,3 +45,54 @@ import TestSupport
         #expect(PlateConfig.forModel.secondOpinionHeight != nil && PlateConfig.forModel.trimmedOpinionInset != nil)
     }
 }
+
+@Suite struct StillPlateReaderWithPlateReaderTests {
+    let base = StillPlateReaderTests()
+
+    /// A stand-in plate reader that reads every picture as `text`, this surely.
+    func reader(_ text: String, _ confidence: Float) -> OtherPlateReader { { _ in (text, confidence) } }
+
+    @Test func aSurePlateReaderReadsOnePictureInTheRelaxedMode() async throws {
+        let still = StillPlateReader(config: .forModelLed, minimumAgreeing: 1, plateReader: reader("7ABC123", 0.97), doubtfulEndorsed: 1)
+        #expect(try await still.read([base.picture("7ABC123")])?.text == "7ABC123")
+    }
+
+    @Test func anUnsurePlateReaderGivesNothing() async throws {
+        let still = StillPlateReader(config: .forModelLed, minimumAgreeing: 1, plateReader: reader("7ABC123", 0.6))
+        #expect(try await still.read([base.picture("7ABC123")]) == nil)
+    }
+
+    /// The picture shows 7ABC123, so the system's recogniser cannot endorse a doubtful reading of something else.
+    @Test func aDoubtfulNumberNeedsTheSystemsRecogniserToAgree() async throws {
+        let digits = StillPlateReader(config: .forModelLed, minimumAgreeing: 1, plateReader: reader("2319814", 0.97), doubtfulEndorsed: 1)
+        #expect(try await digits.read([base.picture("7ABC123")]) == nil)
+        let endorsed = StillPlateReader(config: .forModelLed, minimumAgreeing: 1, plateReader: reader("7ABC123", 0.97), doubtfulEndorsed: 1)
+        #expect(try await endorsed.read([base.picture("7ABC123")])?.text == "7ABC123")
+    }
+
+    @Test func clearanceSignsAreNotPlates() {
+        for sign in ["15FT4IN", "14FT9IN", "15FT1IN", "15FT4I", "T3IN", "15FT", "15FT4N", "15FT41N", "PARK", "MUST"] { #expect(RoadWords.contains(sign), "\(sign)") }
+        for plate in ["7ABC123", "8FT1234", "TIN123", "3IN4567", "6FIW089"] { #expect(!RoadWords.contains(plate), "\(plate)") }
+    }
+}
+
+@Suite struct StillPlateReaderDecisionTests {
+    @Test func oneSurePictureTheSystemAgreesWithIsEnough() {
+        let result = StillPlateReader.decide(["7ABC123"], confidences: ["7ABC123": [0.99]], endorsed: ["7ABC123": 1],
+                                             minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1)
+        #expect(result?.text == "7ABC123")
+        // Steady asks for an endorsement anyway, and keeps two agreeing pictures.
+        #expect(StillPlateReader.decide(["7ABC123"], confidences: ["7ABC123": [0.99]], endorsed: ["7ABC123": 1],
+                                        minimumAgreeing: 2, minimumEndorsed: 1, doubtfulEndorsed: 1) == nil)
+    }
+
+    @Test func oneSurePictureAloneIsNotEnough() {
+        #expect(StillPlateReader.decide(["7ABC123"], confidences: ["7ABC123": [0.99]], endorsed: [:],
+                                        minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1) == nil)
+    }
+
+    @Test func oneEndorsedPictureIsNotEnoughWhenAnotherWasSureOfSomethingElse() {
+        #expect(StillPlateReader.decide(["7ABC123", "7ABC128"], confidences: ["7ABC123": [0.99], "7ABC128": [0.95]], endorsed: ["7ABC123": 1],
+                                        minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1) == nil)
+    }
+}

@@ -25,7 +25,7 @@ public struct PlateNumberReader: Sendable {
     public init(modelURL: URL, computeUnits: MLComputeUnits = .all) async throws {
         let compiled = modelURL.pathExtension == "mlmodelc" ? modelURL : try await MLModel.compileModel(at: modelURL)
         let configuration = MLModelConfiguration()
-        configuration.computeUnits = computeUnits
+        configuration.computeUnits = .resolved(computeUnits)
         box = Box(try MLModel(contentsOf: compiled, configuration: configuration))
     }
 

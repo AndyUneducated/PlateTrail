@@ -62,6 +62,15 @@ case "run":
     let rectifyRun = arguments.firstIndex(of: "--rectify").map { arguments.remove(at: $0) } != nil
     let stride = option("--stride").map { Int($0) ?? { fail("--stride must be a whole number") }() } ?? 1
     let picturesPath = option("--pictures"), tracePath = option("--trace")
+    // --snapshots [N]: as the app does with pictures on; N pictures must agree (1 for "As many as possible", 2 for Steady).
+    let snapshotAgreeing = option("--snapshots").flatMap { Int($0) }
+    // PLATE_SNAPSHOT_FRAMES, PLATE_SNAPSHOT_CONFIDENCE, PLATE_SNAPSHOT_WIDTH: the fly-in rules, for trying others.
+    var rules = PictureRules.standard
+    if let frames = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_FRAMES"].flatMap(Int.init) { rules.minimumFrames = frames }
+    if let confidence = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_CONFIDENCE"].flatMap(Float.init) { rules.minimumPlateConfidence = confidence }
+    if let width = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_WIDTH"].flatMap(Double.init) { rules.minimumWidth = width }
+    if let length = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_TEXT_LENGTH"].flatMap(Int.init) { rules.minimumTextLength = length }
+    if let sure = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_TEXT_CONFIDENCE"].flatMap(Float.init) { rules.minimumTextConfidence = sure }
     let runVerifierPath = option("--verifier"), runVerifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
     guard let videoPath = arguments.first else { fail(usage) }
     do {
@@ -72,7 +81,8 @@ case "run":
         let (detector, name) = try await Runner.detector(named: detectorName, config: config, tile: tile, model: modelPath.map { URL(fileURLWithPath: $0) }, confidence: confidence, rectify: rectifyRun)
         if fullPipeline {
             let result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: config, detector: detector, detectorName: name, verifier: verifier,
-                                                          pictures: picturesPath.map { URL(fileURLWithPath: $0) }, trace: tracePath.map { URL(fileURLWithPath: $0) })
+                                                          pictures: picturesPath.map { URL(fileURLWithPath: $0) }, trace: tracePath.map { URL(fileURLWithPath: $0) },
+                                                          snapshots: snapshotAgreeing == nil ? nil : rules, stillAgreeing: snapshotAgreeing ?? 1)
             if let outPath { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
             print("\(result.video): \(result.framesProcessed) frames, \(String(format: "%.1f", result.msPerFrame)) ms/frame, "
                 + "\(result.confirmations.count) confirmed, \(result.unsettledTracks) tracks never settled")
@@ -276,6 +286,43 @@ case "why-video":
         let rows = try await WhyVideo.run(video: URL(fileURLWithPath: videoPath), stride: stride, detector: detector, config: config, verifier: verifier)
         try encoder.encode(rows).write(to: URL(fileURLWithPath: outPath))
         for (step, group) in Dictionary(grouping: rows, by: \.step).sorted(by: { $0.value.count > $1.value.count }) { print("\(step): \(group.count)") }
+    } catch { fail(String(describing: error)) }
+case "raw":
+    // plate-bench raw <jpg>... --reader <mlmodel> [--verifier <mlmodel>]: the plate reader's own reading of each picture
+    // (text and its least sure character) and the verifier's confidence, tab-separated.
+    let rawVerifierPath = option("--verifier")
+    do {
+        let verifier = try await rawVerifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0)) }
+        let reader = ExternalReader.plateReader.withLock { $0 }
+        for path in arguments.dropFirst() where path.hasSuffix(".jpg") {
+            guard let image = StillExperiment.load(URL(fileURLWithPath: path)) else { continue }
+            let read = try await reader?.read(image)
+            var plate: Float = -1
+            if let verifier { plate = try await verifier.plateConfidence(image) }
+            print("\((path as NSString).lastPathComponent)\t\(read?.text ?? "-")\t\(String(format: "%.3f", read?.confidence ?? 0))\t\(String(format: "%.3f", plate))")
+        }
+    } catch { fail(String(describing: error)) }
+case "pictures":
+    // plate-bench pictures <jpg>... --config <json> [--agreeing N] [--old]: what the app's picture reading makes of each saved
+    // picture on its own, with the plate reader given by --reader unless --old asks for the system's recogniser alone.
+    guard let configPath = option("--config") else { fail(usage) }
+    let agreeing = Int(option("--agreeing") ?? "1") ?? 1
+    let endorsedOption = option("--endorsed")
+    let old = arguments.firstIndex(of: "--old").map { arguments.remove(at: $0) } != nil
+    do {
+        let config = try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: configPath)))
+        var other: OtherPlateReader?
+        if !old, let reader = ExternalReader.plateReader.withLock({ $0 }) {
+            other = { crop in try await reader.read(crop) }
+        }
+        let endorsed = Int(endorsedOption ?? "0") ?? 0
+        let still = StillPlateReader(config: config, minimumAgreeing: agreeing, plateReader: other,
+                                     minimumEndorsed: endorsed, doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+        for path in arguments.dropFirst() where path.hasSuffix(".jpg") {
+            guard let image = StillExperiment.load(URL(fileURLWithPath: path)) else { continue }
+            let result = try await still.read([image])
+            print("\((path as NSString).lastPathComponent)\t\(result?.text ?? "-")")
+        }
     } catch { fail(String(describing: error)) }
 case "config":
     // plate-bench config [--most | --relaxed]: the settings the app uses with the trained detector, as JSON, for editing and passing back with --config.

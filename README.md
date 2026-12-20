@@ -84,8 +84,8 @@ stateDiagram-v2
     Locking --> Locking: more frames agree (corners close)
     Locking --> Outlined: frames disagree (progress falls back)
     Locking --> Recorded: enough frames agree
-    Outlined --> Picture: 2 s without a number, or it leaves the view
-    Picture --> Recorded: read later from the saved pictures
+    Outlined --> Picture: known to be a plate (the verifier, and a plate number can be made out), about 1 s
+    Picture --> Recorded: frames agree, or two of its saved pictures agree after it leaves
     Picture --> Kept: never read (not counted as a plate)
     Recorded --> [*]
     Kept --> [*]

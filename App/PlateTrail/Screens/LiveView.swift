@@ -180,7 +180,12 @@ struct PictureChip: View {
             .frame(width: 66, height: 30)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(emphasized ? theme.accent : theme.secondaryText).opacity(emphasized ? 1 : 0.4), lineWidth: 1))
-            .accessibilityLabel(Text("Picture of a plate not read yet"))
+            // Its number is still being read, from the frames while the car is in view and from these pictures after.
+            .overlay(alignment: .bottomTrailing) {
+                ProgressView().controlSize(.mini).tint(Color(theme.primaryText))
+                    .padding(2).background(Color(theme.panel).opacity(0.8), in: Circle()).offset(x: 4, y: 4)
+            }
+            .accessibilityLabel(Text("Picture of a plate, number being read"))
     }
 }
 

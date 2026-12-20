@@ -34,6 +34,7 @@ Two ways of replaying the clips are kept side by side, because they differ by a 
 | v0.7.3 | As the phone runs in traffic | 24% (32) | 2 of 36 | 24% (32) | 2 of 37 |
 | **Next (in the code, not yet run on the phone)** | Bench | **57%** (76) | **2.2%** (2 of 93) | **68%** (91) | **5.3%** (8 of 151) |
 | **Next** | As the phone runs in traffic | **46%** (62) | 2 of 68 | **62%** (83) | 5 of 113 |
+| 0.9.0 (2026-12-20, in the code, not yet run on the phone) | As the phone runs in traffic, Mac CPU and GPU | 50% (67) | 1 of 81 | 63% (84) | 5 of 118 |
 
 Steady is at its red line, not under it. Its wrong records are `8MQB188` and `DNG833`, on plates where a person looking at the saved picture cannot settle O against Q or B against 8 either; at more frames a second two more of the same kind appear. Both readers agree on every one of them.
 
@@ -42,6 +43,17 @@ Yesterday's version of this page said 48%. That was the 62 held-out plates alone
 The first run of the new code on the phone, in traffic, came to about six frames a second, not ten: the "as the phone runs" rows are kinder than the phone was that day. Two changes made since then to win the time back are not in these rows; replayed, they record as many plates (65 and 83).
 
 The "Next" rows are the best of some thirty settings tried on these same 25 clips in one night, so they flatter themselves: the held-out clips were looked at along with the rest and no longer confirm anything. On footage nobody has tuned on, expect less.
+
+### A fresh check, 2026-12-20
+
+Eight more clips (Atlanta, Denver, Omaha; Creative Commons, 4K), fetched and read by eye after the settings above were chosen: 48 plates a person can read. Nothing has been tuned on them. Replayed as the phone runs in traffic, the code of 2026-12-20 (0.9.0, not yet run on a phone):
+
+| | Steady: recorded right | Steady: wrong | Most: recorded right | Most: wrong |
+|---|---|---|---|---|
+| Without pictures read after a plate leaves | 23% (11) | 1 of 13 | 46% (22) | 2 of 26 |
+| With them, as 0.9.0 reads them | 29% (14) | 1 of 16 | 48% (23) | 3 of 28 |
+
+Far below the 25 clips the settings were tuned on, and both modes over their red lines, if by a record or two. The wrong records are a ONE WAY sign read as `ONEDAY` (the list of sign words matches whole words only), a mailbox number and a misread plate. This is the number to go by until a phone has been driven with 0.9.0.
 
 ## What the numbers cannot yet say
 

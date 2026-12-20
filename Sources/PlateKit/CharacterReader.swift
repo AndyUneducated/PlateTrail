@@ -28,7 +28,7 @@ public struct CharacterReader: Sendable {
     public init(modelURL: URL, minimumConfidence: Float = 0.35, computeUnits: MLComputeUnits = .all) async throws {
         let compiled = modelURL.pathExtension == "mlmodelc" ? modelURL : try await MLModel.compileModel(at: modelURL)
         let configuration = MLModelConfiguration()
-        configuration.computeUnits = computeUnits
+        configuration.computeUnits = .resolved(computeUnits)
         self.container = try CoreMLModelContainer(model: try MLModel(contentsOf: compiled, configuration: configuration))
         self.minimumConfidence = minimumConfidence
     }

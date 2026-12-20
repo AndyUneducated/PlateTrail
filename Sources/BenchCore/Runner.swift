@@ -98,6 +98,12 @@ public struct Confirmation: Codable, Sendable, Equatable {
     public var widthPixels: Double?
     /// File name of the saved picture of the plate with some surroundings, when pictures were asked for.
     public var picture: String?
+    /// "live" for a number the frames settled; "picture" for one read afterwards from the kept pictures.
+    public var source: String?
+    /// Seconds from the plate's first frame to its number.
+    public var secondsToNumber: Double?
+    /// Seconds from the plate's first frame to its flying into the list (as a picture, or with its number).
+    public var secondsToList: Double?
 }
 
 /// A track that went away without a number, summed up at its widest.
@@ -121,12 +127,47 @@ public struct PipelineRunResult: Codable, Sendable {
     public var unsettled: [UnsettledTrack]?
     /// Numbers left out because they were one end of a plate recorded whole a moment earlier or later.
     public var piecesFolded: Int?
+    /// With pictures on: plates that flew into the list as a picture and never got a number.
+    public var picturesLeft: Int?
+    /// Each of those, for seeing what they are.
+    public var leftPictures: [LeftPicture]?
+    /// With pictures on: regions that flew into the list as a picture before their number was known.
+    public var picturesFlown: Int?
+}
+
+/// A region that went into the list as a picture and was never read.
+public struct LeftPicture: Codable, Sendable, Equatable {
+    public var firstTime: Double
+    public var knownAt: Double?
+    public var lastTime: Double
+    public var frames: Int
+    public var widthPixels: Double
+    public var plateConfidence: Double
+    public var pictures: Int
+    public var picture: String?
 }
 
 extension Runner {
     /// Runs the whole pipeline (detect, track, read, vote) the way the app does, and lists what it would record.
     public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil,
-                                   pictures: URL? = nil, minimumPictureWidth: Double = 70, trace: URL? = nil) async throws -> PipelineRunResult {
+                                   pictures: URL? = nil, minimumPictureWidth: Double = 70, trace: URL? = nil,
+                                   snapshots: PictureRules? = nil, stillAgreeing: Int = 1) async throws -> PipelineRunResult {
+        // As the app does when pictures are on: a plate known to be a plate flies into the list at once, and one that
+        // leaves without a number is read from its kept pictures.
+        var kept: [TrackID: PlateSnapshots] = [:]
+        var picturesLeft = 0
+        var leftPictures: [LeftPicture] = []
+        var picturesFlown = 0
+        let textReader = ExternalReader.plateReader.withLock { $0 }
+        var stillReader: OtherPlateReader?
+        if let reader = ExternalReader.plateReader.withLock({ $0 }) {
+            stillReader = { crop in try await reader.read(crop) }
+        }
+        var still: StillPlateReader?
+        if snapshots != nil {
+            still = StillPlateReader(config: config, minimumAgreeing: stillAgreeing, plateReader: stillReader,
+                                     minimumEndorsed: ProcessInfo.processInfo.environment["PLATE_STILL_ENDORSED"].flatMap(Int.init) ?? (stillAgreeing > 1 ? 1 : 0), doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+        }
         let looks = LookSink()
         if trace != nil { PlateTrace.set { looks.add($0) } }
         defer { PlateTrace.set(nil) }
@@ -190,10 +231,29 @@ extension Runner {
                                            slotCharacters: look?.slotCharacters, slotProbabilities: look?.slotProbabilities))
                 }
             }
+            if let rules = snapshots {
+                for event in events {
+                    guard case let .locking(id, quad, _) = event else { continue }
+                    var shots = kept[id] ?? PlateSnapshots(firstSeen: frame.time)
+                    let wasKnown = shots.isKnownPlate
+                    _ = shots.see(quad, in: frame, rules: rules, config: config)
+                    if let reader = textReader, let picture = shots.pictureForTextCheck(rules) {
+                        shots.noteText((try? await reader.read(picture)) ?? nil, at: frame.time, rules: rules, config: config)
+                    }
+                    if shots.shouldAsk(rules), let verifier, let look = PlateVerifier.cutOut(quad, from: frame.pixelBuffer),
+                       let confidence = try? await verifier.plateConfidence(look) {
+                        shots.noteVerifier(confidence, at: frame.time, rules: rules, textNeeded: textReader != nil)
+                    }
+                    if !wasKnown, shots.isKnownPlate { picturesFlown += 1 }
+                    kept[id] = shots
+                }
+            }
             for event in events {
                 switch event {
                 case let .confirmed(id, quad, plate):
                     settledTracks.insert(id)
+                    let shots = kept.removeValue(forKey: id)
+                    let firstSeen = shots?.firstSeen ?? open[id]?.first ?? frame.time
                     // As the app does: one end of a number recorded a moment ago is that plate again, and pieces give way to the whole.
                     switch partials.judge(plate.text, at: frame.time) {
                     case .whole: break
@@ -206,10 +266,35 @@ extension Runner {
                         StillExperiment.write(image, to: pictures.appendingPathComponent(name!))
                     }
                     confirmations.append(Confirmation(time: frame.time, text: plate.text, confidence: plate.confidence, readings: plate.readings,
-                                                      widthPixels: Double(quad.boundingBox.width * frame.size.width), picture: name))
+                                                      widthPixels: Double(quad.boundingBox.width * frame.size.width), picture: name, source: "live",
+                                                      secondsToNumber: frame.time - firstSeen,
+                                                      secondsToList: (shots?.knownAt).map { min($0, frame.time) - firstSeen } ?? frame.time - firstSeen))
                 case let .recorded(id, _, _): settledTracks.insert(id)
                 case let .locking(id, quad, _): note(id, quad, frame)
                 case let .lost(id):
+                    if !settledTracks.contains(id), let shots = kept.removeValue(forKey: id), shots.isKnownPlate, let still {
+                        if let result = try? await still.read(shots.images), !confirmations.contains(where: { $0.text == result.text }) {
+                            var name: String?
+                            if let pictures, let best = shots.pictures.last {
+                                name = String(format: "%@-still-%06.1f-%@.jpg", stem, frame.time, result.text)
+                                StillExperiment.write(best.image, to: pictures.appendingPathComponent(name!))
+                            }
+                            confirmations.append(Confirmation(time: frame.time, text: result.text, confidence: result.confidence, readings: result.agreeing,
+                                                              widthPixels: shots.pictures.last?.width, picture: name, source: "picture",
+                                                              secondsToNumber: frame.time - shots.firstSeen, secondsToList: (shots.knownAt ?? frame.time) - shots.firstSeen))
+                        } else {
+                            picturesLeft += 1
+                            var name: String?
+                            if let pictures, let best = shots.pictures.last {
+                                name = String(format: "%@-left-%06.1f-%03d-%02d.jpg", stem, shots.firstSeen, Int(best.width), Int((shots.plateConfidence ?? 0) * 100))
+                                StillExperiment.write(best.image, to: pictures.appendingPathComponent(name!))
+                            }
+                            leftPictures.append(LeftPicture(firstTime: shots.firstSeen, knownAt: shots.knownAt, lastTime: frame.time, frames: shots.frames,
+                                                            widthPixels: shots.pictures.last?.width ?? 0, plateConfidence: Double(shots.plateConfidence ?? 0),
+                                                            pictures: shots.pictures.count, picture: name))
+                        }
+                    }
+                    kept[id] = nil
                     if !settledTracks.contains(id), let track = open[id] {
                         var name: String?
                         if let pictures, let image = track.image {
@@ -235,7 +320,8 @@ extension Runner {
         }
         return PipelineRunResult(video: video.lastPathComponent, detector: detectorName, confirmations: confirmations, framesProcessed: frames,
                                  msPerFrame: frames == 0 ? 0 : seconds * 1000 / Double(frames), unsettledTracks: unsettled.count,
-                                 unsettled: unsettled.sorted { $0.firstTime < $1.firstTime }, piecesFolded: partsDropped)
+                                 unsettled: unsettled.sorted { $0.firstTime < $1.firstTime }, piecesFolded: partsDropped, picturesLeft: snapshots == nil ? nil : picturesLeft,
+                                 leftPictures: snapshots == nil ? nil : leftPictures, picturesFlown: snapshots == nil ? nil : picturesFlown)
     }
 }
 

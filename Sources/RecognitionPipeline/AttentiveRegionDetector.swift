@@ -98,7 +98,7 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
     }
 
     private let base: Base
-    private let settings: Settings
+    private var settings: Settings
     private var known: [(region: Region, misses: Int)] = []
     private var frameIndex = 0
     private var cursor = 0
@@ -106,6 +106,12 @@ public actor AttentiveRegionDetector<Base: RegionDetector>: RegionDetector {
     public init(base: Base, settings: Settings = Settings()) {
         self.base = base
         self.settings = settings
+    }
+
+    /// Changes how hard it looks from the next frame on: for when the phone is hot. See `HeatPolicy`.
+    public func setEffort(runBudget: Int, maximumFollowedBetween: Int) {
+        settings.runBudget = max(1, runBudget)
+        settings.maximumFollowedBetween = max(1, maximumFollowedBetween)
     }
 
     /// How many times the base detector ran on the last frame.

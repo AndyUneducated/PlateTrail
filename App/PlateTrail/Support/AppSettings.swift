@@ -119,7 +119,10 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
 
     var collectsPictures: Bool { self != .confirmedOnly }
     var agreeingFrames: Int { self == .most ? 3 : 5 }
-    var agreeingPictures: Int { self == .most ? 1 : 2 }
+    /// Two in every mode since 2026-12-20. With one, "As many as possible" recorded 11 more of 134 plates on the tuning
+    /// clips for 6 more wrong records, and on eight fresh clips 3 more of 48 for 3 more wrong (15.6% wrong, over its red
+    /// line). With two: 3 more and none, and on the fresh clips none more and one wrong more.
+    var agreeingPictures: Int { 2 }
 }
 
 /// The person's choices, kept across launches.

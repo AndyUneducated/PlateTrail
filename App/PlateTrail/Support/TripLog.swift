@@ -39,6 +39,7 @@ nonisolated final class TripLog: @unchecked Sendable {
     private var width = 3840.0
     private var frames: FileHandle?
     private var looks: FileHandle?
+    private var events: FileHandle?
     private var pendingFrames = "", pendingLooks = ""
     private let began = Date.now
 
@@ -55,6 +56,7 @@ nonisolated final class TripLog: @unchecked Sendable {
             try lines.write(to: folder.appendingPathComponent("info.txt"), atomically: true, encoding: .utf8)
             frames = try Self.open(folder.appendingPathComponent("frames.csv"),
                                    header: "seconds,frame_ms,find_ms,read_ms,regions,reads,confirmed,recorded_again,unsettled,hot\n")
+            events = try Self.open(folder.appendingPathComponent("events.csv"), header: "seconds,kind,track,text,detail\n")
             looks = try Self.open(folder.appendingPathComponent("looks.csv"),
                                   header: "seconds,x,y,width_px,step,reader,reader_confidence,system_accepted,system_offered\n")
         } catch {
@@ -77,6 +79,12 @@ nonisolated final class TripLog: @unchecked Sendable {
             pendingFrames += line
             if pendingFrames.utf8.count > 16_384 { flushLocked() }
         }
+    }
+
+    /// Something that happened to a plate: it went into the list as a picture, got its number, or its pictures were read.
+    func event(seconds: Double, kind: String, track: Int, text: String, detail: String) {
+        let line = String(format: "%.3f,", seconds) + "\(kind),\(track),\(text),\(detail.replacingOccurrences(of: ",", with: ";"))\n"
+        lock.withLock { try? events?.write(contentsOf: Data(line.utf8)) }
     }
 
     /// One look at one plate, as the recognizer reports it.
@@ -138,7 +146,7 @@ nonisolated final class TripLog: @unchecked Sendable {
     static func exportFile(for trip: UUID) throws -> URL {
         let source = folder(for: trip)
         var text = ""
-        for name in ["info.txt", "steps.txt", "stall.txt", "frames.csv", "looks.csv"] {
+        for name in ["info.txt", "steps.txt", "stall.txt", "events.csv", "frames.csv", "looks.csv"] {
             guard let part = try? String(contentsOf: source.appendingPathComponent(name), encoding: .utf8) else { continue }
             text += "===== \(name) =====\n\(part)\n"
         }

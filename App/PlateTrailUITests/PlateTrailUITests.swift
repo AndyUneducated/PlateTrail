@@ -165,8 +165,10 @@ final class PlateTrailUITests: XCTestCase {
     }
 
     func testAPlateThatCannotBeConfirmedLiveIsKeptAsAPictureAndThenRead() throws {
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.video), "demo video missing at \(Self.video)")
-        let app = launch(short: true, extra: ["-neverConfirmLive", "-mode", "steady"])
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.shortVideo), "short demo video missing at \(Self.shortVideo): plate-bench demo-video --out \(Self.shortVideo) --seconds 5")
+        // "As many as possible": since 0.9.0 Steady needs two agreeing pictures, and in this short clip the second plate
+        // passes so close that one of the first plate's two pictures shows both. Steady keeps it as a picture to read.
+        let app = launch(short: true, extra: ["-neverConfirmLive", "-mode", "most"])
         app.buttons["startTrip"].tap()
         let count = app.staticTexts["plateCount"]
         XCTAssertTrue(count.waitForExistence(timeout: 15))
@@ -185,7 +187,7 @@ final class PlateTrailUITests: XCTestCase {
     }
 
     func testInConfirmedOnlyModeNothingIsKeptAsAPicture() throws {
-        try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.video), "demo video missing at \(Self.video)")
+        try XCTSkipUnless(FileManager.default.fileExists(atPath: Self.shortVideo), "short demo video missing at \(Self.shortVideo): plate-bench demo-video --out \(Self.shortVideo) --seconds 5")
         let app = launch(short: true, extra: ["-neverConfirmLive", "-mode", "confirmedOnly"])
         app.buttons["startTrip"].tap()
         let count = app.staticTexts["plateCount"]
@@ -215,7 +217,9 @@ final class PlateTrailUITests: XCTestCase {
         XCTAssertTrue(app.buttons["mode-steady"].isHittable)
         XCTAssertFalse(app.switches["saveDebugLogs"].exists)
         openSettingsPage(app, "settings-about")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", "0.8.0", "0.8.0")).firstMatch.waitForExistence(timeout: 5), "the version is not shown")
+        // The test bundle carries the same version as the app, so this does not need changing at every release.
+        let version = Bundle(for: Self.self).object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value CONTAINS %@", version, version)).firstMatch.waitForExistence(timeout: 5), "the version \(version) is not shown")
         let logs = app.switches["saveDebugLogs"]
         XCTAssertTrue(logs.waitForExistence(timeout: 5))
         XCTAssertEqual(logs.value as? String, "1", "debug logs are kept unless switched off")

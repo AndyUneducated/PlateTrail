@@ -761,16 +761,6 @@
     }
    }
   },
-  "Picture of a plate not read yet": {
-   "localizations": {
-    "zh-Hans": {
-     "stringUnit": {
-      "state": "translated",
-      "value": "尚未读出的车牌图片"
-     }
-    }
-   }
-  },
   "Picture of the plate": {
    "localizations": {
     "zh-Hans": {
@@ -1667,6 +1657,16 @@
      "stringUnit": {
       "state": "translated",
       "value": "无"
+     }
+    }
+   }
+  },
+  "Picture of a plate, number being read": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌图片，号码读取中"
      }
     }
    }
