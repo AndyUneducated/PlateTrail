@@ -1,6 +1,66 @@
 {
  "sourceLanguage": "en",
  "strings": {
+  "All pictures read": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "截图已全部读出"
+     }
+    }
+   }
+  },
+  "All reading is finished. Pictures not read stay as they are until read again.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "读取已全部完成。没读出的截图会一直保留，直到重新读取。"
+     }
+    }
+   }
+  },
+  "Last time: %lld read": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "上次读出 %lld 张"
+     }
+    }
+   }
+  },
+  "Read %lld pictures again": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "重新读取 %lld 张截图"
+     }
+    }
+   }
+  },
+  "Reading the last pictures (%lld)…": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "正在读取最后的截图（%lld）…"
+     }
+    }
+   }
+  },
+  "Reading the pictures again…": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "正在重新读取截图…"
+     }
+    }
+   }
+  },
   "%@, %lld plates": {
    "localizations": {
     "zh-Hans": {

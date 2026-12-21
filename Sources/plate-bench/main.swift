@@ -19,6 +19,7 @@ usage:
   plate-bench harvest <video> --model <mlmodel> --dump <dir> [--verifier <mlmodel>] [--stride N] [--lettering-every N] [--tracks] [--out <json>]   cut-outs of everything in a video that reads as a plate number\n  plate-bench look <cut-out dir>... --verifier <mlmodel> [--out <json>]   how much the verifier takes each cut-out for a plate\n  plate-bench why-video <video> --model <mlmodel> [--verifier <mlmodel>] [--config <json>] [--stride N] --out <json>   the step at which each marked region is given up, frame by frame\n  plate-bench false-finds <photo-dir> (--boxes <csv> | --no-plates) --model <mlmodel> [--verifier <mlmodel>] [--lettering] [--limit N] [--dump <dir>] [--out <json>]   what is marked as a plate and is not labelled as one\n  plate-bench ccpd <photo-dir> --model <mlmodel> [--limit N] [--out <json>]   how the pipeline copes with Chinese plates
   plate-bench export-sounds <dir>                                          every sound as a WAV file, to listen to
   plate-bench demo-video --out <mov> [--seconds S] [--showcase]                      a made-up road scene for demos and UI tests
+  plate-bench wall-video --out <mov> --truth <json> [--seconds S] [--shot S] [--seed N]   a wall of made-up plates, with cuts
   plate-bench aid <video> --out <dir> [--every S] [--from S] [--to S]     whole-frame text hits, for annotating
   plate-bench frames <video> --out <dir> [--every S] [--from S] [--to S] [--width W]
   plate-bench crop <video> --at S --rect x,y,w,h --out <jpg>
@@ -309,6 +310,7 @@ case "pictures":
     let agreeing = Int(option("--agreeing") ?? "1") ?? 1
     let endorsedOption = option("--endorsed")
     let old = arguments.firstIndex(of: "--old").map { arguments.remove(at: $0) } != nil
+    let set = arguments.firstIndex(of: "--set").map { arguments.remove(at: $0) } != nil
     do {
         let config = try JSONDecoder().decode(PlateConfig.self, from: Data(contentsOf: URL(fileURLWithPath: configPath)))
         var other: OtherPlateReader?
@@ -316,8 +318,20 @@ case "pictures":
             other = { crop in try await reader.read(crop) }
         }
         let endorsed = Int(endorsedOption ?? "0") ?? 0
-        let still = StillPlateReader(config: config, minimumAgreeing: agreeing, plateReader: other,
+        var still = StillPlateReader(config: config, minimumAgreeing: agreeing, plateReader: other,
                                      minimumEndorsed: endorsed, doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+        still.nearAgreement = ProcessInfo.processInfo.environment["PLATE_V3"] != "0"
+        if set {
+            // --set: each directory holds the pictures of one plate, read together as the app reads a plate's pictures.
+            let directories = arguments.filter { !$0.hasSuffix(".jpg") && FileManager.default.fileExists(atPath: $0 + "/.") }
+            for directory in directories {
+                let files = (try FileManager.default.contentsOfDirectory(atPath: directory)).filter { $0.hasSuffix(".jpg") }.sorted()
+                let images = files.compactMap { StillExperiment.load(URL(fileURLWithPath: directory).appendingPathComponent($0)) }
+                let result = try await still.read(images)
+                print("\((directory as NSString).lastPathComponent)\t\(images.count)\t\(result?.text ?? "-")")
+            }
+            break
+        }
         for path in arguments.dropFirst() where path.hasSuffix(".jpg") {
             guard let image = StillExperiment.load(URL(fileURLWithPath: path)) else { continue }
             let result = try await still.read([image])
@@ -480,6 +494,28 @@ case "demo-video":
         try? FileManager.default.removeItem(at: target)
         try FileManager.default.moveItem(at: url, to: target)
         print("wrote \(out): \(frames.count) frames")
+    } catch { fail(String(describing: error)) }
+case "wall-video":
+    // A wall of made-up plates in short shots with cuts between them, and the answers: which plates a person could read.
+    guard let out = option("--out"), let truthPath = option("--truth") else { fail(usage) }
+    let seconds = Double(option("--seconds") ?? "40") ?? 40, shot = Double(option("--shot") ?? "4") ?? 4
+    let seed = UInt64(option("--seed") ?? "7") ?? 7, fps = 10
+    let wall = PlateWall(seconds: seconds, shotSeconds: shot, seed: seed)
+    do {
+        let count = Int(seconds * Double(fps))
+        let url = try await VideoWriter.write(count: count, fps: Int32(fps)) { index in
+            let items = wall.placed(at: Double(index) / Double(fps)).map {
+                SyntheticScene.Item(kind: .plate(text: $0.plate.text, stateName: $0.plate.state), quad: $0.quad)
+            }
+            return SyntheticScene(size: wall.size, items: items).render()
+        }
+        let target = URL(fileURLWithPath: out)
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.moveItem(at: url, to: target)
+        let readable = wall.readable(fps: Double(fps))
+        let truth: [String: Any] = ["readable": readable, "all": wall.plates.map(\.text), "shots": wall.shots.map(\.start), "seed": seed]
+        try JSONSerialization.data(withJSONObject: truth, options: [.prettyPrinted, .sortedKeys]).write(to: URL(fileURLWithPath: truthPath))
+        print("wrote \(out): \(count) frames, \(readable.count) readable plates of \(wall.plates.count)")
     } catch { fail(String(describing: error)) }
 case "stills-aid":
     guard let out = option("--out"), let directory = arguments.first else { fail(usage) }

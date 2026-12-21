@@ -151,6 +151,53 @@ public actor PlateStore {
         return sighting.id
     }
 
+    /// Keeps the other pictures of a plate that is still a picture, so that it can be read again later. Works after
+    /// the trip has ended: the last pictures are known only once the plate has gone. Replaces what was kept before.
+    public func keepPictures(_ images: [Data], for id: UUID) throws {
+        let sighting = try sighting(id)
+        guard sighting.text.isEmpty else { return }
+        sighting.moreImages = images.isEmpty ? nil : try PropertyListEncoder().encode(images)
+        try modelContext.save()
+    }
+
+    /// Every picture kept of a sighting: the one shown, then the others.
+    public func pictures(of id: UUID) throws -> [Data] {
+        let sighting = try sighting(id)
+        let more = try sighting.moreImages.map { try PropertyListDecoder().decode([Data].self, from: $0) } ?? []
+        return (sighting.image.map { [$0] } ?? []) + more
+    }
+
+    /// The pictures of a trip not read yet, oldest first, each with every picture kept of it.
+    public func unreadPictureSets(in tripID: UUID) throws -> [(id: UUID, pictures: [Data])] {
+        try trip(tripID).sightings.filter { $0.text.isEmpty }.sorted { $0.firstSeenAt < $1.firstSeenAt }.map { ($0.id, try pictures(of: $0.id)) }
+    }
+
+    /// Whether the trip already holds this plate.
+    public func hasPlate(_ text: String, in tripID: UUID) throws -> Bool {
+        try trip(tripID).sightings.contains { $0.text == text }
+    }
+
+    /// Folds one picture not read yet into another of the same plate: one entry, seen once more, keeping both pictures.
+    public func mergePicture(_ id: UUID, into other: UUID) throws {
+        guard id != other else { return }
+        let picture = try sighting(id), into = try sighting(other)
+        guard picture.text.isEmpty, into.text.isEmpty else { return }
+        let kept = try pictures(of: other) + pictures(of: id)
+        into.count += picture.count
+        into.firstSeenAt = min(into.firstSeenAt, picture.firstSeenAt)
+        into.lastSeenAt = max(into.lastSeenAt, picture.lastSeenAt)
+        into.moreImages = kept.count > 1 ? try PropertyListEncoder().encode(Array(kept.dropFirst().prefix(8))) : nil
+        modelContext.delete(picture)
+        try modelContext.save()
+    }
+
+    private func sighting(_ id: UUID) throws -> Sighting {
+        var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
+        return sighting
+    }
+
     /// Gives a picture its number, once it has been read. This works after the trip has ended too.
     /// If the trip already holds that plate, the picture is folded into it: one plate, seen once more.
     @discardableResult
@@ -170,8 +217,19 @@ public actor PlateStore {
         }
         picture.text = text
         picture.confidence = min(1, max(0, confidence))
+        picture.moreImages = nil
         try modelContext.save()
         return .resolved
+    }
+
+    /// Replaces a sighting's picture: used when its number was read from a view of the plate that its first picture
+    /// cannot be shown to match, so that the picture in the list is always of the plate with that number.
+    public func replaceImage(of id: UUID, with image: Data) throws {
+        var descriptor = FetchDescriptor<Sighting>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
+        sighting.image = image
+        try modelContext.save()
     }
 
     /// Folds a number that turned out to be a piece of another (a plate seen half hidden, then whole) into the whole one.

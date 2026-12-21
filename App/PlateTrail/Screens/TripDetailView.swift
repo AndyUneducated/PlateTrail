@@ -8,6 +8,8 @@ import SwiftUI
 struct TripDetailView: View {
     let tripID: UUID
     @Environment(AppModel.self) private var model
+    @Environment(RecognitionSession.self) private var session
+    @State private var readAgainResult: Int?
     @Environment(\.theme) private var theme
     @Environment(\.dismiss) private var dismiss
     @State private var sightings: [SightingSnapshot] = []
@@ -38,6 +40,7 @@ struct TripDetailView: View {
                 .frame(minHeight: 220, maxHeight: 320)
             }
             List(selection: $selection) {
+                pictureStatus
                 ForEach(sightings) { sighting in
                     NavigationLink { SightingDetailView(sighting: sighting, tripID: tripID) } label: { SightingRow(sighting: sighting) }
                         .listRowBackground(Color(selection == sighting.id ? theme.background : theme.panel))
@@ -74,7 +77,45 @@ struct TripDetailView: View {
             if let sighting = sightings.first(where: { $0.id == id }) { show(sighting) }
         }
         .task { sightings = await model.sightings(in: tripID) }
+        .onChange(of: session.pendingReads) { _, _ in Task { sightings = await model.sightings(in: tripID) } }
         .onAppear { Task { sightings = await model.sightings(in: tripID) } }
+    }
+
+    /// Whether this trip's pictures are still being read, and, once they are not, a way to read the unread ones again.
+    @ViewBuilder private var pictureStatus: some View {
+        let unread = sightings.filter(\.isPictureOnly).count
+        if session.pendingReads > 0, session.readingTrip == tripID {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Reading the last pictures (\(session.pendingReads))…").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+            }
+            .accessibilityIdentifier("readingPictures")
+        } else if session.rereading == tripID {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Reading the pictures again…").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+            }
+        } else if unread > 0, session.liveTrip != tripID {
+            Button {
+                Task {
+                    readAgainResult = await session.readAgain(tripID)
+                    sightings = await model.sightings(in: tripID)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("Read \(unread) pictures again", systemImage: "arrow.clockwise")
+                    if let readAgainResult {
+                        Text("Last time: \(readAgainResult) read").font(.caption).foregroundStyle(Color(theme.secondaryText))
+                    } else {
+                        Text("All reading is finished. Pictures not read stay as they are until read again.").font(.caption).foregroundStyle(Color(theme.secondaryText))
+                    }
+                }
+            }
+            .accessibilityIdentifier("readAgain")
+        } else if unread == 0, !sightings.isEmpty, session.liveTrip != tripID {
+            Label("All pictures read", systemImage: "checkmark.circle").font(.subheadline).foregroundStyle(Color(theme.secondaryText))
+                .accessibilityIdentifier("allRead")
+        }
     }
 
     private func coordinate(_ sighting: SightingSnapshot) -> CLLocationCoordinate2D {

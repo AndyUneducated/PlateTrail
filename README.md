@@ -85,11 +85,15 @@ stateDiagram-v2
     Locking --> Outlined: frames disagree (progress falls back)
     Locking --> Recorded: enough frames agree
     Outlined --> Picture: known to be a plate (the verifier, and a plate number can be made out), about 1 s
-    Picture --> Recorded: frames agree, or two of its saved pictures agree after it leaves
+    Picture --> Recorded: frames agree and its pictures show that number, or two of its saved pictures agree after it leaves
+    Picture --> Picture: its pictures read as another plate (the outline slid onto a neighbour): split in two
     Picture --> Kept: never read (not counted as a plate)
+    Kept --> Recorded: read again later, or the same plate is recorded
     Recorded --> [*]
     Kept --> [*]
 ```
+
+Every outlined plate is read again a few times a second. When it reads surely as another plate, the outline has slid onto a neighbour (plates side by side, or a cut in a video): it starts over as a new plate, and whatever was kept of the first one is kept apart. A picture in the list is only ever given a number its own pictures agree with. Pictures not read keep every view of the plate, and can be read again from the trip's page once reading has finished.
 
 ### Recording modes
 

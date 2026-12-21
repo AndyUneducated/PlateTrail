@@ -41,6 +41,9 @@ public final class Sighting {
     public var enteredByHand: Bool = false
     /// Small JPEG of the rectified plate.
     @Attribute(.externalStorage) public var image: Data?
+    /// For a picture not read yet: the other pictures kept of the plate, JPEGs in a property list, so that they can be
+    /// read again after the trip (`PlateStore.pictures(of:)`). Nil once the number is known, and for older pictures.
+    @Attribute(.externalStorage) public var moreImages: Data?
     public var trip: Trip?
 
     public init(id: UUID = UUID(), text: String, firstSeenAt: Date, lastSeenAt: Date, count: Int = 1, confidence: Double,

@@ -21,6 +21,43 @@ private let here = Coordinate(latitude: 37.33, longitude: -122.01, horizontalAcc
 
 private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try PlateStore.container()) }
 
+@Suite struct PlateStorePictureTests {
+    @Test func aPictureKeepsItsOtherPicturesUntilItIsRead() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "model-v1", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 5)
+        try await store.endTrip(trip, at: t0 + 60)
+        try await store.keepPictures([jpeg, jpeg, jpeg], for: picture)
+        #expect(try await store.pictures(of: picture).count == 4)
+        #expect(try await store.unreadPictureSets(in: trip).map(\.pictures.count) == [4])
+        #expect(try await store.resolvePicture(picture, text: "7ABC123", confidence: 0.9) == .resolved)
+        #expect(try await store.pictures(of: picture).count == 1, "a plate keeps the one picture it shows")
+    }
+
+    @Test func twoPicturesOfOnePlateBecomeOneEntry() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "model-v1", at: t0)
+        let first = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 5)
+        let second = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 9)
+        try await store.mergePicture(second, into: first)
+        let left = try await store.unreadPictures(in: trip)
+        #expect(left.count == 1 && left[0].id == first && left[0].count == 2)
+        #expect(try await store.pictures(of: first).count == 2)
+        #expect(try await !store.hasPlate("7ABC123", in: trip))
+        _ = try await store.record(text: "7ABC123", confidence: 0.9, image: nil, coordinate: nil, in: trip, at: t0 + 12)
+        #expect(try await store.hasPlate("7ABC123", in: trip))
+    }
+
+    @Test func aPictureCanBeReplacedByTheViewItsNumberWasReadFrom() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "model-v1", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 5)
+        let other = Data(jpeg.reversed())
+        try await store.replaceImage(of: picture, with: other)
+        #expect(try await store.pictures(of: picture) == [other])
+    }
+}
+
 @Suite struct PlateStoreTests {
     @Test func aTripCollectsPlatesInOrder() async throws {
         let store = try makeStore()

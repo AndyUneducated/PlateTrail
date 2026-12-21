@@ -31,6 +31,31 @@ public enum VideoWriter {
         return url
     }
 
+    /// Writes `count` frames made one at a time by `make`, so a long clip never has to be held in memory.
+    public static func write(count: Int, fps: Int32 = 30, make: @Sendable (Int) -> CVPixelBuffer) async throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("platetrail-\(UUID().uuidString).mov")
+        let first = make(0)
+        let width = CVPixelBufferGetWidth(first), height = CVPixelBufferGetHeight(first)
+        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
+        ])
+        input.expectsMediaDataInRealTime = false
+        let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: nil)
+        writer.add(input)
+        writer.startWriting()
+        writer.startSession(atSourceTime: .zero)
+        for index in 0..<count {
+            let buffer = index == 0 ? first : make(index)
+            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            adaptor.append(buffer, withPresentationTime: CMTime(value: CMTimeValue(index), timescale: fps))
+        }
+        input.markAsFinished()
+        await writer.finishWriting()
+        if let error = writer.error { throw error }
+        return url
+    }
+
     public static func solid(width: Int, height: Int, gray: UInt8) -> CVPixelBuffer {
         var buffer: CVPixelBuffer?
         CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA,

@@ -88,6 +88,16 @@ where Votes.Reading == Recognizer.Content {
         for id in Array(settled.keys) where settled[id].map(self.key) == key { settled[id] = nil }
     }
 
+    /// Starts a track over as a new object: what it read so far, and what it settled as, are dropped. For a track that
+    /// has slid from one plate onto another; otherwise it would go on being reported as the plate it settled as.
+    public func restart(_ id: TrackID) {
+        votes[id] = nil
+        settled[id] = nil
+        misses[id] = nil
+        looks[id] = nil
+        lastLook[id] = nil
+    }
+
     public func setMinimumCleanShare(_ value: Double) {
         minimumCleanShare = value
     }

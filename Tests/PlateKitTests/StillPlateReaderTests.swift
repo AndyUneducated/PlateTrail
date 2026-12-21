@@ -91,6 +91,34 @@ import TestSupport
                                         minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1) == nil)
     }
 
+    @Test func aSurePictureIsBackedByOneThatReadsOneCharacterDifferently() {
+        // On the phone: 862AWM1 at 1.00 and 862AMM1 at 0.72, and the system's recogniser read neither.
+        let result = StillPlateReader.decide(["862AWM1"], confidences: ["862AWM1": [1.0]], endorsed: [:],
+                                             minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1, lessSure: ["862AMM1"])
+        #expect(result?.text == "862AWM1" && result?.agreeing == 2)
+        // Not in Steady, even with the system's recogniser agreeing; and not for words.
+        #expect(StillPlateReader.decide(["862AWM1"], confidences: ["862AWM1": [1.0]], endorsed: ["862AWM1": 1],
+                                        minimumAgreeing: 2, minimumEndorsed: 1, doubtfulEndorsed: 1, lessSure: ["862AMM1"]) == nil)
+        #expect(StillPlateReader.decide(["ALLWAY"], confidences: ["ALLWAY": [1.0]], endorsed: [:],
+                                        minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1, lessSure: ["ALIWAY"]) == nil)
+        // A character more or less does not back it, nor does another plate.
+        #expect(StillPlateReader.decide(["862AWM1"], confidences: ["862AWM1": [1.0]], endorsed: [:],
+                                        minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1, lessSure: ["862AWM", "KLM4821"]) == nil)
+    }
+
+    @Test func wordsAreNotReadFromPictures() {
+        #expect(StillPlateReader.decide(["ALLWAY", "ALLWAY"], confidences: ["ALLWAY": [1.0, 0.98]], endorsed: ["ALLWAY": 2],
+                                        minimumAgreeing: 2, minimumEndorsed: 1, doubtfulEndorsed: 1) == nil)
+    }
+
+    @Test func aSurePictureOneCharacterShortOfALessSureOneIsNotRead() {
+        // On the phone: 5KC200 at 0.97 and 5KC3200 at 0.67; the plate is 5KC3200.
+        #expect(StillPlateReader.decide(["5KC200"], confidences: ["5KC200": [0.97]], endorsed: ["5KC200": 1],
+                                        minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1, lessSure: ["5KC3200"]) == nil)
+        #expect(StillPlateReader.decide(["5KC200"], confidences: ["5KC200": [0.97]], endorsed: ["5KC200": 1],
+                                        minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1)?.text == "5KC200", "as before without it")
+    }
+
     @Test func oneEndorsedPictureIsNotEnoughWhenAnotherWasSureOfSomethingElse() {
         #expect(StillPlateReader.decide(["7ABC123", "7ABC128"], confidences: ["7ABC123": [0.99], "7ABC128": [0.95]], endorsed: ["7ABC123": 1],
                                         minimumAgreeing: 2, minimumEndorsed: 0, doubtfulEndorsed: 1) == nil)

@@ -55,6 +55,19 @@ Eight more clips (Atlanta, Denver, Omaha; Creative Commons, 4K), fetched and rea
 
 Far below the 25 clips the settings were tuned on, and both modes over their red lines, if by a record or two. The wrong records are a ONE WAY sign read as `ONEDAY` (the list of sign words matches whole words only), a mailbox number and a misread plate. This is the number to go by until a phone has been driven with 0.9.0.
 
+The same eight clips replayed again that evening on the Mac's CPU alone (its Neural Engine had failed again), before and after 0.9.1's picture checks: the same records either way, Steady 31% (15) and 1 wrong of 17, "As many as possible" 60% (29) and 5 wrong of 36 (13.9%). The difference from the table above is the CPU's arithmetic, not a change in the rules: the models' outputs move a little with where they run, and a few plates on the edge go one way or the other. "As many as possible" is over its red line either way; two of its wrong records are new on the CPU, a small plate missing a character (`TBF887`) and an ALL WAY sign under a stop sign (`ALLWAY`).
+
+### A wall of plates, 2026-12-20
+
+From the phone: pointed at a video of a wall of plates, 0.9.0 gave many numbers the picture of a neighbouring plate. A wall drawn by the bench (672 made-up plates side by side, eight 4-second shots with cuts, two walls; 616 plates readable in all), replayed as the phone runs on the Mac's CPU. "Picture of another plate": the picture the record would show, read by the system's recogniser, is not that number.
+
+| | Steady: found | Steady: pictures not read | Steady: picture of another plate | Most: found | Most: pictures not read | Most: picture of another plate |
+|---|---|---|---|---|---|---|
+| 0.9.0 | 23% (143) | 366 | 27% (39 of 145) | 47% (288) | 38 | 17% (55 of 322) |
+| 0.9.1 | 34% (208) | 137 | 0 of 233 | 51% (314) | 25 | 0.3% (1 of 379) |
+
+The only records of no wall plate, either way, are plates beginning with a 0 that both readers take for an O.
+
 ## What the numbers cannot yet say
 
 | Gap | Why it matters | What closes it |
