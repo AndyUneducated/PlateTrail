@@ -97,6 +97,14 @@ private struct StatusPanel: View {
                     .font(.system(size: 11, design: .monospaced)).foregroundStyle(Color(theme.secondaryText))
                     .accessibilityIdentifier("performance")
             }
+            if session.storeFailing {
+                Label("Plates can't be saved, the phone may be full", systemImage: "externaldrive.badge.exclamationmark").font(.caption).foregroundStyle(Color(theme.warning))
+                    .accessibilityIdentifier("storeFailing")
+            }
+            if session.cameraPaused {
+                Label("Camera paused", systemImage: "video.slash.fill").font(.caption).foregroundStyle(Color(theme.warning))
+                    .accessibilityIdentifier("cameraPaused")
+            }
             if session.basicDetection {
                 Label("Plate detector unavailable, most plates will be missed", systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Color(theme.warning))
                     .accessibilityIdentifier("basicDetection")

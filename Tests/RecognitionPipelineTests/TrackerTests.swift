@@ -55,4 +55,13 @@ private func region(_ x: CGFloat, _ y: CGFloat, width: CGFloat = 0.1) -> Region 
         // Moved by half its width plus a bit: no overlap left, but well within reach.
         #expect(tracker.update(with: [region(0.328, 0.5, width: 0.05)], at: 0.033).matched[0].id == id)
     }
+
+    /// A plate lost for a frame must not go on as the much larger one beside it.
+    @Test func aNeighbourOfAnotherSizeDoesNotTakeOverATrack() {
+        var tracker = RegionTracker(maximumCentreShift: 1.2)
+        let first = tracker.update(with: [region(0.4, 0.5)], at: 0).matched[0].id
+        let beside = tracker.update(with: [region(0.45, 0.62, width: 0.25)], at: 0.1).matched[0].id
+        #expect(beside != first)
+        #expect(tracker.update(with: [region(0.48, 0.5), region(0.45, 0.62, width: 0.25)], at: 0.2).matched.map(\.id).contains(first))
+    }
 }

@@ -72,6 +72,10 @@ public struct PlateTextRecognizer: ContentRecognizer {
         self.verifier = verifier
     }
 
+    public func isReadable(_ region: Region, in frame: Frame) -> Bool {
+        config.minimumReadingWidth.map { Double(region.quad.boundingBox.width * frame.size.width) >= $0 } ?? true
+    }
+
     public func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? {
         if case .read(let read) = try await attempt(region, in: frame) { return read }
         return nil
@@ -90,7 +94,7 @@ public struct PlateTextRecognizer: ContentRecognizer {
         let size = frame.size
         guard config.aspectRatioRange.contains(Double(region.quad.aspectRatio(imageSize: size))) else { return .nothing }
         // Too small to read yet costs nothing to find out, and the plate is growing: it must not be made to wait.
-        if let narrowest = config.minimumReadingWidth, Double(region.quad.boundingBox.width * size.width) < narrowest { return .notYet }
+        guard isReadable(region, in: frame) else { return .notYet }
         if let margin = config.frameEdgeMargin {
             let box = region.quad.boundingBox
             guard box.minX >= margin, box.minY >= margin, box.maxX <= 1 - margin, box.maxY <= 1 - margin else { return .nothing }
@@ -251,7 +255,8 @@ public struct PlateTextRecognizer: ContentRecognizer {
         request.recognitionLevel = .accurate
         request.usesLanguageCorrection = false
         request.minimumTextHeightFraction = 0.04
-        let lines = try await request.perform(on: crop).compactMap { $0.topCandidates(1).first?.string }
+        let asked = request
+        let lines = try await Turnstile.offLoopText.alone { try await asked.perform(on: crop).compactMap { $0.topCandidates(1).first?.string } }
         return StateNameMatcher.state(inLines: lines)
     }
 

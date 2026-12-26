@@ -18,9 +18,14 @@ enum Storage {
     }
 
     /// Writes an archive to a temporary file for the share sheet.
-    static func writeArchive(_ archive: TripArchive, name: String) throws -> URL {
+    nonisolated static func writeArchive(_ archive: TripArchive, name: String) throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(name).\(TripArchive.fileExtension)")
-        try archive.encoded().write(to: url, options: .atomic)
+        var data = try archive.encoded()
+        // A file too large to be read back is no copy. The extra pictures of plates not read go first; then it is said now,
+        // not on the day it is needed.
+        if data.count > TripArchive.maximumFileSize { data = try archive.withoutMoreImages().encoded() }
+        guard data.count <= TripArchive.maximumFileSize else { throw TripArchive.Failure.tooLarge(bytes: data.count) }
+        try data.write(to: url, options: .atomic)
         return url
     }
 

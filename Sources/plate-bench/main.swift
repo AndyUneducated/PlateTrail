@@ -32,8 +32,10 @@ guard let command = arguments.first else { fail(usage) }
 arguments.removeFirst()
 
 // --reader <mlmodel>: the plate reader, used as the settings say (`secondReader`). Without it the settings' role is ignored.
+var readerPath: String?
 if let index = arguments.firstIndex(of: "--reader"), index + 1 < arguments.count {
     let path = arguments[index + 1]
+    readerPath = path
     arguments.removeSubrange(index...(index + 1))
     do {
         let reader = try await PlateNumberReader(modelURL: URL(fileURLWithPath: path))
@@ -73,7 +75,36 @@ case "run":
     if let length = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_TEXT_LENGTH"].flatMap(Int.init) { rules.minimumTextLength = length }
     if let sure = ProcessInfo.processInfo.environment["PLATE_SNAPSHOT_TEXT_CONFIDENCE"].flatMap(Float.init) { rules.minimumTextConfidence = sure }
     let runVerifierPath = option("--verifier"), runVerifierConfidence = Float(option("--verifier-confidence") ?? "0.7") ?? 0.7
+    // --app steady|confirmedOnly|most: exactly as the app runs that mode, whatever the variables above say; needs --model,
+    // --verifier and --reader. --profile <json>: the same from an edited copy of what `plate-bench profile <mode>` prints.
+    let appMode = option("--app"), profilePath = option("--profile")
     guard let videoPath = arguments.first else { fail(usage) }
+    if appMode != nil || profilePath != nil {
+        do {
+            let profile: SessionProfile
+            if let profilePath {
+                profile = try JSONDecoder().decode(SessionProfile.self, from: Data(contentsOf: URL(fileURLWithPath: profilePath)))
+            } else if let named = SessionProfile.named(appMode!) { profile = named } else { fail("--app takes steady, confirmedOnly or most") }
+            guard let modelPath, let runVerifierPath, ExternalReader.plateReader.withLock({ $0 }) != nil else { fail("--app needs --model, --verifier and --reader") }
+            let model = try await ModelRegionDetector(modelURL: URL(fileURLWithPath: modelPath), minimumConfidence: profile.detectorConfidence)
+            let verifier = try await PlateVerifier(modelURL: URL(fileURLWithPath: runVerifierPath), minimumPlateConfidence: profile.verifierConfidence)
+            // --views <folder>: also save what the plate reader is shown, for training it.
+            let views = try option("--views").map { try ReaderViews(folder: URL(fileURLWithPath: $0), name: URL(fileURLWithPath: videoPath).deletingPathExtension().lastPathComponent) }
+            var result = try await Runner.runPipeline(video: URL(fileURLWithPath: videoPath), stride: stride, config: profile.reading,
+                                                      detector: RectifyingRegionDetector(base: AnyRegionDetector(profile.detector(model))),
+                                                      detectorName: ModelRegionDetector.identifier + "+corners+verifier+reader", verifier: verifier,
+                                                      pictures: picturesPath.map { URL(fileURLWithPath: $0) }, trace: tracePath.map { URL(fileURLWithPath: $0) },
+                                                      snapshots: profile.collectsPictures ? .standard : nil, profile: profile, views: views)
+            try views?.close()
+            result.profile = profile
+            result.models = ["detector": modelPath, "verifier": runVerifierPath, "reader": readerPath ?? ""].compactMapValues { ModelFingerprint.of(URL(fileURLWithPath: $0)) }
+            result.environment = ProcessInfo.processInfo.environment.filter { $0.key.hasPrefix("PLATE_") }
+            if let outPath { try encoder.encode(result).write(to: URL(fileURLWithPath: outPath)) }
+            print("\(result.video): \(result.framesProcessed) frames, \(String(format: "%.1f", result.msPerFrame)) ms/frame, \(result.confirmations.count) confirmed")
+            print(StallRecorder.report())
+        } catch { fail(String(describing: error)) }
+        exit(0)
+    }
     do {
         let verifier = try await runVerifierPath.asyncMapValue { try await PlateVerifier(modelURL: URL(fileURLWithPath: $0), minimumPlateConfidence: runVerifierConfidence) }
         // Load the annotation first: a bad one should stop the run before minutes of processing.
@@ -338,6 +369,10 @@ case "pictures":
             print("\((path as NSString).lastPathComponent)\t\(result?.text ?? "-")")
         }
     } catch { fail(String(describing: error)) }
+case "profile":
+    // plate-bench profile steady|confirmedOnly|most: everything the app decides in that mode, as JSON, for editing and passing back with --profile.
+    guard let profile = arguments.first.flatMap(SessionProfile.named) else { fail(usage) }
+    do { print(String(decoding: try encoder.encode(profile), as: UTF8.self)) } catch { fail(String(describing: error)) }
 case "config":
     // plate-bench config [--most | --relaxed]: the settings the app uses with the trained detector, as JSON, for editing and passing back with --config.
     // Steady by default; --most is "As many as possible" with the plate reader, --relaxed the same mode without it.

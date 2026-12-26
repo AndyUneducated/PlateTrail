@@ -1,6 +1,6 @@
 # How PlateTrail recognises a plate, and how well
 
-*Revision 5 · 2026-12-19 · describes the code after app v0.7.3 (not yet released)*
+*Revision 6 · 2026-12-26 · describes the code after app 0.9.2 (not released)*
 
 This folder is the short account of the recognition system: what each part does, how good it is, what went wrong on the way and where the limits are. It is written to be read in ten minutes. The day-by-day record, with every experiment, is the [measurement report](../reports/2026-12-m0-feasibility.md).
 
@@ -8,11 +8,14 @@ This folder is the short account of the recognition system: what each part does,
 
 ```mermaid
 flowchart LR
-    A[Camera frame] --> B[Detector<br/>marks plates]
-    B --> C[Two readers that must agree<br/>system text recognition<br/>and a plate reader]
-    C --> D[Verifier<br/>plate, or a sign?]
-    D --> E[Agreement<br/>over several frames]
+    A[Camera frame] --> B[Detector<br/>marks plates,<br/>follows them between searches]
+    B --> D[Verifier<br/>plate, or a sign?]
+    D --> C[Plate reader<br/>reads the number]
+    C --> G[System text recognition<br/>asked to agree]
+    G --> E[Agreement<br/>over several frames]
     E --> F[Trip list]
+    B -. best pictures kept .-> P[Read again after<br/>the plate has left]
+    P --> F
 ```
 
 | Part | What it is | Trained here? | Page |
@@ -27,15 +30,16 @@ flowchart LR
 
 One number leads: of the plates a person can read in driving footage, how many are recorded correctly. It is kept, with its red lines, on the [scoreboard](../SCOREBOARD.md).
 
-| 134 readable plates in 25 driving clips | Steady | "As many as possible" |
+| Replayed as the phone runs in traffic (10 frames a second) | Steady | "As many as possible" |
 |---|---|---|
-| Recorded right, bench (15 frames a second, detector on every frame) | 76 (57%) | 91 (68%) |
-| Recorded right, replayed as the phone runs in traffic (10 frames a second) | 62 (46%) | 83 (62%) |
-| Wrong among judged records (bench) | 2 of 93 (2.2%) | 8 of 151 (5.3%) |
+| Recorded right, of 134 readable plates in 25 clips | 68 (51%) | 88 (66%) |
+| Wrong among judged records there | 2 of 82 (2.4%) | 7 of 125 (5.6%) |
+| Recorded right, of 48 in eight clips nothing was tuned on | 15 (31%) | 27 (56%) |
+| Wrong there | 0 of 15 | 2 of 33 (6.1%) |
 | Red line for wrong records | 2% | 10% |
-| 112 plates in photographs: right, wrong | 100, 1 | 99, 1 |
+| 112 plates in photographs: right, wrong (2026-12-19) | 100, 1 | 99, 1 |
 
-The release before (v0.7.3) gives 57 and 68 on the bench and 32 as the phone runs; before the plate reader (v0.6.2) Steady recorded 17 of the 62 plates then on the answer sheet.
+The last release (v0.7.3) gives 32 in either mode; before the plate reader (v0.6.2) Steady recorded 17 of the 62 plates then on the answer sheet.
 
 ## What matters most
 
@@ -53,9 +57,9 @@ The release before (v0.7.3) gives 57 and 68 on the bench and 32 as the phone run
 
 | Limit | What would move it |
 |---|---|
-| Nothing has been filmed with the phone, and the new settings have not run on it | Ten minutes of 4K from the phone, read by eye; one trip's timings from the new build. The largest unknown |
+| Nothing on the answer sheets was filmed with the phone | Ten minutes of 4K from the phone, read by eye; the app can now keep it. The largest unknown |
 | A third of the missed plates are large enough to read for under a second | Frame rate on the phone: the detector's runs and the system's recogniser are nearly all of each frame |
-| In "As many as possible", 20 of the 51 plates still missed are ones the plate reader reads wrongly more often than rightly | A reader trained on road footage; the one in the app is the largest of its family and was not |
+| In "As many as possible", 27 of the 46 plates missed are looked at often enough and not read rightly and surely often enough; only 12 are gone too soon | A reader trained on road footage; the one in the app is the largest of its family and was not. Tried on 2026-12-26: see [plate-reader.md](plate-reader.md) |
 | The wrong records left are single characters a state's pattern would settle (Missouri `AA0 A0A`) or that nobody can settle from the picture (O against Q) | Knowing the state before settling the number |
 | 134 plates is few, and all from other people's dash cameras | More clips read the same way |
 | A plate's state is known only when its name can be read | Road photographs per state, which no source found so far provides |

@@ -1,8 +1,10 @@
 # The reader and its rules
 
-*Card revision 5 · 2026-12-19 · describes the code after app v0.7.3 (not yet released)*
+*Card revision 6 · 2026-12-26 · describes the code after app 0.9.2 (not released)*
 
 **Job.** Turn a marked region into a plate number, and decide when a number has been seen well enough to go into the trip's list.
+
+**Where the settings are.** One place, `SessionProfile`, for the app and the bench alike; `plate-bench profile steady` prints them. What happens to a followed plate on each frame is one piece of code too, `PlateFollowing`.
 
 **What it is.** Not a model of ours. The characters are read by the system's text recognition (Vision, accurate level, no language correction). Around it sit rules written for this app, and those rules decide most of what is recorded, missed and recorded wrongly.
 
@@ -10,13 +12,16 @@
 
 1. **Shape and size.** The box must be between 1.05 and 3.0 times as wide as tall, and in Steady mode at least 100 pixels wide.
 2. **Flatten.** The plate's four corners are found and the plate is straightened before reading.
-3. **First reading.** The tallest line of text must fill enough of the crop and pass for a plate number: 4 to 8 letters and digits, not a year, not a word of the road (`EXIT 12`, `CAUTION`, `22ND`).
+3. **First reading.** The tallest line of text must fill enough of the crop and pass for a plate number: 2 to 8 letters and digits, not four digits that make a recent year (a sticker), not a word of the road (`EXIT 12`, `CAUTION`, `22ND`). A plate of letters only or digits only is as good as any other: apart from those two lists, what a plate says is no reason to refuse it. (Until 2026-12-25 the least was four characters, which shut out personal plates of two and three.)
 4. **Verifier.** See [verifier.md](verifier.md).
 5. **A second reader.** The [plate reader](plate-reader.md) reads the same crop, and its reading is the one that counts when it is sure of every character. The system's recogniser is then shown the plate with room around it and asked whether it reads the same; a reading it agrees with is *endorsed*. Without the plate-reader model the frame is instead read three times by the system's recogniser, and all three must agree.
 6. **Agreement between frames.** Steady: four readings of the same plate, each character agreed by four in five, settle it once three of them are endorsed, or once eight readings in the window say exactly the same and nearly nothing else was read. "As many as possible": three readings, no endorsement, and plates are read from 80 pixels wide. In both, a *doubtful* number (all digits, or with an I, O or Q) needs its endorsements whatever else: three in Steady, one in "As many as possible".
-7. **Joining.** A number that is one end of another number recorded within twenty seconds is taken for the same plate, half hidden.
+7. **Joining.** A number that is one end of another number recorded within twenty seconds is taken for the same plate, half hidden. That includes ends of two characters.
+8. **Pictures.** A plate that leaves without a number is read from its kept pictures; two must agree. See the [changelog](CHANGELOG.md), 2026-12-20.
 
 ## How good it is
+
+*Figures of 2026-12-19. The present ones, measured with the app's exact settings, are on the [scoreboard](../SCOREBOARD.md).*
 
 | Test | Recorded right | Recorded wrong | Missed |
 |---|---|---|---|

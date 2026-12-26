@@ -72,7 +72,9 @@ public struct StillPlateReader: Sendable {
             }
             texts.append(text)
             confidences[text, default: []].append(theirs.confidence)
-            if try await recognizer.read(crop)?.text == text { endorsed[text, default: 0] += 1 }
+            let recognizer = self.recognizer
+            let system = try await Turnstile.offLoopText.alone { try await recognizer.read(crop)?.text }
+            if system == text { endorsed[text, default: 0] += 1 }
         }
         return Self.decide(texts, confidences: confidences, endorsed: endorsed, minimumAgreeing: minimumAgreeing,
                            minimumEndorsed: minimumEndorsed, doubtfulEndorsed: doubtfulEndorsed, lessSure: nearAgreement ? doubtful : [])

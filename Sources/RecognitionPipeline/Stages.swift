@@ -41,9 +41,14 @@ public protocol ContentRecognizer<Content>: Sendable {
     /// As `attempt`, told what earlier frames read of the same thing, so that work whose answer is already in hand
     /// can be left out. By default the earlier readings are ignored.
     func attempt(_ region: Region, in frame: Frame, after earlier: [Content]) async throws -> Attempt<Content>
+    /// Whether the region can be read at all yet; false for one still too small. Such a region is passed over without
+    /// taking one of the frame's few reads. Has to be cheap. By default everything can be read.
+    func isReadable(_ region: Region, in frame: Frame) -> Bool
 }
 
 public extension ContentRecognizer {
+    func isReadable(_ region: Region, in frame: Frame) -> Bool { true }
+
     func attempt(_ region: Region, in frame: Frame) async throws -> Attempt<Content> {
         try await recognize(region, in: frame).map { .read($0) } ?? .nothing
     }

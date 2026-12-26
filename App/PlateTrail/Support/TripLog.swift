@@ -115,6 +115,19 @@ nonisolated final class TripLog: @unchecked Sendable {
         try? (steps + "\n" + ended).write(to: folder.appendingPathComponent("steps.txt"), atomically: true, encoding: .utf8)
     }
 
+    /// Writes what is waiting in memory.
+    func flush() {
+        lock.withLock { flushLocked() }
+    }
+
+    /// After the trip's last pictures have been read: nothing more will be noted.
+    func finish() {
+        lock.withLock {
+            try? events?.close()
+            events = nil
+        }
+    }
+
     // MARK: - What is kept
 
     static func hasLog(for trip: UUID) -> Bool {

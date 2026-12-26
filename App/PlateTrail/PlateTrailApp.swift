@@ -53,6 +53,7 @@ struct StartupFailure: Error {
 struct RootView: View {
     @Environment(RecognitionSession.self) private var session
     @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         ThemedRoot {
@@ -66,6 +67,7 @@ struct RootView: View {
                     .task { session.onTripChanged = { Task { await model.refresh() } } }
             }
             .onOpenURL { url in Task { await model.importFile(url) } }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { session.enteredBackground() } }
         }
     }
 }

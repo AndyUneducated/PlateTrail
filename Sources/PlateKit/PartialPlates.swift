@@ -19,9 +19,9 @@ public struct PartialPlates: Sendable {
     /// Seconds within which two numbers are taken for views of one plate.
     public static let window: TimeInterval = 20
     /// A piece shorter than this says too little to tie it to a longer number.
-    public static let minimumPiece = 3
+    public static let minimumPiece = 2
     /// A piece missing more characters than this is not taken for the same plate.
-    public static let maximumMissing = 4
+    public static let maximumMissing = 6
 
     private var recent: [(text: String, time: TimeInterval)] = []
 

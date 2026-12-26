@@ -1,5 +1,6 @@
 import AppCore
 import Foundation
+import PlateKit
 import Observation
 import SwiftUI
 
@@ -84,7 +85,7 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .steady: "A plate is not read until it is large enough in the picture, because small plates are misread. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once four such frames agree and the phone's own text recognition, which works differently, has read the same number on three of them.\n\nThe phone's text recognition cannot read some plates at all. Those are recorded once eight frames running say the same, unless the number is all digits or has an I, O or Q in it: those are the ones most often wrong, and they always need the second opinion.\n\nA plate still unconfirmed after two seconds, or one that leaves the picture first, is saved as a picture. PlateTrail keeps trying to read it from its pictures; when two pictures give the same number, the picture becomes that number. Pictures are not counted as plates."
         case .confirmedOnly: "A plate is not read until it is large enough in the picture. Then each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once four such frames agree and the phone's own text recognition has read the same number on three of them, or once eight frames running say the same (not for a number that is all digits or has an I, O or Q in it).\n\nA plate that never gets that far is dropped: no picture is saved. Use this when you want every entry to be a confirmed number and nothing else."
-        case .most: "Plates are read from a little further away than in Steady. Each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once three such frames agree. A number that is all digits or has an I, O or Q in it must also have been read the same by the phone's own text recognition once.\n\nThat is quicker, and on driving video it recorded about six plates for every five that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as an X recorded as a W. In testing about five in a hundred records were wrong, against two in a hundred for Steady; this mode is held to no more than ten. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number."
+        case .most: "Plates are read from a little further away than in Steady. Each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once three such frames agree. A number that is all digits or has an I, O or Q in it must also have been read the same by the phone's own text recognition once.\n\nThat is quicker, and on driving video it recorded about six plates for every five that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as an X recorded as a W. In testing about five in a hundred records were wrong, against two in a hundred for Steady; this mode is held to no more than ten. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and become numbers when two pictures agree."
         }
     }
 
@@ -109,20 +110,24 @@ enum RecognitionMode: String, CaseIterable, Identifiable, Codable {
     var speedLabel: LocalizedStringKey { self == .most ? "Quicker" : "Slower" }
 
     enum Measured {
-        // 25 driving clips at about 15 frames a second, in which a person can read 134 plates (docs/SCOREBOARD.md).
-        // Steady: 91 of 93 judged records right; 76 of the 134 recorded.
-        static let steadyAccuracy = 98, steadyRecorded = 57
-        // Most: 143 of 151 judged records right; 91 of the 134 recorded.
-        static let relaxedAccuracy = 95, relaxedRecorded = 68
+        // 25 driving clips replayed as the phone runs, in which a person can read 134 plates (docs/SCOREBOARD.md, 2026-12-26).
+        // Steady: 80 of 82 judged records right; 68 of the 134 recorded.
+        static let steadyAccuracy = 98, steadyRecorded = 51
+        // Most: 118 of 125 judged records right; 88 of the 134 recorded.
+        static let relaxedAccuracy = 94, relaxedRecorded = 66
         static let plates = 134
     }
 
     var collectsPictures: Bool { self != .confirmedOnly }
     var agreeingFrames: Int { self == .most ? 3 : 5 }
-    /// Two in every mode since 2026-12-20. With one, "As many as possible" recorded 11 more of 134 plates on the tuning
-    /// clips for 6 more wrong records, and on eight fresh clips 3 more of 48 for 3 more wrong (15.6% wrong, over its red
-    /// line). With two: 3 more and none, and on the fresh clips none more and one wrong more.
-    var agreeingPictures: Int { 2 }
+    /// What the mode comes to, shared with the bench (`SessionProfile`).
+    var profile: SessionProfile {
+        switch self {
+        case .steady: .steady
+        case .confirmedOnly: .confirmedOnly
+        case .most: .most
+        }
+    }
 }
 
 /// The person's choices, kept across launches.
@@ -142,6 +147,8 @@ final class AppSettings {
     /// Shows frame rate and timings on the live screen, for tuning on a real phone.
     var showPerformance: Bool { didSet { defaults.set(showPerformance, forKey: "showPerformance") } }
 
+    /// Keep the camera's pictures of each trip as films beside its log, for testing. Takes about 8 GB an hour.
+    var keepsFootage: Bool { didSet { defaults.set(keepsFootage, forKey: "keepsFootage") } }
     /// Keeps a debug log with every trip from now on: what each frame cost and what each look at a plate read.
     /// On while the app is in pre-release, so that a drive that went badly can be looked into afterwards.
     var saveDebugLogs: Bool { didSet { defaults.set(saveDebugLogs, forKey: "saveDebugLogs") } }
@@ -159,6 +166,7 @@ final class AppSettings {
         shortExposure = defaults.object(forKey: "shortExposure") as? Bool ?? false
         showLockProgress = defaults.object(forKey: "showLockProgress") as? Bool ?? true
         showPerformance = defaults.object(forKey: "showPerformance") as? Bool ?? true
+        keepsFootage = defaults.bool(forKey: "keepsFootage")
         saveDebugLogs = defaults.object(forKey: "saveDebugLogs") as? Bool ?? true
     }
 

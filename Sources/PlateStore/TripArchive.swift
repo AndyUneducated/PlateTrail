@@ -4,13 +4,15 @@ import SwiftData
 
 /// The `.platetrail` file: one JSON document holding one or more trips, plate pictures included.
 public struct TripArchive: Codable, Sendable, Equatable {
-    /// Version 2 added picture-only entries: a sighting with an empty text and an image.
-    public static let currentFormatVersion = 2
+    /// Version 2 added picture-only entries: a sighting with an empty text and an image. Version 3 added the other
+    /// pictures kept of such an entry; a file without any is still written as version 2, which older apps can read.
+    public static let currentFormatVersion = 3
     public static let fileExtension = "platetrail"
     /// Files larger than this are refused before being parsed.
     public static let maximumFileSize = 200 * 1024 * 1024
     public static let maximumSightingsPerTrip = 50_000
     public static let maximumImageSize = 512 * 1024
+    public static let maximumMoreImages = 16
 
     public struct ArchivedTrip: Codable, Sendable, Equatable {
         public var id: UUID
@@ -31,6 +33,8 @@ public struct TripArchive: Codable, Sendable, Equatable {
         public var horizontalAccuracy: Double?
         /// JPEG; JSON coding stores it as Base64.
         public var image: Data?
+        /// For an entry not read yet: the other pictures kept of the plate, so that it can be read again. Absent before version 3.
+        public var moreImages: [Data]?
         /// True when a person typed or corrected the number. Absent in older files.
         public var enteredByHand: Bool?
         /// Postal code of the state named on the plate. Absent in older files and when not read.
@@ -49,7 +53,7 @@ public struct TripArchive: Codable, Sendable, Equatable {
 
         public var description: String {
             switch self {
-            case let .tooLarge(bytes): "The file is too large to import (\(bytes / 1_048_576) MB)."
+            case let .tooLarge(bytes): "Too large for one file (\(bytes / 1_048_576) MB)."
             case .notAnArchive: "This is not a PlateTrail file."
             case let .newerFormat(version): "This file was made by a newer version of PlateTrail (format \(version))."
             case let .invalid(reason): "The file is damaged: \(reason)."
@@ -112,7 +116,8 @@ public struct TripArchive: Codable, Sendable, Equatable {
                     guard !text.isEmpty else { throw Failure.invalid("a picture without a number has a state") }
                     guard state.count == 2, state.allSatisfy({ $0.isASCII && $0.isUppercase }) else { throw Failure.invalid("a state code is not two capital letters") }
                 }
-                if let image = sighting.image {
+                guard (sighting.moreImages?.count ?? 0) <= Self.maximumMoreImages else { throw Failure.invalid("a plate has too many pictures") }
+                for image in [sighting.image].compactMap({ $0 }) + (sighting.moreImages ?? []) {
                     guard image.count <= Self.maximumImageSize else { throw Failure.invalid("a plate picture is too large") }
                     guard image.starts(with: [0xFF, 0xD8]) else { throw Failure.invalid("a plate picture is not a JPEG") }
                     // A small file can still unpack into an enormous picture; a plate crop is never large.
@@ -132,7 +137,26 @@ public struct ImportSummary: Sendable, Equatable {
     public var skipped: Int
 }
 
+extension TripArchive {
+    /// The same trips with only the shown picture of each plate not read.
+    public func withoutMoreImages() -> TripArchive {
+        var slim = self
+        slim.formatVersion = min(formatVersion, 2)
+        for trip in slim.trips.indices {
+            for sighting in slim.trips[trip].sightings.indices { slim.trips[trip].sightings[sighting].moreImages = nil }
+        }
+        return slim
+    }
+}
+
 extension PlateStore {
+    /// The kept pictures of an entry besides the one it shows.
+    private static func others(_ sighting: Sighting) throws -> [Data]? {
+        guard let more = sighting.moreImages else { return nil }
+        let others = try PropertyListDecoder().decode([Data].self, from: more).filter { $0 != sighting.image }
+        return others.isEmpty ? nil : others
+    }
+
     /// Exports the given trips, or all of them.
     public func export(_ ids: [UUID]? = nil, at date: Date = .now) throws -> TripArchive {
         var trips = try modelContext.fetch(FetchDescriptor<Trip>(sortBy: [SortDescriptor(\.startedAt)]))
@@ -141,12 +165,14 @@ extension PlateStore {
             trips = trips.filter { wanted.contains($0.id) }
             if let missing = wanted.subtracting(trips.map(\.id)).first { throw StoreError.noSuchTrip(missing) }
         }
-        return TripArchive(formatVersion: TripArchive.currentFormatVersion, exportedAt: date, trips: trips.map { trip in
-            TripArchive.ArchivedTrip(id: trip.id, startedAt: trip.startedAt, endedAt: trip.endedAt, detector: trip.detector,
+        let hasMore = try trips.contains { try $0.sightings.contains { try $0.text.isEmpty && Self.others($0) != nil } }
+        return try TripArchive(formatVersion: hasMore ? TripArchive.currentFormatVersion : 2, exportedAt: date, trips: trips.map { trip in
+            try TripArchive.ArchivedTrip(id: trip.id, startedAt: trip.startedAt, endedAt: trip.endedAt, detector: trip.detector,
                                      sightings: trip.sightings.sorted { ($0.firstSeenAt, $0.text) < ($1.firstSeenAt, $1.text) }.map {
-                TripArchive.ArchivedSighting(text: $0.text, firstSeenAt: $0.firstSeenAt, lastSeenAt: $0.lastSeenAt, count: $0.count,
+                try TripArchive.ArchivedSighting(text: $0.text, firstSeenAt: $0.firstSeenAt, lastSeenAt: $0.lastSeenAt, count: $0.count,
                                              confidence: $0.confidence, latitude: $0.latitude, longitude: $0.longitude,
-                                             horizontalAccuracy: $0.horizontalAccuracy, image: $0.image, enteredByHand: $0.enteredByHand ? true : nil, state: $0.state)
+                                             horizontalAccuracy: $0.horizontalAccuracy, image: $0.image,
+                                             moreImages: $0.text.isEmpty ? Self.others($0) : nil, enteredByHand: $0.enteredByHand ? true : nil, state: $0.state)
             })
         })
     }
@@ -169,12 +195,13 @@ extension PlateStore {
                                         horizontalAccuracy: item.horizontalAccuracy, image: item.image)
                 sighting.enteredByHand = item.enteredByHand ?? false
                 sighting.state = item.state
+                if item.text.isEmpty, let more = item.moreImages, !more.isEmpty { sighting.moreImages = try PropertyListEncoder().encode(more) }
                 modelContext.insert(sighting)
                 sighting.trip = trip
             }
             summary.imported += 1
         }
-        try modelContext.save()
+        try save()
         return summary
     }
 }

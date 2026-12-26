@@ -45,6 +45,14 @@ private func frame(_ index: Int) -> Frame { Frame(pixelBuffer: VideoWriter.solid
 
 private typealias PlatePipeline = Pipeline<ScriptedDetector, ScriptedRecognizer, PlateVoter, String>
 
+/// Can read only what stands at the left edge, and counts its looks.
+private struct OneReadable: ContentRecognizer {
+    let looks: Counter
+    func isReadable(_ region: Region, in frame: Frame) -> Bool { region.quad.boundingBox.minX < 0.04 }
+    func recognize(_ region: Region, in frame: Frame) async throws -> PlateRead? { nil }
+    func attempt(_ region: Region, in frame: Frame, after earlier: [PlateRead]) async throws -> Attempt<PlateRead> { looks.increment(); return .notYet }
+}
+
 @Suite struct PipelineTests {
     @Test func locksThenConfirmsOnceThenStaysRecorded() async throws {
         let pipeline = PlatePipeline(detector: ScriptedDetector { _ in [region(0.2)] },
@@ -124,6 +132,29 @@ private typealias PlatePipeline = Pipeline<ScriptedDetector, ScriptedRecognizer,
         #expect(confirmed == 0)
     }
 
+    /// The share rule counts near misses whether or not they make a plate wait.
+    @Test func theShareRuleHoldsWithWaitingOnToo() async throws {
+        let pipeline = Pipeline<ScriptedDetector, FlickeringRecognizer, PlateVoter, String>(
+            detector: ScriptedDetector { _ in [region(0.2)] }, recognizer: FlickeringRecognizer(between: .nearly, looks: Counter()), key: \.text)
+        await pipeline.setMaximumWait(0)
+        await pipeline.setMinimumCleanShare(0.7)
+        var confirmed = 0
+        for index in 0..<200 {
+            for case .confirmed in try await pipeline.process(frame(index)) { confirmed += 1 }
+        }
+        #expect(confirmed == 0)
+    }
+
+    /// Twelve plates too far off to read, wider in the list than none: they must not take turns from the one that can be read.
+    @Test func plateTooSmallToReadTakesNoTurn() async throws {
+        let looks = Counter()
+        let pipeline = Pipeline<ScriptedDetector, OneReadable, PlateVoter, String>(
+            detector: ScriptedDetector { _ in (0..<12).map { region(CGFloat($0) * 0.08) } }, recognizer: OneReadable(looks: looks), key: \.text)
+        await pipeline.setMaximumReadsPerFrame(2)
+        for index in 0..<4 { _ = try await pipeline.process(frame(index)) }
+        #expect(looks.value == 4)
+    }
+
     @Test func twoPlatesAreConfirmedSeparately() async throws {
         let pipeline = PlatePipeline(detector: ScriptedDetector { _ in [region(0.1), region(0.7)] },
                                      recognizer: ScriptedRecognizer { region, _ in region.quad.center.x < 0.5 ? "AAA1111" : "BBB2222" }, key: \.text)
@@ -152,7 +183,8 @@ private typealias PlatePipeline = Pipeline<ScriptedDetector, ScriptedRecognizer,
         let attempts = Counter()
         let pipeline = PlatePipeline(detector: ScriptedDetector { _ in [region(0.2)] },
                                      recognizer: ScriptedRecognizer { _, _ in attempts.increment(); return nil }, key: \.text)
-        for index in 0..<60 { _ = try await pipeline.process(frame(index)) }
+        // Every third frame, ten a second: waits are in time, not in frames.
+        for index in 0..<60 { _ = try await pipeline.process(frame(index * 3)) }
         // 60 frames, but far fewer than 60 reads.
         #expect(attempts.value >= 5 && attempts.value <= 12)
     }

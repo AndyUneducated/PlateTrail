@@ -173,6 +173,8 @@ private struct AboutSettings: View {
             Section("Diagnostics") {
                 Toggle("Save debug logs", isOn: $settings.saveDebugLogs)
                     .accessibilityIdentifier("saveDebugLogs")
+                Toggle("Keep camera footage", isOn: $settings.keepsFootage)
+                    .accessibilityIdentifier("keepsFootage")
                 LabeledContent("Saved logs") {
                     if saved.trips == 0 { Text("None") } else {
                         Text("\(saved.trips) trips · \(Int64(saved.bytes).formatted(.byteCount(style: .file)))")

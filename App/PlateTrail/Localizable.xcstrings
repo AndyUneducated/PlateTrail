@@ -1321,6 +1321,26 @@
     }
    }
   },
+  "Camera paused": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "摄像头已暂停"
+     }
+    }
+   }
+  },
+  "Plates can't be saved, the phone may be full": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "车牌存不进去，手机空间可能满了"
+     }
+    }
+   }
+  },
   "Too dark, plates may be missed": {
    "localizations": {
     "zh-Hans": {
@@ -1561,12 +1581,12 @@
     }
    }
   },
-  "Plates are read from a little further away than in Steady. Each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once three such frames agree. A number that is all digits or has an I, O or Q in it must also have been read the same by the phone's own text recognition once.\n\nThat is quicker, and on driving video it recorded about six plates for every five that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as an X recorded as a W. In testing about five in a hundred records were wrong, against two in a hundred for Steady; this mode is held to no more than ten. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and one picture is enough to turn into a number.": {
+  "Plates are read from a little further away than in Steady. Each frame is read by a reader made only for plates, and a frame counts when that reader is sure of every character. The plate is recorded once three such frames agree. A number that is all digits or has an I, O or Q in it must also have been read the same by the phone's own text recognition once.\n\nThat is quicker, and on driving video it recorded about six plates for every five that Steady did.\n\nThe cost: the plate reader sometimes makes the same mistake on every frame, such as an X recorded as a W. In testing about five in a hundred records were wrong, against two in a hundred for Steady; this mode is held to no more than ten. Each record keeps its picture so you can check. Plates still unread are saved as pictures, and become numbers when two pictures agree.": {
    "localizations": {
     "zh-Hans": {
      "stringUnit": {
       "state": "translated",
-      "value": "这一档从比稳妥档稍远一点的距离就开始读。每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有三帧读数一致，就记下这块车牌。纯数字、或含有 I、O、Q 的号码，还需要手机自带的文字识别至少有一次读出同样的号码。\n\n这样更快；在行车视频上，稳妥档每记下五块，这一档大约能记下六块。\n\n代价：车牌模型有时每一帧都犯同样的错，比如把 X 记成 W。测试中每一百条记录约有五条是错的，稳妥档约两条；这一档的上限是十条。每条记录都留有图片，方便你核对。还没读出的车牌会存成图片，一张图片读出号码就会换成文字。"
+      "value": "这一档从比稳妥档稍远一点的距离就开始读。每一帧由车牌专用的读字模型来读，它对每个字符都有把握时，这一帧才算数。有三帧读数一致，就记下这块车牌。纯数字、或含有 I、O、Q 的号码，还需要手机自带的文字识别至少有一次读出同样的号码。\n\n这样更快；在行车视频上，稳妥档每记下五块，这一档大约能记下六块。\n\n代价：车牌模型有时每一帧都犯同样的错，比如把 X 记成 W。测试中每一百条记录约有五条是错的，稳妥档约两条；这一档的上限是十条。每条记录都留有图片，方便你核对。还没读出的车牌会存成图片，两张图片读出同一个号码就会换成文字。"
      }
     }
    }
@@ -1637,6 +1657,26 @@
      "stringUnit": {
       "state": "translated",
       "value": "诊断"
+     }
+    }
+   }
+  },
+  "Too much for one file. Export fewer trips at a time.": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "内容太多，一个文件放不下。请分几次导出。"
+     }
+    }
+   }
+  },
+  "Keep camera footage": {
+   "localizations": {
+    "zh-Hans": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "保留原始录像"
      }
     }
    }

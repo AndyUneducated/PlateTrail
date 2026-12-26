@@ -2,6 +2,44 @@
 
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
+## 2026-12-26 (after 0.9.2)
+Not released, not yet on the phone. All figures below are replays exactly as the app runs (same settings, same code), 35 clips, on the Mac's Neural Engine.
+
+**What a plate says no longer decides whether it is one**
+- Numbers of two to eight characters are read; until now four to eight, which shut out personal plates of two and three letters. The rules that refused some numbers by their pattern, tried on 2026-12-25, were taken out again before they were ever released. Still there, and up to the owner: the list of road words, four digits that make a recent year, and the digit asked of a number read from pictures alone.
+- The visible end of a covered plate can now be two characters long, and is joined to its plate as longer ends were.
+
+**The corrected baseline**
+- The bench had been asking one picture for a number read after a plate has left where the app asks two. With two: "As many as possible" 88 of 134 tuning plates (66%), 7 of 125 judged records wrong (5.6%); fresh clips 28 of 48 (58%), 3 of 34 wrong (8.8%). Steady 69 (51%), 2 of 82 wrong (2.4%); fresh 15 (31%), none wrong. App and bench now take their settings from one place and share the code that follows a plate, so this kind of difference cannot come back unseen.
+
+**Tried and not adopted: more looks at plates that are gone quickly** ("As many as possible", with one picture for numbers read afterwards)
+
+| | Tuning plates found | Wrong among records, tuning | Wrong, fresh |
+|---|---|---|---|
+| Look again at once after a poor look | 93 | 9.9% | 16.7% |
+| Wait at most 3 frames | 92 | 6.2% | 14.7% |
+| Wait at most 1 frame | 92 | 7.5% | 16.7% |
+| Look again at once, and believe the reader from 0.7 | 92 | 11.3% | 16.2% |
+
+- Every one crosses the 10% red line on the clips nothing was tuned on. Of the 46 tuning plates missed, 27 are looked at often enough and not read rightly often enough; only 12 are gone too soon. The limit is the reader, not the waiting.
+
+**Tried and not adopted: training the plate reader further** on road views of 50 plates. 44 plates of a possible 49 for 43 on the held-out clips, which is chance; not replayed. Figures and lessons in [plate-reader.md](plate-reader.md).
+
+**Tried and not adopted: adding up what every view says**, unsure ones too, instead of counting three sure ones (offline, on saved views, `Training/reader/fuse.py`). Thirty settings: the best finds 35 plates for 33 on the tuning clips and 40 for 43 on the held-out ones, with 9 tracks recorded wrongly for 5 and 7 or more for 3. The views in which the reader errs err the same way, so adding them makes the error surer.
+
+**Tried and taken back: following more plates in a crowd**
+- Plates past the four that are followed were kept alive in shared windows. Boxes of plates that had moved on lived too long: 10 and 11 plates fewer on the two walls (of 177 and 123).
+
+**Small corrections in following and reading**, each replayed alone on nine clips; together no tuning plate gained or lost, two records fewer that match no readable plate, two more plates on the walls
+- Waits after a poor look are measured in time, not frames, so that a slow phone does not wait longer than a fast one.
+- A plate still too small to read does not use up one of the frame's reading turns.
+- A followed box is not handed to a plate more than 1.8 times as wide or narrow.
+
+**Fixed**
+- A save the phone refuses (no room) is taken back, so that it is not saved many times over later; the screen says when plates cannot be saved, and when the camera is paused, and the camera is started again until it runs.
+- Ending a trip waits for the frame in hand; memory over a long trip no longer grows with pictures not read; the pictures of a plate that has left are stored at once, before they are read.
+- An exported trip holds every picture kept of a plate not read (file format 3), and a file too large to be read back is not written.
+
 ## 2026-12-20, late evening (0.9.2)
 Not released. From a 14-minute drive at dusk with 0.9.1 ("As many as possible", 2× lens): 12 numbers, none wrong, none with another plate's picture; of 14 pictures not read, four a person can read and two street signs ("LEASING", "Lakeside"). Measured on the Mac's CPU against the same day's runs.
 - A picture goes into the list only when the text made out on it holds a digit; a number is read from pictures alone only when it holds one. Signs and street names read as plate-like as plates. A plate of letters only is still recorded from the live frames.

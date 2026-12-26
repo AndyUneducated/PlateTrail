@@ -1,6 +1,6 @@
 # PlateReader
 
-*Card revision 4 · 2026-12-19 · describes the model shipped since app v0.7.0, leading in every mode since v0.7.2; its rules as in the code after v0.7.3*
+*Card revision 5 · 2026-12-26 · describes the model shipped since app v0.7.0, leading in every mode since v0.7.2; its rules as in the code after v0.7.3*
 
 **Job.** Read the number on a flattened plate. It leads: its own reading counts when it is sure of every character (0.9). What settles a plate after that, and where the system's text recognition still has to agree, is in [reader.md](reader.md). In v0.7.0 and v0.7.1 Steady instead counted a frame only when both readers gave the same number; until v0.7.3 every plate needed the system's recogniser to agree on three frames (Steady) or one ("As many as possible").
 
@@ -46,11 +46,27 @@ On 112 photographed North American plates, agreement on every frame records 84 r
 
 - **Its own agreement with itself turned out to be worth something after all.** Alone on five frames it gets one record in twenty wrong. Asked for eight frames that all say the same, and never believed alone on a number that is all digits or holds an I, O or Q, it is most of what took Steady from 57 of 134 plates to 76 with no new wrong record (2026-12-19).
 
+## Training it further: tried, not adopted (2026-12-26)
+
+The network was trained on from its published weights with what it is shown on the road: 4,846 views of 50 plates in the seventeen tuning clips, the views it reads wrongly included, 671 plates from collectors' sheets spoilt to look like the road, and 26,747 views of other things on which it was held to its old answers. Judged on the eight held-out clips, 4,579 views of the 49 plates the original reads at least nearly:
+
+| | Plates read surely and rightly on three views | Views read surely and rightly | Of the sure views, wrong |
+|---|---|---|---|
+| **Original, in the app** | 43 | 72.2% | 3.2% |
+| First candidate, at its best bar (0.69) | 44 | 71.7% | 2.1% |
+| Second candidate, at its best bar (0.89) | 43 | 65.9% | 2.8% |
+
+One plate is chance, and the best bar was found on the same clips. The rule set beforehand was "clearly better here, or no replay", so neither was replayed. What it says:
+
+- **Fifty plates are too few.** Thousands of views of fifty plates are still fifty plates. Some 300 to 500, from the phone's own camera, across states and light, is the next sensible size. `Training/reader/label.py` proposes the answers: on the held-out clips 44 of the 45 proposals that could be checked were right (11 more are not on the answer sheet), covering 36 of 62 plates.
+- **This test has little room to show a gain.** It holds only plates the original nearly reads: 43 of a possible 49. The hard ones have to be labelled by hand.
+- **How sure a network says it is depends on how it was trained.** The first candidate looked far worse at the app's bar of 0.9 (32 plates) and equal at its own.
+
 ## Limits and what would improve it
 
 - Everything above is web footage. Nothing has been filmed with the phone.
 - Its wrong records cluster where a state's pattern fixes letter or digit (Missouri `AA0 A0A`), which only knowing the state would settle.
-- Each frame is still judged alone: a frame on which it is 0.85 sure counts for nothing. Adding its ten slots of probabilities up over a plate's frames, as the best published systems do, was replayed on logged looks and gained one plate in 84; not built.
+- Each frame is still judged alone: a frame on which it is 0.85 sure counts for nothing. Adding its ten slots of probabilities up over a plate's frames, as the best published systems do, was replayed on logged looks and gained one plate in 84; tried again on 2026-12-26 on every saved view, it recorded nearly twice as many wrong numbers for no more plates. Not built.
 - There is no larger model in the same family to move to.
 - It also names the plate's country, which the app does not use.
 - The weights' licence rests on the author's statements, not on a licence file. If that changes, the model has to come out; the app then falls back to three readings by the system's recogniser, which is still in the code.

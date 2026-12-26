@@ -8,3 +8,4 @@ xcuserdata/
 TestData/private/
 # Training writes here; the model the app ships is App/PlateTrail/PlateDetector.mlmodel.
 /Models/
+__pycache__/

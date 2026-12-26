@@ -1,6 +1,6 @@
 # Appendix: data and test sets
 
-*Revision 2 · 2026-12-19*
+*Revision 3 · 2026-12-26*
 
 No picture, video or plate number is in this repository. Everything below is fetched to `TestData/private/` (ignored by git) by the scripts named, or was sorted by eye on the machine where it was fetched.
 
@@ -22,6 +22,8 @@ No picture, video or plate number is in this repository. Everything below is fet
 | Size experiment | Photographs of plates, each replayed as a car coming closer | 22, later 71 | Early approaches. Retired: mostly head-on close-ups, easier than the road |
 | Road photographs | Plates on vehicles in unseen Open Images photographs, numbers read by eye | 112 North American, 513 other | Records right, wrong and missed, per recording mode |
 | False-find photographs | Unseen Open Images photographs | 2,065 with plates, 3,264 with no vehicle | What is marked or read that is not a plate |
+| Fresh clips | Eight more clips, fetched after the settings were chosen. For checking only: nothing may be tuned on them | 8 clips, 48 readable plates | Whether a gain is real |
+| Plate walls | Made-up plates drawn side by side, with cuts (`plate-bench wall-video`) | 2 films, 616 readable plates | Crowds, and pictures given to the wrong plate |
 | State photographs | Recent plates from Wikimedia Commons | 166 | State recognition |
 | Driving clips | Four-minute stretches of 4K driving videos under CC BY | 25 clips | Records checked one by one against their saved pictures |
 | Held-out clips | Eight of the 25, chosen before any training on clips | 8 clips, 62 readable plates | Verifier v3; confirming a rule chosen on the tuning clips |
@@ -33,7 +35,7 @@ No picture, video or plate number is in this repository. Everything below is fet
 
 ## Known weaknesses of the data
 
-- Nothing was filmed with the phone. All footage is wide-angle and compressed; the app uses the 2x lens.
+- Nothing on the answer sheets was filmed with the phone. All footage is wide-angle and compressed; the app uses the 2x lens. The app can now keep its own footage ([reproduce.md](reproduce.md)).
 - Clips come from a handful of cities (New York, Milwaukee, Denver, Kansas City, Los Angeles, Dallas among them), in daylight.
 - The road photographs were labelled by one reader, by eye, once.
 - Open Images labels dealers' and show plates as plates. About ten of the "plates" the verifier refuses on photographs are those.

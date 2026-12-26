@@ -78,10 +78,10 @@ public enum StoreError: Error, Equatable {
 @ModelActor
 public actor PlateStore {
     public static func container(at url: URL? = nil) throws -> ModelContainer {
-        let schema = Schema([Trip.self, Sighting.self])
+        let schema = Schema(versionedSchema: StoreSchemaV1.self)
         let configuration = url.map { ModelConfiguration(schema: schema, url: $0, cloudKitDatabase: .none) }
             ?? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        return try ModelContainer(for: schema, configurations: configuration)
+        return try ModelContainer(for: schema, migrationPlan: StoreMigrationPlan.self, configurations: configuration)
     }
 
     private func trip(_ id: UUID) throws -> Trip {
@@ -95,7 +95,7 @@ public actor PlateStore {
     public func startTrip(detector: String, at date: Date = .now) throws -> UUID {
         let trip = Trip(startedAt: date, detector: detector)
         modelContext.insert(trip)
-        try modelContext.save()
+        try save()
         return trip.id
     }
 
@@ -103,7 +103,7 @@ public actor PlateStore {
         let trip = try trip(id)
         guard trip.endedAt == nil else { throw StoreError.tripAlreadyEnded(id) }
         trip.endedAt = max(date, trip.startedAt)
-        try modelContext.save()
+        try save()
     }
 
     /// Ends trips left open by a crash or a kill. Each ends at its last sighting, or at its start if it has none.
@@ -113,8 +113,17 @@ public actor PlateStore {
         for trip in open {
             trip.endedAt = trip.sightings.map(\.lastSeenAt).max() ?? trip.startedAt
         }
-        if !open.isEmpty { try modelContext.save() }
+        if !open.isEmpty { try save() }
         return open.count
+    }
+
+    /// Saves, or takes back what could not be saved. Left in place, an entry a full phone refused would be found by the
+    /// next look for it, and saved, with every further try, once there is room again.
+    func save() throws {
+        do { try modelContext.save() } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     /// Records a confirmed plate. The first sighting keeps its time, place, confidence and picture for good.
@@ -125,7 +134,7 @@ public actor PlateStore {
         if let existing = trip.sightings.first(where: { $0.text == text }) {
             existing.count += 1
             existing.lastSeenAt = max(existing.lastSeenAt, date)
-            try modelContext.save()
+            try save()
             return .repeated(count: existing.count)
         }
         let sighting = Sighting(text: text, firstSeenAt: date, lastSeenAt: date, confidence: min(1, max(0, confidence)),
@@ -133,7 +142,7 @@ public actor PlateStore {
                                 horizontalAccuracy: coordinate?.horizontalAccuracy, image: image)
         modelContext.insert(sighting)
         sighting.trip = trip
-        try modelContext.save()
+        try save()
         return .added
     }
 
@@ -147,7 +156,7 @@ public actor PlateStore {
                                 horizontalAccuracy: coordinate?.horizontalAccuracy, image: image)
         modelContext.insert(sighting)
         sighting.trip = trip
-        try modelContext.save()
+        try save()
         return sighting.id
     }
 
@@ -157,14 +166,16 @@ public actor PlateStore {
         let sighting = try sighting(id)
         guard sighting.text.isEmpty else { return }
         sighting.moreImages = images.isEmpty ? nil : try PropertyListEncoder().encode(images)
-        try modelContext.save()
+        try save()
     }
 
-    /// Every picture kept of a sighting: the one shown, then the others.
+    /// Every picture kept of a sighting: the one shown, then the others. The one shown is usually among the others too;
+    /// it is given once, or one good picture would pass for two that agree.
     public func pictures(of id: UUID) throws -> [Data] {
         let sighting = try sighting(id)
         let more = try sighting.moreImages.map { try PropertyListDecoder().decode([Data].self, from: $0) } ?? []
-        return (sighting.image.map { [$0] } ?? []) + more
+        guard let shown = sighting.image else { return more }
+        return [shown] + more.filter { $0 != shown }
     }
 
     /// The pictures of a trip not read yet, oldest first, each with every picture kept of it.
@@ -188,7 +199,7 @@ public actor PlateStore {
         into.lastSeenAt = max(into.lastSeenAt, picture.lastSeenAt)
         into.moreImages = kept.count > 1 ? try PropertyListEncoder().encode(Array(kept.dropFirst().prefix(8))) : nil
         modelContext.delete(picture)
-        try modelContext.save()
+        try save()
     }
 
     private func sighting(_ id: UUID) throws -> Sighting {
@@ -212,13 +223,13 @@ public actor PlateStore {
             existing.lastSeenAt = max(existing.lastSeenAt, picture.lastSeenAt)
             let outcome = RecordOutcome.merged(into: existing.id, count: existing.count)
             modelContext.delete(picture)
-            try modelContext.save()
+            try save()
             return outcome
         }
         picture.text = text
         picture.confidence = min(1, max(0, confidence))
         picture.moreImages = nil
-        try modelContext.save()
+        try save()
         return .resolved
     }
 
@@ -229,7 +240,7 @@ public actor PlateStore {
         descriptor.fetchLimit = 1
         guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
         sighting.image = image
-        try modelContext.save()
+        try save()
     }
 
     /// Folds a number that turned out to be a piece of another (a plate seen half hidden, then whole) into the whole one.
@@ -248,7 +259,7 @@ public actor PlateStore {
         }
         full.lastSeenAt = max(full.lastSeenAt, part.lastSeenAt)
         modelContext.delete(part)
-        try modelContext.save()
+        try save()
         return true
     }
 
@@ -273,12 +284,12 @@ public actor PlateStore {
             existing.lastSeenAt = max(existing.lastSeenAt, sighting.lastSeenAt)
             let outcome = RecordOutcome.merged(into: existing.id, count: existing.count)
             modelContext.delete(sighting)
-            try modelContext.save()
+            try save()
             return outcome
         }
         sighting.text = text
         sighting.enteredByHand = true
-        try modelContext.save()
+        try save()
         return .resolved
     }
 
@@ -323,7 +334,7 @@ public actor PlateStore {
     public func setState(_ state: String, forPlate text: String, in tripID: UUID) throws -> Bool {
         guard let sighting = try trip(tripID).sightings.first(where: { $0.text == text && !text.isEmpty }) else { return false }
         sighting.state = state
-        try modelContext.save()
+        try save()
         return true
     }
 
@@ -332,7 +343,7 @@ public actor PlateStore {
         descriptor.fetchLimit = 1
         guard let sighting = try modelContext.fetch(descriptor).first else { throw StoreError.noSuchSighting(id) }
         modelContext.delete(sighting)
-        try modelContext.save()
+        try save()
     }
 
     /// Pictures in a trip that still have no number, oldest first.
@@ -365,12 +376,12 @@ public actor PlateStore {
 
     public func deleteTrip(_ id: UUID) throws {
         modelContext.delete(try trip(id))
-        try modelContext.save()
+        try save()
     }
 
     public func deleteEverything() throws {
         for trip in try modelContext.fetch(FetchDescriptor<Trip>()) { modelContext.delete(trip) }
-        try modelContext.save()
+        try save()
     }
 
     static func coordinate(_ sighting: Sighting) -> Coordinate? {

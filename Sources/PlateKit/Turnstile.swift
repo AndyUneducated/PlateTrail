@@ -53,4 +53,8 @@ actor Turnstile {
     /// For the small models run on cut-outs (the verifier, and the state and character models the bench tries):
     /// any of them, called for several plates at once, could stop the app the way the verifier did.
     static let cutOutModels = Turnstile()
+
+    /// For text recognition outside the frame loop (a departed plate's pictures, the name of its state): one at a time,
+    /// so that however many plates have just left, the frames find threads free.
+    static let offLoopText = Turnstile()
 }

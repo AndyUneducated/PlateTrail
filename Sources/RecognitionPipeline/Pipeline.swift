@@ -40,15 +40,17 @@ where Votes.Reading == Recognizer.Content {
     private var votes: [TrackID: Votes] = [:]
     private var settled: [TrackID: Votes.Result] = [:]
     private var seenKeys: Set<Key> = []
-    /// Consecutive failed reads per track, and the frame count before the next attempt.
-    private var misses: [TrackID: (count: Int, wait: Int)] = [:]
+    /// Consecutive failed reads per track, and when the next attempt is due.
+    private var misses: [TrackID: (count: Int, until: TimeInterval)] = [:]
     /// At most this many unsettled regions are read per frame, largest first, to bound the work. They are read at the same time.
     public var maximumReadsPerFrame = 8
     /// A near miss (it passed for what we are looking for, and this frame's reading did not count) makes a region
     /// wait like any other failure. On by default: on driving footage, looking again at once recorded a third more
     /// plates and six wrong ones where there had been none. The regions that near-miss most are the ones misread.
     public var waitsAfterNearMisses = true
-    /// The longest a region that keeps failing is left alone, in frames. The wait doubles with each failure up to this.
+    /// The longest a region that keeps failing is left alone, in tenths of a second. The wait doubles with each failure up
+    /// to this. (In frames until 2026-12-25: half a second on a quick phone and two on a hot one. A tenth is one frame at
+    /// the ten a second the settings were measured at.)
     public var maximumWait = 15
     /// The frame in which each track was last read, so that turns can be taken.
     private var lastLook: [TrackID: Int] = [:]
@@ -143,12 +145,10 @@ where Votes.Reading == Recognizer.Content {
         // we are looking for: it is tried less and less often, so reading effort goes to the regions that pay off.
         var due: [Track] = []
         for track in ordered where settled[track.id] == nil {
-            let backoff = misses[track.id] ?? (0, 0)
-            if backoff.wait > 0 {
-                misses[track.id] = (backoff.count, backoff.wait - 1)
-            } else {
-                due.append(track)
-            }
+            // Half a frame's grace: a frame that comes a hair early is still the frame that was waited for.
+            if let miss = misses[track.id], frame.time < miss.until - 0.05 { continue }
+            // One still too small to read must not take a turn from one that can be read.
+            if recognizer.isReadable(Region(quad: track.quad, confidence: track.confidence), in: frame) { due.append(track) }
         }
         // When more are due than one frame can read, the ones that have waited longest go first, and among those the
         // largest. Largest first alone would read the same few every frame and never reach the rest.
@@ -199,8 +199,10 @@ where Votes.Reading == Recognizer.Content {
                     misses[track.id] = nil
                     looks[track.id, default: (0, 0)].poor += 1
                 case .nearly, .nothing:
+                    if case .nearly = attempted { looks[track.id, default: (0, 0)].poor += 1 }
                     let count = (misses[track.id]?.count ?? 0) + 1
-                    misses[track.id] = (count, min(maximumWait, (1 << min(count, 4)) - 1))
+                    // The next frame is always one frame away, so a wait of n tenths ends n + 1 tenths from now.
+                    misses[track.id] = (count, frame.time + Double(min(maximumWait, (1 << min(count, 4)) - 1) + 1) * 0.1)
                 }
             }
             votes[track.id] = aggregate

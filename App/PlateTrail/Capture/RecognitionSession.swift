@@ -56,6 +56,8 @@ private struct Watch {
     var pictureID: UUID?
     /// Without a verifier: whether one quick look found plate-like text. Nil until checked.
     var looksLikeAPlate: Bool?
+    /// After a picture could not be saved: not tried again before this moment, in the frames' time.
+    var retryAt: TimeInterval = 0
     var firstSeen: TimeInterval { snapshots.firstSeen }
 }
 
@@ -82,10 +84,13 @@ final class RecognitionSession {
     /// The verifier and the plate reader, kept for reading pictures and deciding which regions go into the list as pictures.
     @ObservationIgnored private var verifier: PlateKit.PlateVerifier?
     @ObservationIgnored private var plateReader: PlateKit.PlateNumberReader?
-    @ObservationIgnored private let pictureRules = PictureRules.standard
     /// The trip's debug log, when debug logs are on.
     @ObservationIgnored private var tripLog: TripLog?
     @ObservationIgnored private var readingConfig: PlateConfig = .forModel
+    /// What is done with each plate from frame to frame: the same code the test bench runs.
+    private var following: PlateFollowing { PlateFollowing(config: readingConfig, reader: plateReader, verifier: verifier) }
+    /// Everything the mode in use decides; the bench runs from the same (`SessionProfile`).
+    @ObservationIgnored private var profile: SessionProfile = .steady
     private(set) var startedAt: Date?
     private(set) var frameSize = CGSize(width: 16, height: 9)
     /// Set only when frames come from a file; the camera has its own preview layer.
@@ -95,6 +100,10 @@ final class RecognitionSession {
     /// The trained plate detector could not be loaded and the basic rectangle detector is standing in for it.
     /// Far fewer plates are found that way, so the screen says so instead of leaving a quiet trip unexplained.
     private(set) var basicDetection = false
+    /// The last things to be saved could not be: the phone is probably full. Shown, because the list looks normal.
+    private(set) var storeFailing = false
+    /// The camera was taken away (a call, another app, the phone locked): the trip goes on, but nothing is seen.
+    private(set) var cameraPaused = false
     private(set) var tooDark = false
     private(set) var lensSmudged = false
     private(set) var detectorName = ""
@@ -112,6 +121,8 @@ final class RecognitionSession {
     @ObservationIgnored private var smoothedFrameSeconds = 0.0
 
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// The last trip being closed. The next one starts only when that is done: both use the state below.
+    @ObservationIgnored private var ending: Task<Void, Never>?
     @ObservationIgnored private var tripID: UUID?
     /// Tracks whose plate has already been counted in the store, so a plate met again is counted once per meeting.
     @ObservationIgnored private var counted: Set<TrackID> = []
@@ -122,7 +133,8 @@ final class RecognitionSession {
     /// When each settled plate was last read again, to check it is still that plate (`PictureIdentity.slid`).
     @ObservationIgnored private var settledLooks: [TrackID: TimeInterval] = [:]
     /// Pictures of this trip not read yet, by the number they read as surely (`PictureMerging`), to join the next one of them.
-    @ObservationIgnored private var unread: [String: (id: UUID, trip: UUID, pictures: [CGImage], mergeable: Bool)] = [:]
+    /// Only which entry it is: the pictures themselves are in the store, so a long drive does not fill the memory.
+    @ObservationIgnored private var unread: [String: (id: UUID, trip: UUID, mergeable: Bool)] = [:]
     /// Plates whose pictures are still being read after they left, this trip's or the one just ended, and that trip.
     private(set) var pendingReads = 0
     private(set) var readingTrip: UUID?
@@ -157,14 +169,23 @@ final class RecognitionSession {
     func start() {
         guard !isActive else { return }
         state = .starting
+        let ending = self.ending
+        task = Task {
+            await ending?.value
+            guard !Task.isCancelled else { return }
+            clear()
+            await run()
+        }
+    }
+
+    /// Everything a trip starts without.
+    private func clear() {
         overlays = []; flights = []; recent = []; plateCount = 0; pictureCount = 0; metBefore = []; watches = [:]; partials.reset(); stateSearch = [:]; smoothers = [:]; shownProgress = [:]; performance = Performance(); lastFrameInstant = nil; smoothedFrameSeconds = 0
-        counted = []; settledLooks = [:]; unread = [:]; stateTries = [:]; thermalThrottled = false; basicDetection = false; tooDark = false; lensSmudged = false
-        task = Task { await run() }
+        counted = []; settledLooks = [:]; unread = [:]; stateTries = [:]; thermalThrottled = false; basicDetection = false; tooDark = false; lensSmudged = false; storeFailing = false; cameraPaused = false
     }
 
     func stop() {
         task?.cancel()
-        task = nil
         if state != .idle, case .failed = state {} else { state = .idle }
         tearDown()
     }
@@ -174,19 +195,23 @@ final class RecognitionSession {
 
     /// Everything that ends with a trip, however it ended.
     private func tearDown() {
-        camera?.stop()
-        camera = nil
-        cameraSession = nil
-        location.stop()
-        UIApplication.shared.isIdleTimerDisabled = false
+        release()
+        let running = task, earlier = ending
+        task = nil
         let trip = tripID
         tripID = nil
         overlays = []
-        stateSearch = [:]
-        // Plates still being watched when the trip ends get the same treatment as ones that drove away.
-        let unfinished = Array(watches.values)
-        watches = [:]
-        Task {
+        let closed = Task {
+            // The frame in hand is finished first: it may still put a plate among the watched ones.
+            await running?.value
+            await earlier?.value
+            // A trip ended while it was still starting may have opened the camera since.
+            release()
+            overlays = []
+            stateSearch = [:]
+            // Plates still being watched when the trip ends get the same treatment as ones that drove away.
+            let unfinished = Array(watches.values)
+            watches = [:]
             guard let trip else { return }
             // The last plates' pictures are read after the trip ends. Leaving the app at once would stop that: iOS gives
             // an app a little time in the background to finish such work, asked for here and handed back when done.
@@ -195,9 +220,46 @@ final class RecognitionSession {
             for watch in unfinished { await finish(watch, trip: trip) }
             try? await store.endTrip(trip)
             onTripChanged?()
-            await stillReads?.value
-            onTripChanged?()
-            background.end()
+            let reading = stillReads, log = tripLog
+            tripLog = nil
+            Task {
+                await reading?.value
+                log?.finish()
+                onTripChanged?()
+                background.end()
+            }
+        }
+        ending = closed
+    }
+
+    /// Lets go of the camera and the location.
+    private func release() {
+        camera?.stop()
+        camera = nil
+        cameraSession = nil
+        location.stop()
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// The app has gone to the background: what the log holds in memory is written, in case iOS ends the app there.
+    func enteredBackground() {
+        tripLog?.flush()
+    }
+
+    /// Runs one write to the store. A failure is not fatal (the next plate may be saved), but it is not kept quiet either.
+    private func saved<T: Sendable>(_ write: () async throws -> T) async -> T? {
+        do {
+            let value = try await write()
+            storeFailing = false
+            return value
+        } catch let error as StoreError {
+            // The trip has ended, or the entry has gone: nothing is wrong with the store.
+            tripLog?.event(seconds: 0, kind: "not saved", track: 0, text: "", detail: String(describing: error))
+            return nil
+        } catch {
+            storeFailing = true
+            tripLog?.event(seconds: 0, kind: "not saved", track: 0, text: "", detail: String(describing: error))
+            return nil
         }
     }
 
@@ -208,9 +270,6 @@ final class RecognitionSession {
     func removeFlight(_ id: UUID) {
         flights.removeAll { $0.id == id }
     }
-
-    /// How many plates are read in one frame when the phone is not hot.
-    private static let readsPerFrame = 8
 
     private func run() async {
         do {
@@ -229,6 +288,14 @@ final class RecognitionSession {
                 case .wide2x: try camera.configure(telephoto: false, zoom: 2, shortExposure: settings.shortExposure)
                 case .telephoto: try camera.configure(telephoto: true, zoom: 1, shortExposure: settings.shortExposure)
                 }
+                camera.onPause = { [weak self] reason in
+                    Task { @MainActor in
+                        guard let self, self.isActive else { return }
+                        self.cameraPaused = reason != nil
+                        self.tripLog?.event(seconds: self.startedAt.map { Date.now.timeIntervalSince($0) } ?? 0,
+                                            kind: reason == nil ? "camera back" : "camera paused", track: 0, text: "", detail: reason ?? "")
+                    }
+                }
                 self.camera = camera
                 cameraSession = AVCaptureSessionBox(camera.session)
                 source = camera
@@ -237,18 +304,21 @@ final class RecognitionSession {
 
             let mode = settings.mode
             self.mode = mode
-            let (detector, found, plain, effort) = await Self.makeDetector(relaxed: mode == .most)
+            let (detector, found, plain, effort) = await Self.makeDetector(mode.profile)
             // The name says whether the second look is at work; it is shown with the performance figures and kept with the trip.
             let verifier = found == RectangleRegionDetector.identifier ? nil : await Self.makeVerifier()
             let reader = found == RectangleRegionDetector.identifier ? nil : await Self.makeReader()
             // "Most plates" lets the plate reader lead when the app has it; without it, the older quick way of reading.
             let led = mode == .most && reader != nil
+            var profile = mode.profile
             // Without the plate reader every reading is the system's own, read three times: nothing is left to endorse.
             let config: PlateConfig = {
-                var config = led ? PlateConfig.forModelLed : plain
+                var config = led ? profile.reading : plain
                 if reader == nil { config.secondReader = nil; config.minimumEndorsedReadings = nil; config.unendorsedReadings = nil; config.agreeingReadings = nil; config.doubtfulEndorsedReadings = nil }
                 return config
             }()
+            profile.reading = config
+            self.profile = profile
             let name = (verifier == nil ? found : found + "+verifier") + (reader != nil && config.secondReader != nil ? "+reader" : "")
             self.verifier = verifier
             self.plateReader = reader
@@ -273,13 +343,16 @@ final class RecognitionSession {
                 return
             }
             tripID = trip
-            let readsPerFrame = config.maximumReadsPerFrame ?? Self.readsPerFrame
+            if settings.keepsFootage { camera?.recorder = FootageRecorder(folder: TripLog.folder(for: trip)) }
+            let readsPerFrame = config.maximumReadsPerFrame ?? profile.readsPerFrame
             await pipeline.setMaximumReadsPerFrame(readsPerFrame)
             var coolPolicy = HeatPolicy.normal
             coolPolicy.readsPerFrame = readsPerFrame
             var policy = coolPolicy
             pipelineForget = { [pipeline] key in await pipeline.forget(key) }
             pipelineRestart = { [pipeline] id in await pipeline.restart(id) }
+            // Stopped during the last wait: the screen must not come back to life. The trip is closed on the way out.
+            try Task.checkCancellation()
             startedAt = .now
             if !ProcessInfo.processInfo.arguments.contains("-noLocation") { location.start() }
             UIApplication.shared.isIdleTimerDisabled = true
@@ -431,13 +504,14 @@ final class RecognitionSession {
                 }
                 next.append(OverlayItem(id: id, quad: smooth(id, quad), phase: .recorded))
                 if let watch = watches.removeValue(forKey: id), let picture = watch.pictureID {
-                    if watch.snapshots.agreement(with: plate.text) == .differs {
+                    if following.listedPicture(of: watch.snapshots, for: plate.text) == .isAnotherPlate {
                         // The picture is of another plate than the one now read: it stays an entry of its own.
                         tripLog?.event(seconds: frame.time, kind: "picture kept apart", track: id.rawValue, text: plate.text,
                                        detail: "pictures read " + watch.snapshots.sureReadings.map(\.text).joined(separator: " / "))
                         await finish(watch, trip: trip)
                         if counted.insert(id).inserted {
-                            _ = try? await store.record(text: plate.text, confidence: plate.confidence, image: nil, coordinate: location.coordinate, in: trip)
+                            let coordinate = location.coordinate
+                            _ = await saved { try await store.record(text: plate.text, confidence: plate.confidence, image: nil, coordinate: coordinate, in: trip) }
                         }
                     } else {
                         // Watched as a new plate, it turned out to be one already in the trip: its picture joins that entry.
@@ -446,7 +520,8 @@ final class RecognitionSession {
                     }
                 } else if counted.insert(id).inserted {
                     // The same plate met again later in the trip: one more sighting, and a later "last seen".
-                    _ = try? await store.record(text: plate.text, confidence: plate.confidence, image: nil, coordinate: location.coordinate, in: trip)
+                    let coordinate = location.coordinate
+                    _ = await saved { try await store.record(text: plate.text, confidence: plate.confidence, image: nil, coordinate: coordinate, in: trip) }
                 }
                 lookForState(id, text: plate.text, quad: quad, frame: frame, trip: trip)
             case let .confirmed(id, quad, confirmed):
@@ -462,7 +537,7 @@ final class RecognitionSession {
                 case let .completes(found): pieces = found
                 }
                 var watched = watches[id]
-                if let watch = watched, watch.pictureID != nil, watch.snapshots.agreement(with: plate.text) == .differs {
+                if let watch = watched, watch.pictureID != nil, following.listedPicture(of: watch.snapshots, for: plate.text) == .isAnotherPlate {
                     // The region slid onto another plate after its picture went into the list (plates side by side, a cut
                     // in a video): the picture stays an entry of its own, read as the plate leaves, and the number is new.
                     tripLog?.event(seconds: frame.time, kind: "picture kept apart", track: id.rawValue, text: plate.text,
@@ -474,7 +549,7 @@ final class RecognitionSession {
                     // Already in the list as a picture: the picture becomes its number, quietly. When that picture cannot
                     // be shown to be this plate, it gives way to the view the number was read from.
                     await resolve(picture, text: plate.text, confidence: plate.confidence, trip: trip)
-                    if watch.snapshots.listedAgreement(with: plate.text) != .agrees,
+                    if following.listedPicture(of: watch.snapshots, for: plate.text) == .givesWay,
                        let image = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160).flatMap(Self.jpeg) {
                         try? await store.replaceImage(of: picture, with: image)
                         onTripChanged?()
@@ -484,8 +559,8 @@ final class RecognitionSession {
                                                   watch.snapshots.listedAgreement(with: plate.text).rawValue))
                 } else {
                     let image = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160).flatMap(Self.jpeg)
-                    let outcome = try? await store.record(text: plate.text, confidence: plate.confidence, image: image,
-                                                          coordinate: location.coordinate, in: trip)
+                    let coordinate = location.coordinate
+                    let outcome = await saved { try await store.record(text: plate.text, confidence: plate.confidence, image: image, coordinate: coordinate, in: trip) }
                     if outcome == nil {
                         // The store could not save it. Let the plate be confirmed again rather than shown as recorded and lost.
                         await pipelineForget?(confirmed.text)
@@ -497,7 +572,7 @@ final class RecognitionSession {
                         tripLog?.event(seconds: frame.time, kind: "picture joined", track: 0, text: plate.text, detail: "number read later")
                         await resolve(waiting.id, text: plate.text, confidence: plate.confidence, trip: trip)
                     }
-                    if outcome == .added {
+                    if outcome == .added, trip == tripID {
                         plateCount += 1
                         if let earlier = try? await store.otherTrips(with: plate.text, excluding: trip), !earlier.isEmpty { metBefore.insert(plate.text) }
                         push(.text(plate.text))
@@ -518,23 +593,22 @@ final class RecognitionSession {
                 if let watch = watches.removeValue(forKey: id) { await finish(watch, trip: trip) }
             }
         }
-        overlays = next
+        // Ended while this frame was in hand: the screen has moved on.
+        if trip == tripID { overlays = next }
     }
 
     /// Reads a settled plate's region again when it is due; if it is now surely another plate, the track starts over.
     private func slid(_ id: TrackID, quad: Quad, from text: String, frame: Frame) async -> Bool {
-        guard let plateReader, !thermalThrottled else { return false }
-        if let last = settledLooks[id], frame.time - last < PictureIdentity.lookInterval { return false }
-        settledLooks[id] = frame.time
-        guard let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160) else { return false }
-        let reading = (try? await plateReader.read(crop)) ?? nil
-        guard PictureIdentity.slid(reading, from: text, config: readingConfig) else { return false }
-        tripLog?.event(seconds: frame.time, kind: "track slid", track: id.rawValue, text: reading?.text ?? "", detail: "was " + text)
+        guard !thermalThrottled else { return false }
+        var lastLook = settledLooks[id]
+        let reading = await following.slid(quad, in: frame, from: text, lastLook: &lastLook)
+        settledLooks[id] = lastLook
+        guard let reading else { return false }
+        tripLog?.event(seconds: frame.time, kind: "track slid", track: id.rawValue, text: reading, detail: "was " + text)
         await pipelineRestart?(id)
         counted.remove(id)
         stateSearch[id] = nil
         stateTries[id] = nil
-        settledLooks[id] = nil
         shownProgress[id] = 0
         return true
     }
@@ -570,7 +644,9 @@ final class RecognitionSession {
             search.votes[state.code, default: 0] += 1
             // Two looks agreeing, and no other state ever named: that is the state.
             if search.votes[state.code] == 2, search.votes.count == 1 {
+                stateSearch[id] = search
                 _ = try? await store.setState(state.code, forPlate: search.text, in: trip)
+                return
             }
         }
         stateSearch[id] = search
@@ -594,6 +670,9 @@ final class RecognitionSession {
 
     // MARK: Plates that are not confirmed yet
 
+    /// Departed plates whose pictures may wait to be read, each holding a few pictures in memory.
+    private static let maximumPendingReads = 40
+
     /// Seconds a plate may stay unconfirmed before it is saved as a picture, when there is no verifier to say sooner.
     private static let patience = 2.0
 
@@ -602,38 +681,12 @@ final class RecognitionSession {
     private func watch(_ id: TrackID, quad: Quad, shown: Quad, frame: Frame, trip: UUID) async {
         var watch = watches[id] ?? Watch(snapshots: PlateSnapshots(firstSeen: frame.time), lastQuad: shown)
         watch.lastQuad = shown
-        _ = watch.snapshots.see(quad, in: frame, rules: pictureRules, config: readingConfig)
-        // Every kept picture is read once. A region counts as a plate when the verifier says so and the plate reader makes
-        // out plate-like text on one of its pictures: the verifier alone lets guardrails and signs through (see
-        // `PictureRules.minimumTextLength`). And a picture read surely as another plate than the earlier ones means the
-        // region has slid onto a neighbour: what was followed until now is finished as if it had left (see `PictureIdentity`).
-        // Between kept pictures the plate is read again every `PictureIdentity.lookInterval`, since a neighbour of the
-        // same size is never kept as a picture.
-        if let plateReader, !thermalThrottled {
-            var fresh: PlateSnapshots?
-            if let picture = watch.snapshots.pictureForTextCheck(pictureRules) {
-                let reading = (try? await plateReader.read(picture)) ?? nil
-                if watch.snapshots.noteText(reading, at: frame.time, rules: pictureRules, config: readingConfig) {
-                    fresh = watch.snapshots.splitOffNewest(at: frame.time, rules: pictureRules)
-                }
-            } else if watch.snapshots.lookDue(at: frame.time), let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160) {
-                let reading = (try? await plateReader.read(crop)) ?? nil
-                if watch.snapshots.noteLook(reading, at: frame.time, config: readingConfig) {
-                    let identity = reading.flatMap { USPlateValidator.normalize($0.text, config: readingConfig) } ?? ""
-                    fresh = PlateSnapshots.starting(at: frame.time, identity: identity)
-                }
-            }
-            if let fresh {
-                tripLog?.event(seconds: frame.time, kind: "track split", track: id.rawValue, text: fresh.identity ?? "",
-                               detail: "was " + (watch.snapshots.identity ?? "?"))
-                await pipelineRestart?(id)
-                await finish(watch, trip: trip)
-                watch = Watch(snapshots: fresh, lastQuad: shown)
-            }
-        }
-        if let verifier, watch.pictureID == nil, watch.snapshots.shouldAsk(pictureRules), !thermalThrottled,
-           let look = PlateKit.PlateVerifier.cutOut(quad, from: frame.pixelBuffer), let confidence = try? await verifier.plateConfidence(look) {
-            watch.snapshots.noteVerifier(confidence, at: frame.time, rules: pictureRules, textNeeded: plateReader != nil)
+        if let fresh = await following.see(quad, in: frame, shots: &watch.snapshots, thrifty: thermalThrottled, listed: watch.pictureID != nil) {
+            tripLog?.event(seconds: frame.time, kind: "track split", track: id.rawValue, text: fresh.identity ?? "",
+                           detail: "was " + (watch.snapshots.identity ?? "?"))
+            await pipelineRestart?(id)
+            await finish(watch, trip: trip)
+            watch = Watch(snapshots: fresh, lastQuad: shown)
         }
         watches[id] = watch
         guard watch.pictureID == nil, !watch.snapshots.pictures.isEmpty else { return }
@@ -646,7 +699,7 @@ final class RecognitionSession {
 
     /// Puts the plate into the list as a picture.
     private func collect(_ id: TrackID, trip: UUID, at time: TimeInterval) async {
-        guard var watch = watches[id], watch.pictureID == nil, let best = watch.snapshots.listed ?? watch.snapshots.pictures.last.map({ ($0.image, $0.reading) }) else { return }
+        guard var watch = watches[id], watch.pictureID == nil, time >= watch.retryAt, let best = watch.snapshots.listed ?? watch.snapshots.pictures.last.map({ ($0.image, $0.reading) }) else { return }
         if verifier == nil {
             // Without the verifier, a picture is kept only when something plate-like can be made out on it.
             if watch.looksLikeAPlate == nil {
@@ -655,9 +708,15 @@ final class RecognitionSession {
             }
             guard watch.looksLikeAPlate == true else { return }
         }
-        guard let data = Self.jpeg(best.image), let picture = try? await store.addPicture(data, coordinate: location.coordinate, in: trip) else { return }
+        let coordinate = location.coordinate
+        guard let data = Self.jpeg(best.image), let picture = await saved({ try await store.addPicture(data, coordinate: coordinate, in: trip) }) else {
+            watches[id]?.retryAt = time + 2
+            return
+        }
         watch.pictureID = picture
         watches[id] = watch
+        // Ended while this frame was in hand: the picture is kept and read with the rest, and the screen has moved on.
+        guard trip == tripID else { return }
         tripLog?.event(seconds: time, kind: "picture", track: id.rawValue, text: "", detail: String(format: "verifier %.2f, %.1f s after first seen",
                                                                                                     watch.snapshots.plateConfidence ?? 0, time - watch.firstSeen))
         pictureCount += 1
@@ -690,13 +749,21 @@ final class RecognitionSession {
         // wants two pictures and one agreement; "As many as possible" one picture, and agreement only for a doubtful number.
         var other: OtherPlateReader?
         if let plateReader { other = { crop in try await plateReader.read(crop) } }
-        let reader = StillPlateReader(config: config, minimumAgreeing: mode.agreeingPictures, plateReader: other,
-                                      minimumEndorsed: mode == .most ? 0 : 1, doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+        let reader = profile.pictureReader(other)
         let log = tripLog, track = watch.snapshots.firstSeen
         let readings = watch.snapshots.pictures.map(\.reading)
         let snapshots = watch.snapshots
         let key = PictureMerging.key(watch.snapshots.pictures.compactMap(\.reading))
         let recordedKey = PictureMerging.recordedKey(watch.snapshots.pictures.compactMap(\.reading))
+        // Far behind (a crowd of plates on a hot phone): this one's pictures are only kept. "Read again" on the trip reads them.
+        guard pendingReads < Self.maximumPendingReads else {
+            _ = await saved { try await store.keepPictures(pictures.compactMap(Self.jpeg), for: picture) }
+            tripLog?.event(seconds: watch.snapshots.firstSeen, kind: "picture unread", track: 0, text: "", detail: "\(pendingReads) waiting, left for later")
+            return
+        }
+        // Every picture is kept, and at once: reading may be a while in coming, and iOS may end the app before it does.
+        // One not read now can be read again later (Read again, on the trip).
+        let keeping = Task { _ = await saved { try await store.keepPictures(pictures.compactMap(Self.jpeg), for: picture) } }
         pendingReads += 1
         readingTrip = trip
         // Off the frame loop: reading old pictures must never slow down the live picture.
@@ -705,8 +772,7 @@ final class RecognitionSession {
             await earlier?.value
             defer { self?.pendingReads -= 1 }
             guard let self else { return }
-            // Every picture is kept, so that a picture not read now can be read again later (Read again, on the trip).
-            try? await store.keepPictures(pictures.compactMap(Self.jpeg), for: picture)
+            await keeping.value
             if let result = try? await reader.read(pictures) {
                 log?.event(seconds: track, kind: "picture read", track: 0, text: result.text, detail: "\(result.agreeing) of \(pictures.count) pictures")
                 // The list shows a picture that reads as the number, when the one it showed cannot be shown to.
@@ -717,32 +783,34 @@ final class RecognitionSession {
                 return
             }
             let seen = readings.map { $0.map { String(format: "%@ %.2f", $0.text, $0.confidence) } ?? "-" }.joined(separator: " / ")
-            await settleUnread(picture, pictures: pictures, key: key, recordedKey: recordedKey, reader: reader, trip: trip, log: log, track: track, seen: seen)
+            await settleUnread(picture, key: key, recordedKey: recordedKey, reader: reader, trip: trip, log: log, track: track, seen: seen)
         }
     }
 
     /// A picture whose pictures did not settle a number on their own. When they read surely as a plate already in the trip,
     /// it joins that plate (`PictureMerging.recordedKey`); when another picture not read read the same, the two are read
     /// together, and become one entry if that still settles nothing (`PictureMerging.key`).
-    private func settleUnread(_ picture: UUID, pictures: [CGImage], key: String?, recordedKey: String?, reader: StillPlateReader, trip: UUID,
+    private func settleUnread(_ picture: UUID, key: String?, recordedKey: String?, reader: StillPlateReader, trip: UUID,
                               log: TripLog?, track: TimeInterval, seen: String) async {
+        let count = seen.components(separatedBy: " / ").count
         if let recordedKey, (try? await store.hasPlate(recordedKey, in: trip)) == true {
-            log?.event(seconds: track, kind: "picture joined", track: 0, text: recordedKey, detail: "\(pictures.count) pictures: " + seen)
+            log?.event(seconds: track, kind: "picture joined", track: 0, text: recordedKey, detail: "\(count) pictures: " + seen)
             await resolve(picture, text: recordedKey, confidence: 0, trip: trip)
             return
         }
         guard let name = recordedKey else {
-            log?.event(seconds: track, kind: "picture unread", track: 0, text: "", detail: "\(pictures.count) pictures: " + seen)
+            log?.event(seconds: track, kind: "picture unread", track: 0, text: "", detail: "\(count) pictures: " + seen)
             return
         }
         guard let key, let other = unread[name], other.trip == trip, other.mergeable else {
             // Kept by the number it reads as, to join its plate if that is recorded later, and another picture of it.
-            if unread[name]?.trip != trip { unread[name] = (picture, trip, pictures, key != nil) }
-            log?.event(seconds: track, kind: "picture unread", track: 0, text: name, detail: "\(pictures.count) pictures: " + seen)
+            if unread[name]?.trip != trip { unread[name] = (picture, trip, key != nil) }
+            log?.event(seconds: track, kind: "picture unread", track: 0, text: name, detail: "\(count) pictures: " + seen)
             return
         }
-        let pooled = Array((other.pictures + pictures).suffix(8))
-        if let result = try? await reader.read(pooled) {
+        let stored = ((try? await store.pictures(of: other.id)) ?? []) + ((try? await store.pictures(of: picture)) ?? [])
+        let pooled = stored.compactMap(Self.image).suffix(8)
+        if let result = try? await reader.read(Array(pooled)) {
             log?.event(seconds: track, kind: "picture read", track: 0, text: result.text, detail: "with another picture of it, \(result.agreeing) of \(pooled.count)")
             unread[key] = nil
             await resolve(other.id, text: result.text, confidence: result.confidence, trip: trip)
@@ -750,8 +818,8 @@ final class RecognitionSession {
             return
         }
         guard (try? await store.mergePicture(picture, into: other.id)) != nil else { return }
-        unread[key] = (other.id, trip, pooled, true)
-        log?.event(seconds: track, kind: "picture merged", track: 0, text: key, detail: "\(pictures.count) pictures: " + seen)
+        unread[key] = (other.id, trip, true)
+        log?.event(seconds: track, kind: "picture merged", track: 0, text: key, detail: "\(count) pictures: " + seen)
         onTripChanged?()
         if trip == tripID {
             pictureCount = max(0, pictureCount - 1)
@@ -763,19 +831,21 @@ final class RecognitionSession {
     /// the mode chosen now; those that read surely as one number join that plate or each other (`PictureMerging`).
     /// Returns how many became plates. Pictures from before 0.9.1 kept one picture only.
     func readAgain(_ trip: UUID) async -> Int {
-        guard trip != tripID, rereading == nil else { return 0 }
+        // Not during a trip: both would ask the same readers at once, and the live picture comes first.
+        guard !isActive, rereading == nil else { return 0 }
         rereading = trip
         defer { rereading = nil }
         if plateReader == nil { plateReader = await Self.makeReader() }
         guard let plateReader, let entries = try? await store.unreadPictureSets(in: trip) else { return 0 }
         let mode = settings.mode
-        let config: PlateConfig = mode == .most ? .forModelLed : .forModel
+        let config = mode.profile.reading
         let other: OtherPlateReader = { crop in try await plateReader.read(crop) }
-        let reader = StillPlateReader(config: config, minimumAgreeing: mode.agreeingPictures, plateReader: other,
-                                      minimumEndorsed: mode == .most ? 0 : 1, doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+        let reader = mode.profile.pictureReader(other)
         var read = 0
         var named: [String: (id: UUID, pictures: [CGImage])] = [:]
         for entry in entries {
+            // A trip has started meanwhile: the rest can be read after it.
+            if isActive { break }
             let pictures = entry.pictures.compactMap(Self.image)
             guard !pictures.isEmpty else { continue }
             if let result = try? await reader.read(pictures) {
@@ -872,7 +942,7 @@ final class RecognitionSession {
 
     private static func makeVerifier() async -> PlateKit.PlateVerifier? {
         guard let url = Bundle.main.url(forResource: "PlateVerifier", withExtension: "mlmodelc") else { return nil }
-        guard let verifier = try? await PlateKit.PlateVerifier(modelURL: url, minimumPlateConfidence: 0.7) else { return nil }
+        guard let verifier = try? await PlateKit.PlateVerifier(modelURL: url, minimumPlateConfidence: SessionProfile.steady.verifierConfidence) else { return nil }
         // Tried once on a blank picture: a model that loads and then cannot run would stop every reading.
         guard let blank = CGContext(data: nil, width: 240, height: 160, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                     bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage(),
@@ -883,9 +953,9 @@ final class RecognitionSession {
     /// The trained plate detector when the app has one, searching the part of the picture where vehicles are.
     /// Without it, the system rectangle detector with its strict shape rules.
     /// Also returns how to make the search smaller when the phone is hot, when the detector can.
-    private static func makeDetector(relaxed: Bool) async -> (AnyRegionDetector, String, PlateConfig, (@Sendable (Int, Int) async -> Void)?) {
+    private static func makeDetector(_ profile: SessionProfile) async -> (AnyRegionDetector, String, PlateConfig, (@Sendable (Int, Int) async -> Void)?) {
         if let url = Bundle.main.url(forResource: "PlateDetector", withExtension: "mlmodelc"),
-           let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: 0.35) {
+           let model = try? await ModelRegionDetector(modelURL: url, minimumConfidence: profile.detectorConfidence) {
             // Vehicles are in the lower three quarters of the picture; the sky is not searched.
             // The whole search (a glance at everything, and a scan of a few tiles) runs on every other frame. On the
             // frames in between, the plates already known are still followed, which is one or two small looks.
@@ -896,11 +966,11 @@ final class RecognitionSession {
             // On the phone, in a street full of plates, following every one of them in between came to seven runs a
             // frame where the replays had said four. The four largest are the ones being read; following only those
             // in between records as many (65 of 134 for 64). Following only two loses eight.
-            let tiled = model.attentive(CGRect(x: 0, y: 0.2, width: 1, height: 0.78), runEvery: 2, runBudget: 5, followsBetween: true, maximumFollowedBetween: 4)
+            let tiled = profile.detector(model)
             // The model draws level boxes. Finding each plate's own corners inside its box lets a tilted plate be
             // flattened before it is read, and outlined as it really lies.
             let effort: @Sendable (Int, Int) async -> Void = { budget, followed in await tiled.setEffort(runBudget: budget, maximumFollowedBetween: followed) }
-            return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", relaxed ? .forModelRelaxed : .forModel, effort)
+            return (AnyRegionDetector(RectifyingRegionDetector(base: tiled)), ModelRegionDetector.identifier + "+corners", profile.name == "most" ? .forModelRelaxed : profile.reading, effort)
         }
         return (AnyRegionDetector(RectangleRegionDetector(config: .initial)), RectangleRegionDetector.identifier, .initial, nil)
     }

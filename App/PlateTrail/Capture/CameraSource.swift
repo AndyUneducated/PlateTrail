@@ -82,31 +82,66 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
         connection.videoRotationAngle = angle
     }
 
+    /// Touched only on `queue`.
     private var observers: [any NSObjectProtocol] = []
+    /// Told when the camera is taken away, with the reason, and with nil when it is back. Set before `frames()`.
+    var onPause: (@Sendable (String?) -> Void)?
+    /// Keeps the camera's frames as films, when asked to. Set before `frames()`.
+    var recorder: FootageRecorder?
+
+    private static func reason(_ note: Notification) -> String {
+        guard let value = (note.userInfo?[AVCaptureSessionInterruptionReasonKey] as? NSNumber)?.intValue,
+              let reason = AVCaptureSession.InterruptionReason(rawValue: value) else { return "unknown" }
+        return switch reason {
+        case .videoDeviceNotAvailableInBackground: "app in background"
+        case .audioDeviceInUseByAnotherClient: "sound in use elsewhere"
+        case .videoDeviceInUseByAnotherClient: "camera in use elsewhere"
+        case .videoDeviceNotAvailableWithMultipleForegroundApps: "several apps on screen"
+        case .videoDeviceNotAvailableDueToSystemPressure: "phone too hot or too busy"
+        default: "reason \(value)"
+        }
+    }
 
     func frames() -> AsyncThrowingStream<Frame, Error> {
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1)) { continuation in
             self.queue.async {
                 self.continuation = continuation
                 self.startTime = nil
+                // The camera can stop underneath the app: a media-services reset, or a call taking it over. When it can run
+                // again it is started again, so a trip does not sit there with a frozen picture.
+                self.observers = [AVCaptureSession.runtimeErrorNotification, AVCaptureSession.interruptionEndedNotification, AVCaptureSession.wasInterruptedNotification].map { name in
+                    NotificationCenter.default.addObserver(forName: name, object: self.session, queue: nil) { [weak self] note in
+                        guard let self else { return }
+                        if name == AVCaptureSession.wasInterruptedNotification { self.recorder?.pause(); self.onPause?(Self.reason(note)); return }
+                        self.restart()
+                    }
+                }
                 if !self.session.isRunning { self.session.startRunning() }
             }
             continuation.onTermination = { [weak self] _ in self?.stop() }
-            // The camera can stop underneath the app: a media-services reset, or a call taking it over. When it can run
-            // again it is started again, so a trip does not sit there with a frozen picture.
-            self.observers = [AVCaptureSession.runtimeErrorNotification, AVCaptureSession.interruptionEndedNotification].map { name in
-                NotificationCenter.default.addObserver(forName: name, object: self.session, queue: nil) { [weak self] _ in
-                    guard let self else { return }
-                    self.queue.async { if self.continuation != nil, !self.session.isRunning { self.session.startRunning() } }
-                }
+        }
+    }
+
+    /// Starts the camera again, and once more a few seconds later as long as it will not: until it runs, the trip says so.
+    private func restart() {
+        queue.async {
+            guard self.continuation != nil else { return }
+            if !self.session.isRunning { self.session.startRunning() }
+            if self.session.isRunning { self.recorder?.resume(); self.onPause?(nil); return }
+            self.recorder?.pause()
+            self.onPause?("camera stopped")
+            self.queue.asyncAfter(deadline: .now() + 3) { [weak self] in
+                guard let self, !self.session.isRunning, !self.session.isInterrupted else { return }
+                self.restart()
             }
         }
     }
 
     func stop() {
-        observers.forEach(NotificationCenter.default.removeObserver)
-        observers = []
         queue.async {
+            self.observers.forEach(NotificationCenter.default.removeObserver)
+            self.observers = []
+            self.recorder?.finish()
             self.continuation?.finish()
             self.continuation = nil
             if self.session.isRunning { self.session.stopRunning() }
@@ -117,6 +152,8 @@ nonisolated final class CameraSource: NSObject, FrameSource, AVCaptureVideoDataO
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         let stamp = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
         if startTime == nil { startTime = stamp }
-        continuation?.yield(Frame(pixelBuffer: buffer, time: (stamp - startTime!).seconds))
+        let time = (stamp - startTime!).seconds
+        continuation?.yield(Frame(pixelBuffer: buffer, time: time))
+        recorder?.add(buffer, at: time)
     }
 }

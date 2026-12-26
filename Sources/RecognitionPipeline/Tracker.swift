@@ -25,6 +25,9 @@ public struct RegionTracker: Sendable {
     public var minimumIoU: CGFloat
     /// ...or when their centres are closer than this many track-widths, which covers fast sideways motion.
     public var maximumCentreShift: CGFloat
+    /// ...provided the two are of a size: neither more than this many times as wide as the other. A plate that goes out
+    /// of sight for a frame is otherwise continued by whatever stands beside it.
+    public var maximumWidthRatio: CGFloat = 1.8
     /// A track that goes unmatched for this long is lost.
     public var patience: TimeInterval
 
@@ -45,10 +48,12 @@ public struct RegionTracker: Sendable {
             for (r, region) in regions.enumerated() {
                 let iou = track.quad.boundingBoxIoU(region.quad)
                 let a = track.quad.center, b = region.quad.center
+                let widths = (track.quad.boundingBox.width, region.quad.boundingBox.width)
+                let ratio = max(widths.0, widths.1) / max(min(widths.0, widths.1), 0.0001)
                 let shift = hypot(a.x - b.x, a.y - b.y) / max(track.quad.boundingBox.width, 0.0001)
                 if iou >= minimumIoU {
                     pairs.append((1 + iou, t, r))
-                } else if shift <= maximumCentreShift {
+                } else if shift <= maximumCentreShift, ratio <= maximumWidthRatio {
                     pairs.append((1 - shift / maximumCentreShift, t, r))
                 }
             }

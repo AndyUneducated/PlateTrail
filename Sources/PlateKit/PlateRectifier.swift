@@ -76,6 +76,7 @@ public struct PlateRectifier: Sendable {
 
 /// A detector whose regions hug each plate's four corners wherever those can be found.
 public struct RectifyingRegionDetector<Base: RegionDetector>: RegionDetector {
+    static var atOnce: Int { 3 }
     private let base: Base
     private let rectifier: PlateRectifier
 
@@ -91,14 +92,17 @@ public struct RectifyingRegionDetector<Base: RegionDetector>: RegionDetector {
         // The regions are independent, so their corners are looked for at the same time.
         let cornering = StallRecorder.enter("corners, all")
         defer { StallRecorder.leave("corners, all", cornering) }
+        // A few at a time: with a street full of plates every shared thread would otherwise be waiting on Vision at once,
+        // which is how the verifier once stopped the app (see `Turnstile`).
         return try await withThrowingTaskGroup(of: (Int, Region).self) { group in
+            var result = regions
             for (index, region) in regions.enumerated() {
+                if index >= Self.atOnce, let (done, better) = try await group.next() { result[done] = better }
                 group.addTask {
                     guard let quad = try await rectifier.corners(of: region, in: frame) else { return (index, region) }
                     return (index, Region(quad: quad, confidence: region.confidence))
                 }
             }
-            var result = regions
             for try await (index, region) in group { result[index] = region }
             return result
         }

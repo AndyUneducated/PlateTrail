@@ -22,12 +22,58 @@ private let here = Coordinate(latitude: 37.33, longitude: -122.01, horizontalAcc
 private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try PlateStore.container()) }
 
 @Suite struct PlateStorePictureTests {
+    /// Numbers are read from pictures when two agree: the picture shown must not be handed over twice.
+    @Test func theShownPictureIsNotGivenTwice() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "model-v1", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0)
+        let other = Data(jpeg.reversed())
+        try await store.keepPictures([jpeg, other], for: picture)
+        #expect(try await store.pictures(of: picture) == [jpeg, other])
+    }
+
+    @Test func anExportTakesEveryPictureOfAnUnreadPlateAlong() async throws {
+        let store = try makeStore()
+        let trip = try await store.startTrip(detector: "model-v1", at: t0)
+        let picture = try await store.addPicture(jpeg, coordinate: nil, in: trip, at: t0)
+        try await store.endTrip(trip, at: t0 + 60)
+        #expect(try await store.export().formatVersion == 2, "nothing new in it, so older apps can read it")
+        let other = jpeg + Data([0])
+        try await store.keepPictures([jpeg, other], for: picture)
+        let archive = try await store.export()
+        #expect(archive.formatVersion == 3)
+        let elsewhere = try makeStore()
+        _ = try await elsewhere.importArchive(TripArchive.decode(archive.encoded()))
+        #expect(try await elsewhere.unreadPictureSets(in: trip).map(\.pictures) == [[jpeg, other]])
+        var crowded = archive
+        crowded.trips[0].sightings[0].moreImages = Array(repeating: jpeg, count: TripArchive.maximumMoreImages + 1)
+        #expect(throws: TripArchive.Failure.self) { try crowded.validate() }
+    }
+
+    /// A database made before the schema had a version number opens, with everything in it.
+    @Test func aDatabaseFromBeforeVersionsOpens() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("Trips.store")
+        let trip: UUID
+        do {
+            let schema = Schema([Trip.self, Sighting.self])
+            let old = PlateStore(modelContainer: try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url, cloudKitDatabase: .none)))
+            trip = try await old.startTrip(detector: "model-v1", at: t0)
+            _ = try await old.record(text: "7ABC123", confidence: 0.9, image: jpeg, coordinate: here, in: trip, at: t0)
+        }
+        let store = PlateStore(modelContainer: try PlateStore.container(at: url))
+        #expect(try await store.sightings(in: trip).map(\.text) == ["7ABC123"])
+        #expect(try await store.pictures(of: store.sightings(in: trip)[0].id) == [jpeg])
+    }
+
     @Test func aPictureKeepsItsOtherPicturesUntilItIsRead() async throws {
         let store = try makeStore()
         let trip = try await store.startTrip(detector: "model-v1", at: t0)
         let picture = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 5)
         try await store.endTrip(trip, at: t0 + 60)
-        try await store.keepPictures([jpeg, jpeg, jpeg], for: picture)
+        try await store.keepPictures([Data([1]), Data([2]), Data([3])], for: picture)
         #expect(try await store.pictures(of: picture).count == 4)
         #expect(try await store.unreadPictureSets(in: trip).map(\.pictures.count) == [4])
         #expect(try await store.resolvePicture(picture, text: "7ABC123", confidence: 0.9) == .resolved)
@@ -38,7 +84,7 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
         let store = try makeStore()
         let trip = try await store.startTrip(detector: "model-v1", at: t0)
         let first = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 5)
-        let second = try await store.addPicture(jpeg, coordinate: here, in: trip, at: t0 + 9)
+        let second = try await store.addPicture(Data([2]), coordinate: here, in: trip, at: t0 + 9)
         try await store.mergePicture(second, into: first)
         let left = try await store.unreadPictures(in: trip)
         #expect(left.count == 1 && left[0].id == first && left[0].count == 2)
@@ -535,7 +581,7 @@ private func makeStore() throws -> PlateStore { PlateStore(modelContainer: try P
     }
 
     @Test func aFileFromANewerVersionSaysSo() {
-        #expect(throws: TripArchive.Failure.newerFormat(3)) { _ = try TripArchive.decode(json(good, version: 3)) }
+        #expect(throws: TripArchive.Failure.newerFormat(4)) { _ = try TripArchive.decode(json(good, version: 4)) }
     }
 
     @Test(arguments: ["", "not json", "[]", "{}", #"{"formatVersion":"one"}"#, #"{"formatVersion":0,"exportedAt":"2027-01-15T09:00:00Z","trips":[]}"#])

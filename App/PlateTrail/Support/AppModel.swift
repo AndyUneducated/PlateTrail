@@ -70,13 +70,20 @@ final class AppModel {
         await refresh()
     }
 
+    private static func exportProblem(_ error: any Error) -> String {
+        if case TripArchive.Failure.tooLarge? = error as? TripArchive.Failure { return String(localized: "Too much for one file. Export fewer trips at a time.") }
+        return String(describing: error)
+    }
+
     func exportFile(_ ids: [UUID]?) async -> ShareItem? {
         do {
             let archive = try await store.export(ids)
             let stamp = Date.now.formatted(.iso8601.year().month().day())
-            return ShareItem(url: try Storage.writeArchive(archive, name: "PlateTrail-\(stamp)"))
+            // Every picture is turned into text on the way: off the main thread, as the import is.
+            let url = try await Task.detached(priority: .userInitiated) { try Storage.writeArchive(archive, name: "PlateTrail-\(stamp)") }.value
+            return ShareItem(url: url)
         } catch {
-            notice = Notice(title: String(localized: "Couldn't export"), message: String(describing: error))
+            notice = Notice(title: String(localized: "Couldn't export"), message: Self.exportProblem(error))
             return nil
         }
     }

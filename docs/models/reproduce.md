@@ -1,6 +1,6 @@
 # Appendix: rebuilding the models and the measurements
 
-*Revision 1 · 2026-12-16*
+*Revision 2 · 2026-12-26*
 
 macOS with Xcode. Run from the repository root. Each script's header says what it reads and writes; this page gives the order. `plate-bench` is built with `swift build -c release --product plate-bench`.
 
@@ -22,16 +22,35 @@ xcrun swift Training/train-detector.swift 5000  # about 2 h 40 min; writes Model
 
 Copy the model to `App/PlateTrail/PlateVerifier.mlmodel` to ship it.
 
+## Plate reader
+
+The network is not ours; it can be trained further on road footage. Everything is in `Training/reader`; it needs Python with `torch`, `onnx`, `onnx2torch`, `coremltools` and `Pillow`.
+
+1. Save what the reader is shown in every clip: `plate-bench run <video> --app most ... --views <folder>` writes `<clip>.rgb` (128 by 64 pixels, three bytes each) and `<clip>.json` (track, time, width). The scripts look in `TestData/private/reader/views`.
+2. `python train.py <out.pt>` learns from the seventeen tuning clips and from collectors' sheets. A view gets its number from the answer sheet by the track it belongs to, so the views read wrongly are learnt from too. The eight held-out clips are never touched.
+3. `python compare.py held-out <out.pt>` compares it with the original on the held-out clips in minutes, without a replay. Only a candidate that is clearly better there is worth a replay.
+4. `model.to_coreml` writes the Core ML model; `Evaluation/replay.sh <run> most --reader <model>` runs the whole pipeline with it.
+
 ## Measurements
+
+The app and the bench take their settings from one place (`SessionProfile`) and share what is done with each frame (`PlateFollowing`), so a replay is the app's own behaviour, not a copy of it. All of this is in `Evaluation/`; each script's header says the rest.
 
 | Question | Command |
 |---|---|
-| What does the app record from a clip? | `plate-bench run <video> --pipeline --stride 2 --detector attentive --model <detector> --rectify --verifier <verifier> --pictures <folder> --out <json>` |
-| Right, wrong, missed on the road photographs | `plate-bench approach <photos> --truth <json> --detector attentive --model <detector> --rectify --verifier <verifier> --verifier-confidence 0.7` |
-| Which things in a clip are plates a person can read? | `plate-bench harvest <video> --tracks --model <detector> --dump <folder> --out <json>`, then read the sheets |
-| Where is a plate lost? | `plate-bench why-video <video> --model <detector> --verifier <verifier> --out <json>` |
+| How does this version of the code do? | `Evaluation/replay.sh <run> most`, and again with `steady`: 35 clips as the phone runs, then the score |
+| How would another setting do? | `plate-bench profile most > try.json`, edit, `Evaluation/replay.sh <run> try.json` |
+| Score a run again, record by record | `python3 -I Evaluation/score.py -v <run folder>` |
+| Judge records nobody has looked at | `python3 -I Evaluation/judge.py sheets <run folder>`, look, `judge.py set TEXT=verdict` |
+| Why was each plate missed? | `python3 -I Evaluation/misses.py -v <run folder>` |
+| Keep the answers safe | `Evaluation/backup.sh <folder on another disk>` |
+| Right, wrong, missed on photographs | `plate-bench approach <photos> --truth <json> --detector attentive --model <detector> --rectify --verifier <verifier> --verifier-confidence 0.7` |
+| Which things in a new clip are plates a person can read? | `plate-bench harvest <video> --tracks --model <detector> --dump <folder> --out <json>`, then read the sheets |
 
-Choose `--stride` from the clip's own frame rate so that about 15 frames a second are read (2 for a 24 to 30 fps clip, 4 for 60): the phone manages about 19, and clips read at different rates are not comparable. `plate-bench config` prints the app's settings as JSON; edit a copy and pass it with `--config` to try a rule.
+What makes two runs comparable: the same Mac, the same kind of processor (`UNITS=cpu` or not; the Neural Engine rounds differently), the same clips. A run copies the tool and the models into its own folder first, so a build halfway changes nothing. With several clips at once the Neural Engine now and then refuses one (`e5rt` in the log); starting the same command again runs only what is missing. Twice the same code gives the same records on the Neural Engine to within a plate or two.
+
+## Footage from the phone
+
+Settings, About, "Keep camera footage" keeps what the camera saw during a trip, ten frames a second, beside the trip's debug log (`footage-1.mov`, ...). About 8 GB an hour; it stops by itself when less than 5 GB is free, and is deleted with the trip. Films are not in an exported trip; copy them with Xcode or `devicectl`, and give them to `harvest` and `replay.sh` like any other clip.
 
 ## Rules for anyone changing a model
 

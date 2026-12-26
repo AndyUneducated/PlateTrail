@@ -148,6 +148,11 @@ public struct PipelineRunResult: Codable, Sendable {
     /// folded into another one of the same plate (`PictureMerging`).
     public var picturesJoined: Int?
     public var picturesMerged: Int?
+    /// What the run was made with, so that a figure can be traced to its settings: the app's profile, the model files
+    /// (`ModelFingerprint`), and every PLATE_ variable that was set.
+    public var profile: SessionProfile?
+    public var models: [String: String]?
+    public var environment: [String: String]?
 }
 
 /// A region that went into the list as a picture and was never read.
@@ -168,7 +173,7 @@ extension Runner {
     /// Runs the whole pipeline (detect, track, read, vote) the way the app does, and lists what it would record.
     public static func runPipeline(video: URL, stride: Int, config: PlateConfig, detector: any RegionDetector, detectorName: String, verifier: PlateVerifier? = nil,
                                    pictures: URL? = nil, minimumPictureWidth: Double = 70, trace: URL? = nil,
-                                   snapshots: PictureRules? = nil, stillAgreeing: Int = 1) async throws -> PipelineRunResult {
+                                   snapshots: PictureRules? = nil, stillAgreeing: Int = 1, profile: SessionProfile? = nil, views: ReaderViews? = nil) async throws -> PipelineRunResult {
         // As the app does when pictures are on: a plate known to be a plate flies into the list at once, and one that
         // leaves without a number is read from its kept pictures.
         var kept: [TrackID: PlateSnapshots] = [:]
@@ -176,25 +181,29 @@ extension Runner {
         var leftPictures: [LeftPicture] = []
         var picturesFlown = 0
         // PLATE_PICTURE_CHECK=0: as before 2026-12-20 evening, a plate's pictures and its number are not compared.
-        let check = ProcessInfo.processInfo.environment["PLATE_PICTURE_CHECK"] != "0"
+        let check = profile != nil || ProcessInfo.processInfo.environment["PLATE_PICTURE_CHECK"] != "0"
         // PLATE_V3=0: as before 2026-12-20, late evening: no backing by a picture one character apart, joining a recorded
         // plate at 0.9, and a picture flies in on text without a digit too.
-        let v3 = ProcessInfo.processInfo.environment["PLATE_V3"] != "0"
+        let v3 = profile != nil || ProcessInfo.processInfo.environment["PLATE_V3"] != "0"
         var snapshots = snapshots
         snapshots?.textNeedsDigit = v3
+        var lastTime = 0.0
         var tracksSplit = 0, tracksSlid = 0, keptApart = 0, joined = 0, merged = 0
         var leftByKey: [String: [CGImage]] = [:]
         var settledLooks: [TrackID: Double] = [:]
         let secondReader = PlateTextRecognizer(config: .forModelRelaxed)
-        let textReader = ExternalReader.plateReader.withLock { $0 }
+        // What is done with each plate from frame to frame is the app's own code.
+        var following = (snapshots ?? (profile == nil ? nil : .standard)).map { PlateFollowing(rules: $0, config: config, reader: ExternalReader.plateReader.withLock { $0 }, verifier: verifier) }
+        following?.checksIdentity = check
         var stillReader: OtherPlateReader?
         if let reader = ExternalReader.plateReader.withLock({ $0 }) {
             stillReader = { crop in try await reader.read(crop) }
         }
         var still: StillPlateReader?
         if snapshots != nil {
-            still = StillPlateReader(config: config, minimumAgreeing: stillAgreeing, plateReader: stillReader,
-                                     minimumEndorsed: ProcessInfo.processInfo.environment["PLATE_STILL_ENDORSED"].flatMap(Int.init) ?? (stillAgreeing > 1 ? 1 : 0), doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
+            still = profile?.pictureReader(stillReader)
+                ?? StillPlateReader(config: config, minimumAgreeing: stillAgreeing, plateReader: stillReader,
+                                    minimumEndorsed: ProcessInfo.processInfo.environment["PLATE_STILL_ENDORSED"].flatMap(Int.init) ?? (stillAgreeing > 1 ? 1 : 0), doubtfulEndorsed: config.doubtfulEndorsedReadings ?? 1)
             still?.nearAgreement = v3
         }
         let looks = LookSink()
@@ -205,7 +214,7 @@ extension Runner {
             detector: AnyRegionDetector(detector), recognizer: try ExternalReader.applied(to: PlateTextRecognizer(config: config, verifiedBy: verifier)), tracker: config.tracker,
             makeVotes: { PlateVoter(minimumReadings: config.agreeingReadings ?? PlateVoter.minimumReadings, minimumEndorsed: config.minimumEndorsedReadings ?? 0, unendorsedReadings: config.unendorsedReadings, doubtfulEndorsed: config.doubtfulEndorsedReadings) }, key: \.text)
         await pipeline.setMinimumCleanShare(config.minimumCleanShare ?? 0)
-        if let reads = config.maximumReadsPerFrame { await pipeline.setMaximumReadsPerFrame(reads) }
+        if let reads = config.maximumReadsPerFrame ?? profile?.readsPerFrame { await pipeline.setMaximumReadsPerFrame(reads) }
         await pipeline.setWaitsAfterNearMisses(config.waitsAfterNearMisses ?? true)
         if let wait = config.maximumWait { await pipeline.setMaximumWait(wait) }
         var detectTotal = 0.0, readTotal = 0.0, regionTotal = 0, readCount = 0
@@ -320,37 +329,22 @@ extension Runner {
                                            slotCharacters: look?.slotCharacters, slotProbabilities: look?.slotProbabilities))
                 }
             }
-            if let rules = snapshots {
+            if let views {
+                for event in events {
+                    guard let (id, quad) = event.place, let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: config.cropHeight) else { continue }
+                    try views.add(crop, track: id.rawValue, time: frame.time, width: Double(quad.boundingBox.width * frame.size.width))
+                }
+            }
+            if snapshots != nil, let following {
                 for event in events {
                     guard case let .locking(id, quad, _) = event else { continue }
                     var shots = kept[id] ?? PlateSnapshots(firstSeen: frame.time)
                     let wasKnown = shots.isKnownPlate
-                    _ = shots.see(quad, in: frame, rules: rules, config: config)
-                    // As the app does: every kept picture is read, and between them the plate is read again now and then;
-                    // a sure reading of another plate splits the region's pictures (`PictureIdentity`).
-                    if let reader = textReader {
-                        var fresh: PlateSnapshots?
-                        if let picture = shots.pictureForTextCheck(rules) {
-                            if shots.noteText((try? await reader.read(picture)) ?? nil, at: frame.time, rules: rules, config: config), check {
-                                fresh = shots.splitOffNewest(at: frame.time, rules: rules)
-                            }
-                        } else if check, shots.lookDue(at: frame.time), let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160) {
-                            let reading = (try? await reader.read(crop)) ?? nil
-                            if shots.noteLook(reading, at: frame.time, config: config) {
-                                let identity = reading.flatMap { USPlateValidator.normalize($0.text, config: config) } ?? ""
-                                fresh = PlateSnapshots.starting(at: frame.time, identity: identity)
-                            }
-                        }
-                        if let fresh {
-                            tracksSplit += 1
-                            await pipeline.restart(id)
-                            await finishShots(shots, at: frame.time)
-                            shots = fresh
-                        }
-                    }
-                    if shots.shouldAsk(rules), let verifier, let look = PlateVerifier.cutOut(quad, from: frame.pixelBuffer),
-                       let confidence = try? await verifier.plateConfidence(look) {
-                        shots.noteVerifier(confidence, at: frame.time, rules: rules, textNeeded: textReader != nil)
+                    if let fresh = await following.see(quad, in: frame, shots: &shots) {
+                        tracksSplit += 1
+                        await pipeline.restart(id)
+                        await finishShots(shots, at: frame.time)
+                        shots = fresh
                     }
                     if !wasKnown, shots.isKnownPlate { picturesFlown += 1 }
                     kept[id] = shots
@@ -367,14 +361,15 @@ extension Runner {
                     var pictureFrom = "frame"
                     var shown: CGImage?
                     if let flown = shots, flown.isKnownPlate {
-                        if check, flown.agreement(with: plate.text) == .differs {
+                        switch following?.listedPicture(of: flown, for: plate.text) ?? .stays {
+                        case .isAnotherPlate:
                             keptApart += 1
                             await finishShots(flown, at: frame.time)
                             shots = nil
-                        } else if !check || flown.listedAgreement(with: plate.text) == .agrees {
+                        case .stays:
                             pictureFrom = "listed"
                             shown = flown.listed?.image
-                        } else {
+                        case .givesWay:
                             pictureFrom = "listed, replaced"
                         }
                     }
@@ -406,20 +401,15 @@ extension Runner {
                     }
                 case let .recorded(id, quad, plate):
                     settledTracks.insert(id)
-                    if let flown = kept.removeValue(forKey: id), flown.isKnownPlate, check, flown.agreement(with: plate.text) == .differs {
+                    if let flown = kept.removeValue(forKey: id), flown.isKnownPlate, following?.listedPicture(of: flown, for: plate.text) == .isAnotherPlate {
                         keptApart += 1
                         await finishShots(flown, at: frame.time)
                     }
                     // As the app does: a settled plate is read again now and then, and starts over if it has slid onto another.
-                    if check, let reader = textReader, frame.time - (settledLooks[id] ?? -10) >= PictureIdentity.lookInterval {
-                        settledLooks[id] = frame.time
-                        if let crop = PerspectiveCropper.crop(quad, from: frame.pixelBuffer, outputHeight: 160),
-                           PictureIdentity.slid((try? await reader.read(crop)) ?? nil, from: plate.text, config: config) {
-                            tracksSlid += 1
-                            await pipeline.restart(id)
-                            settledTracks.remove(id)
-                            settledLooks[id] = nil
-                        }
+                    if await following?.slid(quad, in: frame, from: plate.text, lastLook: &settledLooks[id]) != nil {
+                        tracksSlid += 1
+                        await pipeline.restart(id)
+                        settledTracks.remove(id)
                     }
                 case let .locking(id, quad, _): note(id, quad, frame)
                 case let .lost(id):
@@ -438,7 +428,11 @@ extension Runner {
                 }
             }
             frames += 1
+            lastTime = frame.time
         }
+        // Plates still in view when the film ends: read from their pictures, as when a trip is ended.
+        for (id, shots) in kept.sorted(by: { $0.key.rawValue < $1.key.rawValue }) where !settledTracks.contains(id) { await finishShots(shots, at: lastTime) }
+        kept.removeAll()
         for (id, track) in open where !settledTracks.contains(id) {
             unsettled.append(UnsettledTrack(firstTime: track.first, lastTime: track.last, frames: track.frames, widthPixels: track.width, picture: nil))
         }

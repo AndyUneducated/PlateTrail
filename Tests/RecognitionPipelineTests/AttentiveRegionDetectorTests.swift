@@ -123,6 +123,8 @@ private final class ManySquaresDetector: RegionDetector, @unchecked Sendable {
         var regions: [Region] = []
         // A top-left corner is a bright pixel with dark above and to the left.
         for y in 0..<height {
+            // Nothing drawn is narrower than 30 pixels here, so a row dark at every tenth pixel is dark.
+            guard Swift.stride(from: 0, to: width, by: 10).contains(where: { bright($0, y) }) else { continue }
             for x in 0..<width where bright(x, y) && !bright(x - 1, y) && !bright(x, y - 1) {
                 var right = x, bottom = y
                 while bright(right + 1, y) { right += 1 }
@@ -137,7 +139,11 @@ private final class ManySquaresDetector: RegionDetector, @unchecked Sendable {
 
 @Suite struct AttentiveCrowdTests {
     /// Eight rectangles in two rows, like plates on cars stopped at a light.
-    func crowd(time: Double) -> Frame {
+    func crowd(time: Double) -> Frame { Frame(pixelBuffer: Self.picture.buffer, time: time) }
+
+    private struct Picture: @unchecked Sendable { let buffer: CVPixelBuffer }
+    /// Drawn once: nothing here changes a frame.
+    private static let picture: Picture = {
         let buffer = VideoWriter.solid(width: 3840, height: 2160, gray: 20)
         CVPixelBufferLockBaseAddress(buffer, [])
         let stride = CVPixelBufferGetBytesPerRow(buffer)
@@ -149,8 +155,8 @@ private final class ManySquaresDetector: RegionDetector, @unchecked Sendable {
             }
         }
         CVPixelBufferUnlockBaseAddress(buffer, [])
-        return Frame(pixelBuffer: buffer, time: time)
-    }
+        return Picture(buffer: buffer)
+    }()
 
     @Test func aCrowdIsAllFoundAndThenAllFollowedEveryFrame() async throws {
         let base = ManySquaresDetector()

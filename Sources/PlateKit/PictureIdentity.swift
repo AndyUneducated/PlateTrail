@@ -21,6 +21,8 @@ public enum PictureIdentity {
     public static func samePlate(_ a: String, _ b: String) -> Bool {
         let (short, long) = a.count <= b.count ? (a, b) : (b, a)
         if short.count >= 3, long.contains(short) { return true }
+        // Two characters say little: the visible end of a longer number, or exactly themselves.
+        if short.count < 3 { return short == long || (!short.isEmpty && long.count > 3 && (long.hasPrefix(short) || long.hasSuffix(short))) }
         let allowed = short.count >= 6 ? 2 : 1
         return editDistance(a, b, limit: allowed) <= allowed
     }

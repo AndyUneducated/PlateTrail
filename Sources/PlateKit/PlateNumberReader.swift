@@ -11,6 +11,12 @@ import Foundation
 /// offers a number for a plate nobody could read, so it is not trusted alone: the app counts a frame when this reader
 /// and the system's read the same number. The two make different mistakes.
 public struct PlateNumberReader: Sendable {
+    /// A model file that is not what the code around it was written for.
+    public struct ModelMismatch: Error, CustomStringConvertible {
+        public let what: String
+        public var description: String { "Not the model expected: " + what }
+    }
+
     /// The characters a slot can hold; the last is padding.
     public static let alphabet = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_")
     public static let slots = 10
@@ -26,7 +32,25 @@ public struct PlateNumberReader: Sendable {
         let compiled = modelURL.pathExtension == "mlmodelc" ? modelURL : try await MLModel.compileModel(at: modelURL)
         let configuration = MLModelConfiguration()
         configuration.computeUnits = .resolved(computeUnits)
-        box = Box(try MLModel(contentsOf: compiled, configuration: configuration))
+        let model = try MLModel(contentsOf: compiled, configuration: configuration)
+        try Self.check(model.modelDescription)
+        box = Box(model)
+    }
+
+    /// A model of another shape would load, run, and read nothing for a whole trip; this says so at once instead.
+    static func check(_ description: MLModelDescription) throws {
+        guard let input = description.inputDescriptionsByName["image"]?.imageConstraint,
+              input.pixelsWide == inputWidth, input.pixelsHigh == inputHeight else {
+            throw ModelMismatch(what: "the plate reader takes an input \"image\" of \(inputWidth) by \(inputHeight)")
+        }
+        guard let output = description.outputDescriptionsByName["plate"], output.type == .multiArray else {
+            throw ModelMismatch(what: "the plate reader gives an output \"plate\"")
+        }
+        // Converted models do not always declare their output's shape; one that is declared has to fit.
+        let shape = output.multiArrayConstraint?.shape.map(\.intValue) ?? []
+        guard shape.isEmpty || shape.reduce(1, *) == slots * alphabet.count else {
+            throw ModelMismatch(what: "the plate reader's output holds \(slots) slots of \(alphabet.count) characters, not \(shape)")
+        }
     }
 
     /// The number on a flattened plate and the probability of its least certain character. Nil when no slot holds a character.
@@ -40,7 +64,9 @@ public struct PlateNumberReader: Sendable {
         guard let pixels = Self.pixelBuffer(from: crop) else { return nil }
         let input = try MLDictionaryFeatureProvider(dictionary: ["image": MLFeatureValue(pixelBuffer: pixels)])
         let output = try await box.model.prediction(from: input, options: MLPredictionOptions())
-        guard let plate = output.featureValue(for: "plate")?.multiArrayValue, plate.count == Self.slots * Self.alphabet.count else { return nil }
+        guard let plate = output.featureValue(for: "plate")?.multiArrayValue, plate.count == Self.slots * Self.alphabet.count else {
+            throw ModelMismatch(what: "the plate reader's output holds \(Self.slots) slots of \(Self.alphabet.count) characters")
+        }
         var rows: [[Float]] = []
         for slot in 0..<Self.slots {
             rows.append((0..<Self.alphabet.count).map { plate[slot * Self.alphabet.count + $0].floatValue })
@@ -74,5 +100,21 @@ public struct PlateNumberReader: Sendable {
         context.interpolationQuality = .high
         context.draw(image, in: CGRect(x: 0, y: 0, width: inputWidth, height: inputHeight))
         return buffer
+    }
+
+    /// What the model is shown for a crop, as red, green and blue bytes row by row: for training it on the same thing.
+    public static func inputBytes(from crop: CGImage) -> Data? {
+        guard let buffer = pixelBuffer(from: crop) else { return nil }
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(buffer)
+        var bytes = Data(capacity: inputWidth * inputHeight * 3)
+        for y in 0..<inputHeight {
+            for x in 0..<inputWidth {
+                let pixel = base + y * stride + x * 4
+                bytes.append(contentsOf: [pixel[2], pixel[1], pixel[0]])
+            }
+        }
+        return bytes
     }
 }

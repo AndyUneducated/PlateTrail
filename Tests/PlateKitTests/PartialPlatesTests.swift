@@ -27,8 +27,9 @@ import Testing
         #expect(PartialPlates.isPiece("G582", of: "3YFG582"))
         #expect(PartialPlates.isPiece("3YFG", of: "3YFG582"))
         #expect(!PartialPlates.isPiece("YFG5", of: "3YFG582"))
-        #expect(!PartialPlates.isPiece("82", of: "3YFG582"))
-        #expect(!PartialPlates.isPiece("582", of: "13YFG582"))
+        #expect(PartialPlates.isPiece("82", of: "3YFG582"))
+        #expect(!PartialPlates.isPiece("2", of: "3YFG582"))
+        #expect(PartialPlates.isPiece("582", of: "13YFG582"))
         #expect(!PartialPlates.isPiece("3YFG582", of: "3YFG582"))
     }
 

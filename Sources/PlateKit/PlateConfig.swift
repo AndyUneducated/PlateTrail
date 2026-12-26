@@ -238,7 +238,9 @@ public struct PlateConfig: Sendable, Codable, Equatable {
         maximumTextHeightRatio: 0.72,
         minimumTextWidthRatio: 0.45,
         maximumTextSideMargin: 0.30,
-        lengthRange: 4...8,
+        // Two characters and up: personalised plates can be as short as that (a three-letter plate went unrecorded
+        // while this was four). Shorter text beside the road gets in more easily; not measured, by the user's choice.
+        lengthRange: 2...8,
         cropHeight: 160,
         minimumTextConfidence: 0.3
     )
