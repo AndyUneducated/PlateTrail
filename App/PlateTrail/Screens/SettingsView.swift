@@ -59,7 +59,7 @@ struct SettingsView: View {
     }
 }
 
-/// The app's version as shown to a person: "0.9.2", and with the build, "0.9.2 (15)".
+/// The app's version as shown to a person: "0.10.0", and with the build, "0.10.0 (16)".
 enum AppVersion {
     static var short: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
     static var full: String { "\(short) (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))" }

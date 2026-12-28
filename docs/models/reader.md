@@ -1,6 +1,6 @@
 # The reader and its rules
 
-*Card revision 6 · 2026-12-26 · describes the code after app 0.9.2 (not released)*
+*Card revision 6 · 2026-12-26 · describes app v0.10.0*
 
 **Job.** Turn a marked region into a plate number, and decide when a number has been seen well enough to go into the trip's list.
 

@@ -2,8 +2,8 @@
 
 Newest first. One line per change to a model or to a rule that decides what is recorded. App releases are on GitHub; the number in brackets is the first release that carries the change.
 
-## 2026-12-26 (after 0.9.2)
-Not released, not yet on the phone. All figures below are replays exactly as the app runs (same settings, same code), 35 clips, on the Mac's Neural Engine.
+## v0.10.0 · 2026-12-28
+Released as a pre-release, together with everything since v0.7.3; not yet tried on a drive. All figures below are replays exactly as the app runs (same settings, same code), 35 clips, on the Mac's Neural Engine.
 
 **What a plate says no longer decides whether it is one**
 - Numbers of two to eight characters are read; until now four to eight, which shut out personal plates of two and three letters. The rules that refused some numbers by their pattern, tried on 2026-12-25, were taken out again before they were ever released. Still there, and up to the owner: the list of road words, four digits that make a recent year, and the digit asked of a number read from pictures alone.

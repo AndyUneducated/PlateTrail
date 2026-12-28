@@ -21,7 +21,7 @@ A wrong record is a number in the trip list that is not the number on the plate,
 
 ## Where it stands
 
-*Measured 2026-12-26 on the code after 0.9.2, not yet run on the phone.*
+*Measured 2026-12-26 on the code released as v0.10.0; not yet tried on a drive with the phone.*
 
 Every figure is a run of the app's whole pipeline with the app's own settings, as the phone runs in traffic: ten frames a second, the detector's full search on every other frame, only the part of the picture the app searches. Every record was checked against its picture.
 
@@ -49,7 +49,7 @@ Two ways of replaying the clips were used until 2026-12-20, and they differ by a
 | 2026-12-19 | Bench | 57% (76) | 2.2% (2 of 93) | 68% (91) | 5.3% (8 of 151) |
 | 2026-12-19 | As the phone runs in traffic | 46% (62) | 2 of 68 | 62% (83) | 5 of 113 |
 | 0.9.0 (2026-12-20) | As the phone runs in traffic, Mac CPU and GPU | 50% (67) | 1 of 81 | 63% (84) | 5 of 118 |
-| **After 0.9.2** (2026-12-26) | As the phone runs in traffic, Neural Engine, the app's exact settings | **51%** (68) | 2 of 82 | **66%** (88) | 7 of 125 |
+| **v0.10.0** (measured 2026-12-26) | As the phone runs in traffic, Neural Engine, the app's exact settings | **51%** (68) | 2 of 82 | **66%** (88) | 7 of 125 |
 
 Rows measured on different processors, or before 2026-12-25 with the bench's own copy of the settings, are close to comparable, not exactly.
 

@@ -1,6 +1,6 @@
 # How PlateTrail recognises a plate, and how well
 
-*Revision 6 · 2026-12-26 · describes the code after app 0.9.2 (not released)*
+*Revision 6 · 2026-12-26 · describes app v0.10.0*
 
 This folder is the short account of the recognition system: what each part does, how good it is, what went wrong on the way and where the limits are. It is written to be read in ten minutes. The day-by-day record, with every experiment, is the [measurement report](../reports/2026-12-m0-feasibility.md).
 
@@ -39,7 +39,7 @@ One number leads: of the plates a person can read in driving footage, how many a
 | Red line for wrong records | 2% | 10% |
 | 112 plates in photographs: right, wrong (2026-12-19) | 100, 1 | 99, 1 |
 
-The last release (v0.7.3) gives 32 in either mode; before the plate reader (v0.6.2) Steady recorded 17 of the 62 plates then on the answer sheet.
+The release before (v0.7.3) gives 32 in either mode; before the plate reader (v0.6.2) Steady recorded 17 of the 62 plates then on the answer sheet.
 
 ## What matters most
 
